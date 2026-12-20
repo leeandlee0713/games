@@ -23,6 +23,9 @@ export class LawEnforcementAI implements Brain {
   private reloadT = 0;
   private hideZone: HideZone | null = null;
   private certain = false;
+  /** 방문 진입 정체 감지 */
+  private enterBestD = Infinity;
+  private enterStallT = 0;
   private seeCheckT = rng.next() * 0.3;
   private returnUntil = 0;
 
@@ -48,6 +51,8 @@ export class LawEnforcementAI implements Brain {
     this.hideZone = zone;
     this.certain = certain;
     this.state = enter ? 'enter' : 'gate';
+    this.enterBestD = Infinity;
+    this.enterStallT = 0;
     this.npc.keepUntil = this.ctx.now + 60;
   }
 
@@ -173,11 +178,25 @@ export class LawEnforcementAI implements Brain {
           }
         }
         if (bd > 1.4) {
-          if (!n.goTo(best.x, best.z, n.def2.run)) {
+          // 진척이 없으면(담장 안 격자 단절 등) 문 쪽으로 곧장 걸어 들어감 — 다모는 안채 출입이 허락된 사람
+          if (bd < this.enterBestD - 0.4) {
+            this.enterBestD = bd;
+            this.enterStallT = 0;
+          } else this.enterStallT += dt;
+          if (this.enterStallT > 2.5 || (n.arrived && bd < 30)) {
+            n.stop();
+            const step = Math.min(bd, n.def2.walk * 1.4 * dt);
+            n.pos.x += ((best.x - n.pos.x) / bd) * step;
+            n.pos.z += ((best.z - n.pos.z) / bd) * step;
+            n.pos.y = ctx.world.surfaceY(n.pos.x, n.pos.z, n.pos.y + 1);
+            n.yaw = Math.atan2(best.x - n.pos.x, best.z - n.pos.z);
+            n.locoOverride = 'walk';
+          } else if (!n.goTo(best.x, best.z, n.def2.run)) {
             // 길이 없으면 문 앞으로 들어간 것으로 간주
             n.pos.set(best.x, ctx.terrain.heightAt(best.x, best.z), best.z);
           }
         } else {
+          n.locoOverride = null;
           n.stop();
           this.state = 'roomsearch';
           this.t = this.certain ? 1.5 : 3.5;
