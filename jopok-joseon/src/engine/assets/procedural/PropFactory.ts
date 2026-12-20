@@ -1,0 +1,537 @@
+import * as THREE from 'three';
+import type { AssetManifestEntry } from '../../../core/types';
+import type { AssetParams, ColliderSpec } from '../IAssetProvider';
+import { T } from './MeshBuilder';
+import { pal } from './Materials';
+import { Ctx, beam, bellGeo, chorong, hashStr, jarGeo, jumakBanner, mul, num, shade } from './BuildingFactory';
+
+/*
+ * 소품·나무 생성기. 원점 = 바닥 중심, 정면 = +Z.
+ * 인스턴싱/병합 대상 소품은 MAT.standard 한 가지(ctx.std)만 씁니다.
+ * 예외: lantern(초롱), banner_jumak(깃발 텍스처), bell(청동), pickup(빛나는 고리).
+ */
+
+type M4 = THREE.Matrix4;
+
+interface PropOut {
+  footprint: [number, number];
+  height: number;
+  tag?: ColliderSpec['tag'];
+  noAutoCollider?: boolean;
+}
+
+const WOOD = (): string => pal('wood', '#6b4a2b');
+const WOOD_D = (): string => pal('woodDark', '#4a321d');
+
+function pStall(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const wood = WOOD();
+  const tw = 2.1, td = 1.1, ty = 0.78;
+  S.boxUp(tw, 0.06, td, mul(M, T(0, ty, 0)), { color: shade(wood, 1.15), noise: 0.05 });
+  for (const a of [-1, 1]) for (const b of [-1, 1]) S.boxUp(0.07, ty, 0.07, mul(M, T(a * (tw / 2 - 0.08), 0, b * (td / 2 - 0.08))), { color: wood });
+  S.boxUp(tw - 0.2, 0.05, 0.05, mul(M, T(0, 0.25, td / 2 - 0.08)), { color: shade(wood, 0.85) });
+  // 짚자리
+  S.boxUp(tw - 0.1, 0.02, td - 0.1, mul(M, T(0, ty + 0.06, 0)), { color: shade(pal('thatch', '#c2a160'), 0.95), noise: 0.06 });
+  const top = ty + 0.08;
+  const kinds = ['cabbage', 'radish', 'pottery', 'cloth', 'fish'];
+  const k1 = r.pick(kinds);
+  let k2 = r.pick(kinds);
+  if (k2 === k1) k2 = kinds[(kinds.indexOf(k1) + 2) % kinds.length];
+  const goods = (kind: string, x0: number, x1: number): void => {
+    const w = x1 - x0;
+    if (kind === 'cabbage') {
+      for (let i = 0; i < 5; i++) {
+        const x = x0 + 0.15 + (w - 0.3) * ((i % 3) / 2);
+        const z = i < 3 ? -0.2 : 0.2;
+        S.sphere(0.13, 6, 4, mul(M, T(x + (i >= 3 ? 0.15 : 0), top + 0.11, z, 0, r.next() * 3, 0, 1, 0.85, 1)), { color: shade('#7fa04a', 0.9 + r.next() * 0.2), noise: 0.08 });
+      }
+    } else if (kind === 'radish') {
+      for (let i = 0; i < 6; i++) {
+        S.cylinder(0.05, 0.035, 0.36, 5, mul(M, T(x0 + 0.15 + (w - 0.3) * (i / 5), top + 0.05, (r.next() - 0.5) * 0.4, Math.PI / 2, 0, 0)), { color: '#ece6d6', noise: 0.04 });
+        S.cone(0.06, 0.14, 4, mul(M, T(x0 + 0.15 + (w - 0.3) * (i / 5), top + 0.05, -0.25, -Math.PI / 2, 0, 0)), { color: '#6f9a3c' });
+      }
+    } else if (kind === 'pottery') {
+      for (let i = 0; i < 3; i++) {
+        const h = 0.22 + r.next() * 0.18;
+        S.add(jarGeo(h, h * 0.5, 7, true), mul(M, T(x0 + 0.18 + (w - 0.36) * (i / 2), top, (r.next() - 0.5) * 0.3)), { color: shade('#6b4428', 0.85 + r.next() * 0.3), noise: 0.04 });
+      }
+      S.cylinder(0.16, 0.1, 0.08, 7, mul(M, T((x0 + x1) / 2, top + 0.04, 0.32)), { color: '#8a5a3a' });
+    } else if (kind === 'cloth') {
+      const cols = [pal('indigo', '#25405c'), '#8b2f2f', '#e5dcc2', pal('dancheongGreen', '#3d6b5a'), '#c9a227'];
+      for (let i = 0; i < 4; i++) {
+        S.boxUp(Math.min(0.8, w - 0.1), 0.09, 0.22, mul(M, T((x0 + x1) / 2, top + (i % 2) * 0.09, -0.3 + Math.floor(i / 2) * 0.3 + (i % 2) * 0.08)), { color: r.pick(cols), noise: 0.03 });
+      }
+    } else {
+      for (let i = 0; i < 5; i++) S.box(0.07, 0.025, 0.42, mul(M, T(x0 + 0.12 + (w - 0.24) * (i / 4), top + 0.015, 0, 0, (r.next() - 0.5) * 0.3, 0)), { color: '#8d8a7e', noise: 0.06 });
+      S.box(Math.max(0.2, w - 0.2), 0.02, 0.03, mul(M, T((x0 + x1) / 2, top + 0.04, -0.15)), { color: '#5a4a32' });
+    }
+  };
+  goods(k1, -tw / 2 + 0.05, -0.02);
+  goods(k2, 0.02, tw / 2 - 0.05);
+  // 차양
+  if (r.chance(0.5)) {
+    for (const a of [-1, 1]) for (const b of [-1, 1]) S.cylinder(0.025, 0.03, 1.95, 4, mul(M, T(a * (tw / 2 - 0.05), 0.975, b * (td / 2 - 0.05))), { color: shade(wood, 0.9) }, true);
+    S.box(tw + 0.2, 0.04, td + 0.3, mul(M, T(0, 1.93, 0.05, 0.12, 0, 0)), { color: shade(pal('thatch', '#c2a160'), 0.92), noise: 0.08 });
+  }
+  return { footprint: [2.2, 1.2], height: 2.0 };
+}
+
+function pJar(ctx: Ctx, M: M4): PropOut {
+  const h = 0.72 + ctx.rng.next() * 0.08;
+  ctx.std.add(jarGeo(h, 0.29, 9), M, { color: shade('#5a3a22', 0.9 + ctx.rng.next() * 0.2), noise: 0.03, shadeBottom: 0.2 });
+  ctx.std.cylinder(0.14, 0.15, 0.04, 8, mul(M, T(0, h + 0.01, 0)), { color: '#4a3020' });
+  return { footprint: [0.6, 0.6], height: h };
+}
+
+function pJangdok(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  S.boxUp(2.4, 0.22 + 0.2, 1.6, mul(M, T(0, -0.2, 0)), { color: pal('stone', '#9a958b'), noise: 0.1, shadeBottom: 0.3 });
+  const spots: [number, number, number][] = [
+    [-0.75, -0.35, 0.72], [0.0, -0.4, 0.78], [0.75, -0.35, 0.7],
+    [-0.85, 0.38, 0.5], [-0.2, 0.4, 0.56], [0.45, 0.42, 0.48], [0.95, 0.4, 0.38],
+  ];
+  for (const [x, z, h] of spots) {
+    const hh = h * (0.92 + r.next() * 0.12);
+    const rad = Math.min(0.36, hh * 0.46);
+    S.add(jarGeo(hh, rad, 7, true), mul(M, T(x, 0.22, z, 0, r.next() * 3, 0)), { color: shade('#4e3020', 0.85 + r.next() * 0.3), noise: 0.03 });
+    S.cone(rad * 0.5, 0.08, 6, mul(M, T(x, 0.22 + hh + 0.04, z)), { color: '#3e271a' });
+  }
+  return { footprint: [2.4, 1.6], height: 1.0 };
+}
+
+function pHaystack(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const th = pal('thatch', '#c2a160');
+  S.dome(1.0, 8, 4, mul(M, T(0, 0, 0, 0, ctx.rng.next() * 3, 0, 1, 1.55, 1)), { color: th, noise: 0.08, shadeBottom: 0.35 });
+  S.cone(0.38, 0.4, 6, mul(M, T(0, 1.68, 0)), { color: shade(th, 0.85), noise: 0.06 });
+  S.cylinder(1.0, 1.0, 0.08, 8, mul(M, T(0, 0.55, 0, 0, 0, 0, 1.01, 1, 1.01)), { color: shade(pal('thatchOld', '#a68a52'), 0.75) }, true);
+  return { footprint: [2, 2], height: 1.8 };
+}
+
+function pWell(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const st = pal('stone', '#9a958b');
+  const seg = 10, ro = 0.85, ri = 0.62, h = 0.8;
+  const tris: number[] = [];
+  const push = (a: number[], b: number[], c: number[]): void => { tris.push(...a, ...b, ...c); };
+  for (let i = 0; i < seg; i++) {
+    const a0 = (Math.PI * 2 * i) / seg, a1 = (Math.PI * 2 * (i + 1)) / seg;
+    const o0 = [Math.cos(a0) * ro, 0, Math.sin(a0) * ro], o1 = [Math.cos(a1) * ro, 0, Math.sin(a1) * ro];
+    const O0 = [o0[0], h, o0[2]], O1 = [o1[0], h, o1[2]];
+    const i0 = [Math.cos(a0) * ri, 0.2, Math.sin(a0) * ri], i1 = [Math.cos(a1) * ri, 0.2, Math.sin(a1) * ri];
+    const I0 = [i0[0], h, i0[2]], I1 = [i1[0], h, i1[2]];
+    // 바깥면 (바깥을 봄)
+    push(o0, O1, o1); push(o0, O0, O1);
+    // 윗면
+    push(O0, I1, O1); push(O0, I0, I1);
+    // 안쪽면 (안을 봄)
+    push(i0, i1, I1); push(i0, I1, I0);
+  }
+  S.tris(tris, M, { color: st, noise: 0.1 });
+  S.cylinder(ri, ri, 0.02, seg, mul(M, T(0, 0.3, 0)), { color: '#2c3a3c' });
+  const wood = WOOD();
+  for (const sx of [1, -1]) S.boxUp(0.1, 1.9, 0.1, mul(M, T(sx * 0.95, 0, 0)), { color: wood, shadeBottom: 0.2 });
+  S.cylinder(0.06, 0.06, 2.1, 6, mul(M, T(0, 1.8, 0, 0, 0, Math.PI / 2)), { color: shade(wood, 0.9) });
+  S.box(0.012, 0.75, 0.012, mul(M, T(0.15, 1.38, 0)), { color: '#5a4a32' });
+  S.cylinder(0.14, 0.11, 0.22, 6, mul(M, T(0.15, 0.9, 0)), { color: shade(wood, 0.8) });
+  S.boxUp(0.5, 0.06, 0.25, mul(M, T(0, h, ro - 0.05)), { color: shade(wood, 1.1) });
+  return { footprint: [1.8, 1.8], height: 1.9 };
+}
+
+function pStonePile(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const n = 11;
+  for (let i = 0; i < n; i++) {
+    const a = r.next() * Math.PI * 2;
+    const d = i < 7 ? 0.25 + r.next() * 0.35 : r.next() * 0.22;
+    const s = 0.12 + r.next() * 0.1;
+    const y = i < 7 ? s * 0.6 : 0.2 + s * 0.5;
+    S.sphere(s, 5, 3, mul(M, T(Math.cos(a) * d, y, Math.sin(a) * d, r.next(), r.next() * 3, 0, 1, 0.7, 1.1)), { color: shade(pal('stone', '#9a958b'), 0.8 + r.next() * 0.35), noise: 0.1 });
+  }
+  return { footprint: [1.4, 1.4], height: 0.5, tag: 'floor' };
+}
+
+function pRiceSacks(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const th = pal('thatch', '#c2a160');
+  const sack = (x: number, y: number, z: number): void => {
+    S.cylinder(0.27, 0.27, 1.05, 8, mul(M, T(x, y, z, Math.PI / 2, (r.next() - 0.5) * 0.1, 0, 1, 1, 0.72)), { color: shade(th, 0.85 + r.next() * 0.2), noise: 0.07 });
+    S.box(0.56, 0.03, 0.03, mul(M, T(x, y + 0.2, z - 0.3)), { color: shade(th, 0.6) });
+    S.box(0.56, 0.03, 0.03, mul(M, T(x, y + 0.2, z + 0.3)), { color: shade(th, 0.6) });
+  };
+  for (let i = 0; i < 3; i++) sack(-0.58 + i * 0.58, 0.2, 0);
+  for (let i = 0; i < 2; i++) sack(-0.29 + i * 0.58, 0.58, 0.02);
+  return { footprint: [1.8, 1.2], height: 1.0 };
+}
+
+function pSaltJars(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const spots: [number, number][] = [[-0.6, -0.3], [0.05, -0.32], [0.65, -0.28], [-0.35, 0.33], [0.35, 0.35]];
+  for (const [x, z] of spots) {
+    const h = 0.72 + r.next() * 0.2;
+    const rad = 0.3;
+    S.add(jarGeo(h, rad, 7, true), mul(M, T(x, 0, z)), { color: shade('#6a4a33', 0.85 + r.next() * 0.25), noise: 0.03 });
+    S.dome(rad * 0.48, 6, 2, mul(M, T(x, h * 0.97, z, 0, 0, 0, 1, 0.6, 1)), { color: '#f1efe8', noise: 0.03 });
+  }
+  return { footprint: [2, 1.4], height: 1.0 };
+}
+
+function pBarricade(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const wood = WOOD();
+  S.cylinder(0.09, 0.09, 4.0, 6, mul(M, T(0, 0.8, 0, 0, 0, Math.PI / 2)), { color: shade(wood, 0.95) });
+  const n = 4;
+  for (let i = 0; i < n; i++) {
+    const x = -1.5 + i;
+    for (const s of [1, -1]) {
+      const ang = s * 0.62;
+      const len = 1.7;
+      const L = mul(M, T(x + s * 0.06, 0.8, 0, ang, 0, 0));
+      S.cylinder(0.055, 0.06, len, 5, mul(L, T(0, 0, 0)), { color: shade(wood, 1.05) }, true);
+      S.cone(0.055, 0.2, 5, mul(L, T(0, len / 2 + 0.1, 0)), { color: '#c9b48a' });
+    }
+  }
+  return { footprint: [4, 0.9], height: 1.6 };
+}
+
+function pFenceSari(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const brush = '#8a7048';
+  for (const x of [-1.45, 0, 1.45]) S.cylinder(0.05, 0.06, 1.45, 5, mul(M, T(x, 0.65, 0)), { color: WOOD() }, true);
+  S.boxUp(2.9, 1.15, 0.07, mul(M, T(0, 0.08, 0)), { color: brush, noise: 0.1 });
+  for (const y of [0.3, 1.0]) S.boxUp(2.9, 0.05, 0.11, mul(M, T(0, y, 0)), { color: shade(brush, 0.7) });
+  for (let k = 0; k < 14; k++) {
+    const x = -1.4 + r.next() * 2.8;
+    S.box(0.05, 1.2, 0.1, mul(M, T(x, 0.68, 0, 0, 0, (r.next() - 0.5) * 0.15)), { color: shade(brush, k % 2 ? 0.75 : 1.15), noise: 0.05 });
+  }
+  return { footprint: [3, 0.16], height: 1.3 };
+}
+
+function pPyeongsang(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const wood = WOOD();
+  S.boxUp(2.0, 0.08, 1.5, mul(M, T(0, 0.36, 0)), { color: shade(wood, 1.2), noise: 0.04 });
+  for (let k = 1; k < 5; k++) S.plane(2.0, 0.02, mul(M, T(0, 0.442, -0.75 + 0.3 * k, -Math.PI / 2, 0, 0)), { color: shade(wood, 0.8) });
+  for (const a of [-1, 1]) for (const b of [-1, 1]) S.boxUp(0.09, 0.36, 0.09, mul(M, T(a * 0.9, 0, b * 0.65)), { color: wood });
+  for (const b of [-1, 1]) S.boxUp(1.9, 0.06, 0.06, mul(M, T(0, 0.12, b * 0.65)), { color: shade(wood, 0.85) });
+  return { footprint: [2, 1.5], height: 0.44, tag: 'floor' };
+}
+
+function pCart(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const wood = WOOD();
+  // 바퀴
+  for (const sx of [1, -1]) {
+    const W = mul(M, T(sx * 0.75, 0.6, -0.2, 0, 0, Math.PI / 2));
+    S.cylinder(0.6, 0.6, 0.1, 12, W, { color: shade(wood, 0.85), noise: 0.04 });
+    S.cylinder(0.14, 0.14, 0.18, 6, W, { color: WOOD_D() });
+    for (let k = 0; k < 2; k++) S.box(1.1, 0.06, 0.06, mul(M, T(sx * 0.82, 0.6, -0.2, (k * Math.PI) / 2 + 0.4, 0, 0)), { color: shade(wood, 1.1) });
+  }
+  S.cylinder(0.05, 0.05, 1.7, 5, mul(M, T(0, 0.6, -0.2, 0, 0, Math.PI / 2)), { color: WOOD_D() });
+  // 짐칸
+  S.boxUp(1.3, 0.08, 2.0, mul(M, T(0, 0.66, -0.3)), { color: shade(wood, 1.15), noise: 0.04 });
+  for (const sx of [1, -1]) S.boxUp(0.06, 0.3, 2.0, mul(M, T(sx * 0.62, 0.74, -0.3)), { color: wood });
+  S.boxUp(1.3, 0.3, 0.06, mul(M, T(0, 0.74, -1.27)), { color: wood });
+  // 끌채
+  for (const sx of [1, -1]) beam(S, M, [sx * 0.45, 0.7, 0.6], [sx * 0.35, 0.12, 1.58], 0.08, 0.08, shade(wood, 0.95));
+  S.boxUp(0.9, 0.06, 0.08, mul(M, T(0, 0.4, 1.1)), { color: wood });
+  return { footprint: [1.7, 3.2], height: 1.2 };
+}
+
+function pWeaponRack(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const wood = WOOD();
+  for (const sx of [1, -1]) {
+    S.boxUp(0.09, 1.8, 0.09, mul(M, T(sx * 0.75, 0, -0.1)), { color: WOOD_D() });
+    S.boxUp(0.12, 0.06, 0.45, mul(M, T(sx * 0.75, 0, 0)), { color: WOOD_D() });
+  }
+  for (const y of [0.45, 1.5]) S.boxUp(1.6, 0.07, 0.08, mul(M, T(0, y, -0.1)), { color: wood });
+  for (let i = 0; i < 6; i++) {
+    const x = -0.6 + i * 0.24;
+    const spear = i % 2 === 0 || r.chance(0.3);
+    const tilt = -0.12;
+    if (spear) {
+      const L = mul(M, T(x, 0.95, 0.06, tilt, 0, 0));
+      S.cylinder(0.022, 0.025, 1.9, 4, L, { color: shade(wood, 1.1) }, true);
+      S.cone(0.04, 0.25, 4, mul(L, T(0, 1.07, 0)), { color: '#9aa0a6' });
+    } else {
+      S.cylinder(0.045, 0.03, 1.0, 5, mul(M, T(x, 0.5, 0.04, tilt * 0.6, 0, 0)), { color: WOOD_D() });
+    }
+  }
+  return { footprint: [1.6, 0.5], height: 1.9 };
+}
+
+function pHyeongteul(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const wood = WOOD();
+  S.boxUp(0.62, 0.08, 2.0, mul(M, T(0, 0.72, 0)), { color: shade(wood, 0.9), noise: 0.05 });
+  for (const a of [-1, 1]) for (const b of [-1, 1]) S.boxUp(0.08, 0.72, 0.08, mul(M, T(a * 0.24, 0, b * 0.85)), { color: WOOD_D() });
+  for (const b of [-1, 1]) S.boxUp(0.5, 0.06, 0.06, mul(M, T(0, 0.25, b * 0.85)), { color: WOOD_D() });
+  for (const z of [-0.5, 0.15, 0.7]) S.boxUp(0.66, 0.1, 0.07, mul(M, T(0, 0.74, z)), { color: '#3a2a1a' });
+  S.boxUp(0.4, 0.06, 0.25, mul(M, T(0, 0.8, 0.88)), { color: shade(wood, 0.8) });
+  return { footprint: [0.8, 2], height: 0.86 };
+}
+
+function pTarget(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const white = '#e8e2d0';
+  S.boxUp(1.5, 1.85, 0.1, mul(M, T(0, 0.3, 0)), { color: white, noise: 0.03 });
+  for (const sx of [1, -1]) S.boxUp(0.12, 2.2, 0.16, mul(M, T(sx * 0.78, 0, -0.02)), { color: WOOD_D() });
+  const fz = 0.055;
+  const ind = pal('indigo', '#25405c');
+  S.plane(1.5, 0.16, mul(M, T(0, 2.07, fz)), { color: ind });
+  S.plane(1.5, 0.16, mul(M, T(0, 0.38, fz)), { color: ind });
+  S.plane(0.16, 1.53, mul(M, T(-0.67, 1.225, fz)), { color: ind });
+  S.plane(0.16, 1.53, mul(M, T(0.67, 1.225, fz)), { color: ind });
+  S.cylinder(0.42, 0.42, 0.01, 12, mul(M, T(0, 1.225, fz + 0.002, Math.PI / 2, 0, 0)), { color: '#b8402e', noise: 0.02 });
+  S.cylinder(0.22, 0.22, 0.01, 12, mul(M, T(0, 1.225, fz + 0.01, Math.PI / 2, 0, 0)), { color: '#1d1b18', noise: 0.02 });
+  return { footprint: [1.6, 0.24], height: 2.2 };
+}
+
+function hull(ctx: Ctx, M: M4, len: number, wid: number, dep: number, color: string): void {
+  const S = ctx.std;
+  const bl = len * 0.78;
+  S.boxUp(wid * 0.82, 0.1, bl, mul(M, T(0, 0, 0)), { color: shade(color, 0.8) });
+  const flare = 0.32;
+  for (const sx of [1, -1]) {
+    S.box(0.08, dep, bl, mul(M, T(sx * (wid * 0.41 + Math.sin(flare) * dep * 0.5), dep / 2, 0, 0, 0, -sx * flare)), { color, noise: 0.05 });
+    S.boxUp(0.12, 0.08, bl, mul(M, T(sx * (wid / 2), dep, 0)), { color: shade(color, 1.15) });
+  }
+  const rake = (len - bl) / 2;
+  for (const sz of [1, -1]) {
+    const ang = Math.atan2(rake, dep);
+    S.box(wid, 0.08, Math.hypot(rake, dep), mul(M, T(0, dep / 2, sz * (bl / 2 + rake / 2), sz * (Math.PI / 2 - ang), 0, 0)), { color: shade(color, 0.92), noise: 0.05 });
+  }
+  for (let i = -1; i <= 1; i++) S.boxUp(wid * 0.95, 0.06, 0.25, mul(M, T(0, dep * 0.65, i * bl * 0.3)), { color: shade(color, 1.1) });
+}
+
+function pBoat(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const wood = shade(WOOD(), 1.05);
+  hull(ctx, M, 6.8, 2.1, 0.62, wood);
+  S.cylinder(0.035, 0.035, 4.2, 5, mul(M, T(0.55, 0.72, 0.3, Math.PI / 2 - 0.05, 0, 0.05)), { color: shade(wood, 1.25) });
+  S.boxUp(0.5, 0.25, 0.5, mul(M, T(-0.5, 0.1, -1.4)), { color: shade(pal('thatch', '#c2a160'), 0.9) });
+  return { footprint: [2.2, 6.8], height: 0.7, tag: 'floor' };
+}
+
+function pSailboat(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const wood = shade(WOOD(), 0.95);
+  hull(ctx, M, 10.4, 3.1, 0.85, wood);
+  // 뜸집 (선실)
+  S.boxUp(2.0, 0.9, 2.2, mul(M, T(0, 0.6, -2.6)), { color: shade(wood, 0.9), noise: 0.05 });
+  S.box(2.3, 0.08, 2.5, mul(M, T(0, 1.55, -2.6)), { color: shade(pal('thatchOld', '#a68a52'), 0.85), noise: 0.06 });
+  // 돛대와 황포돛
+  const mz = 0.8;
+  S.cylinder(0.08, 0.11, 8.0, 6, mul(M, T(0, 4.6, mz)), { color: shade(wood, 1.1) });
+  const sailC = '#c98d3a';
+  S.box(0.04, 5.2, 3.2, mul(M, T(0.12, 4.9, mz - 1.5)), { color: sailC, noise: 0.04 });
+  for (let k = 0; k <= 6; k++) S.box(0.07, 0.05, 3.3, mul(M, T(0.12, 2.35 + k * 0.85, mz - 1.5)), { color: shade(sailC, 0.55) });
+  beam(S, M, [0, 8.4, mz], [0, 0.9, 4.9], 0.02, 0.02, '#4a3a28');
+  beam(S, M, [0, 8.4, mz], [0, 0.9, -4.9], 0.02, 0.02, '#4a3a28');
+  S.boxUp(0.12, 0.12, 1.6, mul(M, T(0, 0.75, -5.2)), { color: shade(wood, 0.8) });
+  return { footprint: [3.2, 10.4], height: 8.6, tag: 'floor' };
+}
+
+function pGaugeStone(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const g = pal('granite', '#b3ada2');
+  S.boxUp(0.95, 0.3 + 0.2, 0.95, mul(M, T(0, -0.2, 0)), { color: shade(g, 0.92), noise: 0.06 });
+  S.boxUp(0.42, 2.4, 0.42, mul(M, T(0, 0.3, 0)), { color: g, noise: 0.04 });
+  for (let k = 1; k <= 8; k++) S.boxUp(0.44, 0.03, 0.44, mul(M, T(0, 0.3 + k * 0.28, 0)), { color: shade(g, 0.55) });
+  for (let k = 0; k < 8; k++) S.plane(0.1, 0.015, mul(M, T(0.12, 0.44 + k * 0.28, 0.215)), { color: shade(g, 0.5) });
+  S.cone(0.32, 0.12, 4, mul(M, T(0, 2.76, 0, 0, Math.PI / 4, 0)), { color: shade(g, 1.04) });
+  return { footprint: [0.95, 0.95], height: 2.82 };
+}
+
+function treeScale(ctx: Ctx, p: AssetParams): number {
+  return num(p.scale, 0.88 + ctx.rng.next() * 0.3);
+}
+
+function pTreePine(ctx: Ctx, M: M4, p: AssetParams): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const s = treeScale(ctx, p);
+  const bark = '#8a4a2e';
+  const leaf = '#2f4a2c';
+  // 비틀린 줄기 3토막
+  let x = 0, z = 0, y = 0;
+  const segH = 2.4 * s;
+  const pts: [number, number, number][] = [[0, 0, 0]];
+  for (let i = 0; i < 3; i++) {
+    x += (r.next() - 0.5) * 0.6 * s;
+    z += (r.next() - 0.5) * 0.6 * s;
+    y += segH;
+    pts.push([x, y, z]);
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const rad = 0.24 - i * 0.05;
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    const len = Math.hypot(dx, dy, dz);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize());
+    const m = new THREE.Matrix4().compose(new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q, new THREE.Vector3(1, 1, 1));
+    S.cylinder(rad * s * 0.8, rad * s, len, 5, mul(M, m), { color: shade(bark, 1 - i * 0.05), noise: 0.06 }, true);
+  }
+  // 층층 솔잎 덩어리 (가지 끝)
+  const tiers: [number, number, number][] = [];
+  for (let i = 0; i < 5; i++) {
+    const t = 0.45 + i * 0.14;
+    const k = Math.min(2, Math.floor(t * 3));
+    const a = pts[k], b = pts[k + 1];
+    const f = t * 3 - k;
+    const bx = a[0] + (b[0] - a[0]) * f, by = a[1] + (b[1] - a[1]) * f, bz = a[2] + (b[2] - a[2]) * f;
+    const ang = r.next() * Math.PI * 2;
+    const reach = (1.3 - i * 0.18) * s;
+    const tx = bx + Math.cos(ang) * reach, tz = bz + Math.sin(ang) * reach, ty = by + 0.2 * s;
+    beam(S, M, [bx, by, bz], [tx, ty, tz], 0.1 * s, 0.1 * s, bark);
+    tiers.push([tx, ty, tz]);
+  }
+  tiers.push([pts[3][0], pts[3][1] + 0.2 * s, pts[3][2]]);
+  for (let i = 0; i < tiers.length; i++) {
+    const [tx, ty, tz] = tiers[i];
+    const rad = (1.25 - i * 0.08) * s;
+    S.sphere(rad, 6, 3, mul(M, T(tx, ty + 0.25 * s, tz, 0, r.next() * 3, 0, 1, 0.38, 1)), { color: shade(leaf, 0.9 + r.next() * 0.2), noise: 0.08, shadeBottom: 0.35 });
+  }
+  return { footprint: [0.5, 0.5], height: pts[3][1] + 0.6 * s };
+}
+
+function pTreeWillow(ctx: Ctx, M: M4, p: AssetParams): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const s = treeScale(ctx, p);
+  const bark = '#5d5040';
+  const leaf = '#7d9a4a';
+  const th = 3.4 * s;
+  S.cylinder(0.22 * s, 0.32 * s, th, 6, mul(M, T(0, th / 2, 0, 0.04, 0, -0.05)), { color: bark, noise: 0.07 }, true);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + r.next();
+    beam(S, M, [0, th - 0.3 * s, 0], [Math.cos(a) * 1.2 * s, th + 0.9 * s, Math.sin(a) * 1.2 * s], 0.14 * s, 0.14 * s, bark);
+  }
+  const top = th + 1.0 * s;
+  S.dome(2.3 * s, 8, 3, mul(M, T(0, top - 0.2 * s, 0, 0, 0, 0, 1, 0.55, 1)), { color: leaf, noise: 0.07 });
+  S.sphere(2.3 * s, 8, 2, mul(M, T(0, top - 0.2 * s, 0, 0, 0, 0, 1, 0.12, 1)), { color: shade(leaf, 0.85) });
+  // 늘어진 가지 (거꾸로 된 원뿔 커튼)
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + r.next() * 0.3;
+    const rr = (1.4 + r.next() * 0.6) * s;
+    const hh = (2.3 + r.next() * 1.0) * s;
+    S.cone(0.55 * s, hh, 5, mul(M, T(Math.cos(a) * rr, top - 0.3 * s - hh / 2, Math.sin(a) * rr, Math.PI, a, 0)), { color: shade(leaf, 0.85 + r.next() * 0.25), noise: 0.06 }, true);
+  }
+  return { footprint: [0.6, 0.6], height: top + 1.1 * s };
+}
+
+function pTreeZelkova(ctx: Ctx, M: M4, p: AssetParams): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const s = treeScale(ctx, p) * 1.1;
+  const bark = '#6a5a48';
+  const leaf = '#4f7a3a';
+  const th = 3.2 * s;
+  S.cylinder(0.42 * s, 0.6 * s, th, 7, mul(M, T(0, th / 2, 0)), { color: bark, noise: 0.07, shadeBottom: 0.2 }, true);
+  S.cone(0.95 * s, 0.6 * s, 7, mul(M, T(0, 0.3 * s, 0)), { color: shade(bark, 0.9) }, true);
+  const crowns: [number, number, number, number][] = [[0, th + 2.6 * s, 0, 3.0 * s]];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + r.next() * 0.6;
+    const ex = Math.cos(a) * 2.4 * s, ez = Math.sin(a) * 2.4 * s, ey = th + 1.8 * s + r.next() * 0.8 * s;
+    beam(S, M, [0, th - 0.2 * s, 0], [ex * 0.7, ey - 0.4 * s, ez * 0.7], 0.26 * s, 0.26 * s, bark);
+    crowns.push([ex, ey, ez, (2.0 + r.next() * 0.5) * s]);
+  }
+  for (const [x, y, z, rad] of crowns) {
+    S.sphere(rad, 7, 4, mul(M, T(x, y, z, 0, r.next() * 3, 0, 1, 0.78, 1)), { color: shade(leaf, 0.85 + r.next() * 0.25), noise: 0.08, shadeBottom: 0.4 });
+  }
+  return { footprint: [1, 1], height: th + 5.2 * s };
+}
+
+function pLantern(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  S.boxUp(0.1, 2.0, 0.1, mul(M, T(0, 0, 0)), { color: WOOD_D(), shadeBottom: 0.2 });
+  S.boxUp(0.3, 0.15, 0.3, mul(M, T(0, 0, 0)), { color: pal('stone', '#9a958b') });
+  beam(S, M, [0, 1.95, 0], [0, 1.95, 0.45], 0.06, 0.06, WOOD_D());
+  chorong(ctx, M, 0, 1.92, 0.4, { light: true });
+  ctx.col(M, [0, 1.0, 0], [0.12, 1.0, 0.12], null, 'solid');
+  return { footprint: [0.4, 0.9], height: 2.0, noAutoCollider: true };
+}
+
+function pBanner(ctx: Ctx, M: M4): PropOut {
+  jumakBanner(ctx, M, 0, 0, 4.6, true);
+  return { footprint: [1.3, 0.3], height: 4.6, noAutoCollider: true };
+}
+
+function pBell(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const wood = WOOD_D();
+  const fh = 2.3;
+  for (const sx of [1, -1]) {
+    S.boxUp(0.16, fh, 0.16, mul(M, T(sx * 0.85, 0, 0)), { color: wood, shadeBottom: 0.2 });
+    S.boxUp(0.3, 0.12, 0.6, mul(M, T(sx * 0.85, 0, 0)), { color: wood });
+    ctx.col(M, [sx * 0.85, fh / 2, 0], [0.1, fh / 2, 0.1], null, 'solid');
+  }
+  S.boxUp(2.0, 0.16, 0.18, mul(M, T(0, fh, 0)), { color: wood });
+  const bh = 1.3;
+  ctx.metal.add(bellGeo(bh, 0.5, 12), mul(M, T(0, fh - 0.12 - bh, 0)), { color: pal('bronze', '#4f5d4f'), noise: 0.03 });
+  ctx.metal.box(0.14, 0.14, 0.3, mul(M, T(0, fh - 0.06, 0)), { color: shade(pal('bronze', '#4f5d4f'), 0.85) });
+  return { footprint: [2.0, 0.6], height: fh + 0.16, noAutoCollider: true };
+}
+
+function pPickup(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const cloth = r.pick([pal('indigo', '#25405c'), '#8b2f2f', '#5a6b3a', '#7a5a3a']);
+  S.sphere(0.22, 6, 4, mul(M, T(0, 0.15, 0, 0, r.next() * 3, 0, 1.25, 0.7, 1)), { color: cloth, noise: 0.06 });
+  S.sphere(0.07, 5, 3, mul(M, T(0, 0.31, 0)), { color: shade(cloth, 0.8) });
+  for (const s of [1, -1]) S.cone(0.06, 0.14, 4, mul(M, T(s * 0.08, 0.34, 0, 0, 0, -s * 0.9)), { color: shade(cloth, 0.85) });
+  ctx.lantern.torus(0.5, 0.03, 3, 16, mul(M, T(0, 0.03, 0, Math.PI / 2, 0, 0)), { color: '#ffd27a', noise: 0 });
+  return { footprint: [1.0, 1.0], height: 0.4, noAutoCollider: true };
+}
+
+export function buildProp(entry: AssetManifestEntry, params: AssetParams): THREE.Group {
+  const kind = String(entry.procedural.kind ?? 'jar');
+  const seed = num(params.seed, hashStr(entry.assetId)) >>> 0;
+  const ctx = new Ctx(seed);
+  const M = new THREE.Matrix4();
+  let out: PropOut;
+  switch (kind) {
+    case 'stall': out = pStall(ctx, M); break;
+    case 'jar': out = pJar(ctx, M); break;
+    case 'jangdok': out = pJangdok(ctx, M); break;
+    case 'haystack': out = pHaystack(ctx, M); break;
+    case 'well': out = pWell(ctx, M); break;
+    case 'stone_pile': out = pStonePile(ctx, M); break;
+    case 'rice_sacks': out = pRiceSacks(ctx, M); break;
+    case 'salt_jars': out = pSaltJars(ctx, M); break;
+    case 'barricade': out = pBarricade(ctx, M); break;
+    case 'fence_sari': out = pFenceSari(ctx, M); break;
+    case 'pyeongsang': out = pPyeongsang(ctx, M); break;
+    case 'cart': out = pCart(ctx, M); break;
+    case 'weapon_rack': out = pWeaponRack(ctx, M); break;
+    case 'hyeongteul': out = pHyeongteul(ctx, M); break;
+    case 'target': out = pTarget(ctx, M); break;
+    case 'boat': out = pBoat(ctx, M); break;
+    case 'sailboat': out = pSailboat(ctx, M); break;
+    case 'gauge_stone': out = pGaugeStone(ctx, M); break;
+    case 'tree_pine': out = pTreePine(ctx, M, params); break;
+    case 'tree_willow': out = pTreeWillow(ctx, M, params); break;
+    case 'tree_zelkova': out = pTreeZelkova(ctx, M, params); break;
+    case 'lantern': out = pLantern(ctx, M); break;
+    case 'banner_jumak': out = pBanner(ctx, M); break;
+    case 'bell': out = pBell(ctx, M); break;
+    case 'pickup': out = pPickup(ctx, M); break;
+    default: out = pJar(ctx, M); break;
+  }
+  const he = entry.transform?.colliderHalfExtents;
+  let footprint = out.footprint;
+  if (he && !out.noAutoCollider) {
+    ctx.colliders.push({ center: [0, he[1], 0], half: [he[0], he[1], he[2]], tag: out.tag ?? 'solid' });
+    if (!kind.startsWith('tree_')) footprint = [he[0] * 2, he[2] * 2];
+  }
+  return ctx.finish(entry.assetId, footprint, undefined, out.height);
+}

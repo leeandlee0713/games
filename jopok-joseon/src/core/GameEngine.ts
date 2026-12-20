@@ -1,0 +1,636 @@
+import * as THREE from 'three';
+import { EventBus } from './EventBus';
+import { Input } from './Input';
+import { loadGameData } from './DataLoader';
+import { TimeWeatherSystem, INJEONG_HOUR, PARU_HOUR } from './TimeWeatherSystem';
+import { SaveSystem, type SaveData } from './SaveSystem';
+import type { GameContext } from './GameContext';
+import { formatMoney } from './MathUtil';
+import { RendererAdapter } from '../engine/RendererAdapter';
+import { PhysicsWorld } from '../engine/PhysicsWorld';
+import { AudioSynth } from '../engine/AudioSynth';
+import { CameraRig } from '../engine/CameraRig';
+import { SkySystem } from '../engine/SkySystem';
+import { FXSystem } from '../engine/FXSystem';
+import { AssetRegistry } from '../engine/assets/AssetRegistry';
+import { Terrain } from '../world/Terrain';
+import { NavGrid } from '../world/NavGrid';
+import { Zones } from '../world/Zones';
+import { HanyangWorld } from '../world/HanyangWorld';
+import { HanyangBuilder } from '../world/HanyangBuilder';
+import { ActorIndex } from '../gameplay/Actor';
+import { CombatSystem } from '../gameplay/CombatSystem';
+import { Projectiles } from '../gameplay/Projectiles';
+import { WantedSystem } from '../gameplay/WantedSystem';
+import { PlayerController } from '../gameplay/PlayerController';
+import { NPCScheduler } from '../ai/NPCScheduler';
+import { HUDManager } from '../ui/HUDManager';
+import type { DebugActions, HudBark, HudBlip, HudSnapshot, StatusInfo, Weather } from '../ui/HudTypes';
+import { SIJIN } from './TimeWeatherSystem';
+
+interface ActiveBark {
+  id: number;
+  actorId: number;
+  text: string;
+  until: number;
+  kind: 'normal' | 'law' | 'shout';
+}
+
+const _head = new THREE.Vector3();
+const _scr = { x: 0, y: 0 };
+const _fwd = new THREE.Vector3();
+
+/** 부팅·메인 루프·시스템 배선 */
+export class GameEngine {
+  private ctx!: GameContext;
+  private builder!: HanyangBuilder;
+  private sky!: SkySystem;
+  private hud: HUDManager;
+  private running = false;
+  private paused = true;
+  private started = false;
+  private last = 0;
+  private fps = 60;
+  private frameMs = 16;
+  private barks: ActiveBark[] = [];
+  private barkId = 1;
+  private autosaveT = 120;
+  private navDebug: THREE.Object3D | null = null;
+  private wasLocked = false;
+  private lockLostAt = -1;
+
+  constructor(private canvas: HTMLCanvasElement, private uiRoot: HTMLElement) {
+    this.hud = new HUDManager(uiRoot);
+  }
+
+  async boot(): Promise<void> {
+    const hud = this.hud;
+    hud.setLoading(0, '한양으로 가는 길…');
+    const data = await loadGameData((p, l) => hud.setLoading(p * 0.15, l));
+    hud.setLoading(0.16, '물리 엔진을 깨우는 중');
+    const physics = await PhysicsWorld.create();
+    const renderer = new RendererAdapter(this.canvas);
+    const bus = new EventBus();
+    const assets = new AssetRegistry();
+    assets.setRenderer(renderer.renderer);
+    hud.setLoading(0.2, '에셋 목록을 읽는 중');
+    await assets.init(data.manifest, 'procedural-lowpoly');
+    const input = new Input(this.canvas);
+    const time = new TimeWeatherSystem(bus, data.npc);
+    const terrain = new Terrain(data.map);
+    const nav = new NavGrid(1000, -500, -500);
+    const zones = new Zones(data.map);
+    const world = new HanyangWorld(physics, nav, terrain, zones);
+    const audio = new AudioSynth();
+    const camera = new CameraRig(renderer.camera, physics);
+    const ctx = {
+      bus, data, input, time, save: new SaveSystem(), assets, renderer, scene: renderer.scene, physics, audio, camera,
+      terrain, nav, zones, world, actors: new ActorIndex(), hud, now: 0, simScale: 1, god: false, stats: {},
+    } as unknown as GameContext;
+    this.ctx = ctx;
+    ctx.fx = new FXSystem(renderer.scene, assets);
+
+    hud.setLoading(0.24, '산과 물길을 빚는 중');
+    terrain.buildMeshes();
+    terrain.buildCollider(physics);
+    renderer.scene.add(terrain.group);
+    this.builder = new HanyangBuilder(data.map, assets, world, (p, l) => hud.setLoading(0.26 + p * 0.6, l));
+    await this.builder.build();
+    renderer.scene.add(world.staticRoot, world.dynamicRoot);
+    hud.setLoading(0.88, '사람들을 깨우는 중');
+    await new Promise((r) => setTimeout(r, 0));
+    this.sky = new SkySystem(renderer, time);
+
+    ctx.combat = new CombatSystem(ctx);
+    ctx.projectiles = new Projectiles(ctx);
+    ctx.wanted = new WantedSystem(ctx);
+    ctx.player = new PlayerController(ctx);
+    ctx.npcs = new NPCScheduler(ctx);
+    ctx.player.init();
+    ctx.npcs.init();
+    camera.yaw = ctx.player.actor.yaw;
+    world.setMarketOpen(time.marketOpen);
+    world.setGate(!time.curfew);
+
+    this.wireEvents();
+    hud.mount(this.uiRoot, data.map);
+    hud.attachDebug(this.debugActions());
+    hud.onMapClick = (x, z, shift) => {
+      if (shift || ctx.god) {
+        ctx.player.teleport(x, z);
+        hud.hint(`순간 이동 (${x.toFixed(0)}, ${z.toFixed(0)})`, 1.4);
+      }
+    };
+    hud.setLoading(1, '준비 완료');
+    (window as unknown as { __jopok: unknown }).__jopok = { ctx, engine: this };
+
+    // 첫 프레임 그려 두기
+    this.updateCamera(0.016);
+    this.sky.update(0.016, renderer.camera.position, ctx.player.actor.pos);
+    renderer.render();
+    hud.setLoading(null);
+    const latest = await ctx.save.latest().catch(() => null);
+    hud.showTitle({
+      hasSave: !!latest,
+      onStart: (load) => void this.start(load),
+    });
+    this.running = true;
+    this.last = performance.now();
+    requestAnimationFrame(this.frame);
+    this.canvas.addEventListener('mousedown', () => {
+      if (!this.started || this.paused) return;
+      if (!ctx.hud.modalOpen && !ctx.hud.mapOpen && !ctx.hud.statusOpen) ctx.input.requestLock();
+    });
+    window.addEventListener('resize', () => renderer.resize());
+  }
+
+  private async start(load: boolean): Promise<void> {
+    const ctx = this.ctx;
+    ctx.audio.init();
+    this.hud.hideTitle();
+    if (load) await this.loadGame();
+    this.started = true;
+    this.paused = false;
+    ctx.input.installLeaveGuard();
+    ctx.input.requestLock();
+    this.hud.showBigMessage('정조 15년 신해년 한양', '漢陽', `${ctx.time.dateLabel} · 운종가 종루 앞`, 4);
+    setTimeout(() => this.hud.hint('WASD 이동 · Shift 달리기 · Space 점프/담 넘기 · 좌클릭 공격(길게=강공격) · 우클릭 막기/조준 · E 상호작용', 7), 4200);
+    setTimeout(() => this.hud.hint('Tab 무기 바퀴 · Q 락온 · C 웅크리기/낙법 · M 지도 · I 소지품 · F2 디버그 · Esc 일시정지', 7), 11500);
+  }
+
+  // ───────────────────────── 이벤트 ─────────────────────────
+
+  private wireEvents(): void {
+    const ctx = this.ctx;
+    const { bus, hud } = ctx;
+    bus.on('notify', (e) => hud.notify(e.text, e.kind, e.duration));
+    bus.on('hint', (e) => hud.hint(e.text, e.duration));
+    bus.on('bark', (e) => {
+      const a = ctx.actors.get(e.actorId);
+      if (!a) return;
+      this.barks = this.barks.filter((b) => b.actorId !== e.actorId);
+      const kind = a.faction === 'law' ? 'law' : /[!！]/.test(e.text) ? 'shout' : 'normal';
+      this.barks.push({ id: this.barkId++, actorId: e.actorId, text: e.text, until: ctx.now + (e.duration ?? 2.2), kind });
+      if (this.barks.length > 8) this.barks.shift();
+    });
+    bus.on('time:bell', (e) => {
+      ctx.audio.bell(ctx.world.bellPos);
+      if (e.strike === 1) {
+        if (e.kind === 'injeong') hud.notify(`인정(人定) — 종루에서 ${e.total}번 종이 울린다. 도성 문을 닫는다`, 'seal', 5);
+        else hud.notify(`파루(罷漏) — 종루에서 ${e.total}번 종이 울린다. 통금이 풀렸다`, 'seal', 5);
+      }
+    });
+    bus.on('time:injeong', () => {
+      ctx.world.setGate(false);
+      bus.emit('world:gate', { open: false });
+      hud.showBigMessage('인정(人定)', '人定', '밤 10시 — 통행금지. 순라군이 돈다', 3.5);
+    });
+    bus.on('time:paru', () => {
+      if (ctx.wanted.def?.gateLockdown) return;
+      ctx.world.setGate(true);
+      bus.emit('world:gate', { open: true });
+      hud.showBigMessage('파루(罷漏)', '罷漏', '새벽 4시 — 통금이 풀리고 도성 문이 열린다', 3.5);
+    });
+    bus.on('time:sijin', (e) => {
+      const s = SIJIN[e.index];
+      if (s) hud.hint(`${s.hanja} ${s.name} — ${s.label}`, 2.5);
+    });
+    bus.on('wanted:level', (e) => {
+      const lock = !!ctx.wanted.def?.gateLockdown;
+      if (lock && ctx.world.gateOpen) {
+        ctx.world.setGate(false);
+        hud.notify('숭례문을 걸어 잠갔다 — 도성 봉쇄', 'danger', 3.5);
+      } else if (!lock && !ctx.world.gateOpen && !ctx.time.curfew) ctx.world.setGate(true);
+      if (e.level === 0 && e.prev > 0) ctx.stats.escapes = (ctx.stats.escapes ?? 0) + 1;
+    });
+    bus.on('player:respawn', () => {
+      this.barks = [];
+      ctx.npcs.resetAmbient();
+      ctx.world.setGate(!ctx.time.curfew);
+    });
+    bus.on('combat:parry', (e) => {
+      if (e.byPlayer) hud.hint('저스트 패리! 상대가 휘청인다', 1.2);
+    });
+    bus.on('weather', (e) => {
+      if (e.kind === 'rain') hud.hint('비가 내린다 — 조총 화약이 젖는다', 2.5);
+    });
+  }
+
+  // ───────────────────────── 루프 ─────────────────────────
+
+  private frame = (t: number): void => {
+    if (!this.running) return;
+    requestAnimationFrame(this.frame);
+    const realDt = Math.min(0.1, Math.max(0.0005, (t - this.last) / 1000));
+    this.last = t;
+    this.fps = this.fps * 0.94 + (1 / realDt) * 0.06;
+    const t0 = performance.now();
+    try {
+      this.tick(realDt);
+    } catch (err) {
+      console.error('[GameEngine] tick error', err);
+    }
+    this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
+  };
+
+  private tick(realDt: number): void {
+    const ctx = this.ctx;
+    const inp = ctx.input;
+    this.handleGlobalKeys();
+    if (this.paused || !this.started) {
+      inp.endFrame();
+      this.updateCamera(realDt);
+      this.sky.update(realDt, ctx.renderer.camera.position, ctx.player.actor.pos);
+      ctx.renderer.render();
+      return;
+    }
+    ctx.combat.tickReal(realDt);
+    const dt = realDt * ctx.combat.timeScale * ctx.simScale;
+    ctx.now += dt;
+    ctx.time.update(dt);
+    if (ctx.time.marketOpen !== ctx.world.marketOpen) {
+      ctx.world.setMarketOpen(ctx.time.marketOpen);
+      ctx.bus.emit('world:market', { open: ctx.time.marketOpen });
+      ctx.hud.hint(ctx.time.marketOpen ? '난전이 열렸다' : '해가 져 난전이 파한다', 2.2);
+    }
+    ctx.player.update(dt);
+    ctx.combat.update(dt);
+    ctx.npcs.update(dt);
+    ctx.projectiles.update(dt);
+    ctx.wanted.update(dt);
+    ctx.physics.step(dt);
+    ctx.world.update(dt, ctx.player.actor.pos, ctx.time.night01, ctx.now);
+    ctx.fx.update(dt);
+    this.updateCamera(realDt);
+    const cam = ctx.renderer.camera;
+    this.sky.update(dt, cam.position, ctx.player.actor.pos);
+    ctx.terrain.update(dt, cam.position.x, cam.position.z);
+    // 소리
+    cam.getWorldDirection(_fwd);
+    ctx.audio.setListener(cam.position, _fwd);
+    const crowd = Math.min(1, ctx.npcs.counts.near / 25) * (ctx.time.marketOpen ? 1 : 0.4);
+    const riverD = Math.abs(ctx.player.actor.pos.z - ctx.data.map.terrain.river.bankZ);
+    const streamD = ctx.terrain.distToStream(ctx.player.actor.pos.z);
+    ctx.audio.setAmbience({
+      rain: ctx.time.rain01,
+      wind: ctx.time.wind,
+      crowd,
+      river: Math.max(Math.max(0, 1 - riverD / 80), Math.max(0, 1 - streamD / 30) * 0.5),
+      night: ctx.time.night01,
+      tension: Math.min(1, ctx.wanted.level / 4),
+    });
+    ctx.audio.update(dt);
+    // 자동 저장
+    this.autosaveT -= realDt;
+    if (this.autosaveT <= 0) {
+      this.autosaveT = 120;
+      if (ctx.wanted.level === 0 && !ctx.player.actor.dead) void this.saveGame('auto', true);
+    }
+    this.updateHud(realDt);
+    ctx.renderer.render();
+    inp.endFrame();
+  }
+
+  private handleGlobalKeys(): void {
+    const ctx = this.ctx;
+    const inp = ctx.input;
+    const hud = ctx.hud;
+    if (!this.started) return;
+    // 포인터 락이 풀리면 일시정지 (UI가 열린 경우 제외)
+    if (this.wasLocked && !inp.locked && !this.paused && !hud.modalOpen && !hud.mapOpen && !hud.statusOpen && !hud.wheel.isOpen) {
+      if (this.lockLostAt < 0) this.lockLostAt = performance.now();
+      if (performance.now() - this.lockLostAt > 120) {
+        this.wasLocked = false;
+        this.lockLostAt = -1;
+        this.setPaused(true);
+      }
+    } else this.lockLostAt = -1;
+    if (inp.locked) this.wasLocked = true;
+    if (inp.rawPressed('Escape')) {
+      if (hud.modalOpen || hud.mapOpen || hud.statusOpen) return;
+      this.setPaused(!this.paused);
+      return;
+    }
+    if (this.paused) return;
+    if (inp.pressed('KeyM') && !hud.modalOpen) {
+      const open = hud.toggleMap();
+      if (open) inp.exitLock();
+      else inp.requestLock();
+    }
+    if (inp.pressed('KeyI') && !hud.modalOpen) {
+      const open = !hud.statusOpen;
+      hud.toggleStatus(open, open ? this.statusInfo() : undefined);
+      if (open) inp.exitLock();
+      else inp.requestLock();
+    }
+    if (inp.pressed('Backquote')) hud.toggleDebug();
+  }
+
+  private setPaused(p: boolean): void {
+    const ctx = this.ctx;
+    if (p === this.paused) return;
+    this.paused = p;
+    if (p) {
+      ctx.input.exitLock();
+      ctx.hud.showPause(true, {
+        onResume: () => this.setPaused(false),
+        onSave: () => void this.saveGame('slot1'),
+        onLoad: () => void this.loadGame().then(() => this.setPaused(false)),
+      });
+      ctx.audio.setMasterVolume(0.35);
+    } else {
+      ctx.hud.showPause(false);
+      ctx.input.requestLock();
+      ctx.audio.setMasterVolume(1);
+      this.last = performance.now();
+    }
+  }
+
+  private updateCamera(dt: number): void {
+    const ctx = this.ctx;
+    const p = ctx.player;
+    const lock = p.lockTarget && !p.lockTarget.dead ? p.lockTarget.chest.clone() : null;
+    ctx.camera.update(dt, p.actor.pos, p.actor.height, p.aiming, lock, p.actor.crouching);
+  }
+
+  // ───────────────────────── HUD ─────────────────────────
+
+  private updateHud(dt: number): void {
+    const ctx = this.ctx;
+    const p = ctx.player;
+    const a = p.actor;
+    const w = ctx.wanted;
+    const t = ctx.time;
+    const s = SIJIN[t.sijinIndex];
+    const blips: HudBlip[] = [];
+    ctx.npcs.blips(blips);
+    for (const it of ctx.world.interactables) {
+      if (!it.enabled) continue;
+      const d = Math.hypot(it.x - a.pos.x, it.z - a.pos.z);
+      if (it.kind === 'pickup' && d < 200) blips.push({ x: it.x, z: it.z, kind: 'pickup' });
+      else if (it.kind === 'jumak' && d < 250) blips.push({ x: it.x, z: it.z, kind: 'jumak' });
+      else if (it.kind === 'stones' && d < 90) blips.push({ x: it.x, z: it.z, kind: 'stones' });
+      else if (it.kind === 'hyeminseo') blips.push({ x: it.x, z: it.z, kind: 'hyeminseo' });
+    }
+    for (const g of ctx.zones.gwana) blips.push({ x: g.cx, z: g.cz, kind: 'podocheong' });
+    const curfewText = t.curfew ? '인정 뒤 통행금지 — 순라군 주의' : t.hour >= INJEONG_HOUR - 1 && t.hour < INJEONG_HOUR ? '곧 인정 — 통금' : t.hour >= PARU_HOUR && t.hour < PARU_HOUR + 1 ? '파루 — 통금 해제' : '';
+    const lvDef = w.def;
+    let lockOn: HudSnapshot['lockOn'] = null;
+    if (p.lockTarget && !p.lockTarget.dead) {
+      _head.copy(p.lockTarget.pos).setY(p.lockTarget.pos.y + p.lockTarget.height + 0.3);
+      if (ctx.renderer.project(_head, _scr)) lockOn = { x: _scr.x, y: _scr.y, name: p.lockTarget.def?.label ?? '', hp01: p.lockTarget.hp / p.lockTarget.hpMax };
+    }
+    const cw = p.current;
+    const bind = w.binderId >= 0 ? { progress: Math.max(0, w.bindProgress), label: '오랏줄에 묶인다! [Space] 연타로 발버둥' } : null;
+    const snapshot: HudSnapshot = {
+      hp: a.hp,
+      hpMax: a.hpMax,
+      stamina: p.stamina,
+      staminaMax: p.staminaMax,
+      identity: ctx.god ? '무명 왈패 (무적)' : '무명 왈패',
+      suspicion: Math.min(1, w.heat / ctx.data.wanted.maxHeat + (w.curfewStopActive ? 0.3 : 0)),
+      zoneName: ctx.zones.nameAt(a.pos.x, a.pos.z),
+      sijinHanja: s.hanja,
+      sijinName: s.name,
+      sijinLabel: s.label,
+      sijinProgress: t.sijinProgress,
+      gakLabel: t.gakLabel,
+      clock: t.clock,
+      dateLabel: t.dateLabel,
+      curfew: { active: t.curfew, text: curfewText },
+      wanted: {
+        level: w.level,
+        heat: w.heat,
+        maxHeat: ctx.data.wanted.maxHeat,
+        state: w.state,
+        searchProgress: w.searchProgress,
+        label: lvDef?.label ?? '',
+        hanja: lvDef?.hanja ?? '',
+      },
+      money: p.money,
+      slots: p.slots(),
+      activeSlot: p.activeSlot,
+      weaponName: cw.name,
+      weaponHanja: cw.hanja,
+      ammoText: p.ammoText,
+      reloading: p.reloadT > 0 && cw.ranged ? 1 - p.reloadT / cw.ranged.reloadTime : null,
+      prompt: p.prompt,
+      crosshair: { visible: !!cw.ranged && !a.hidden, spread: p.aiming ? 0.15 : 0.5 + Math.min(0.5, p.speed / 10), charge: 0 },
+      lockOn,
+      hitMarker: ctx.combat.hitMarkerT > 0 ? ctx.combat.hitMarkerT / 0.18 : 0,
+      damageDir: p.damageDir,
+      hidden: a.hidden,
+      crouching: a.crouching,
+      struggle: bind,
+      player: { x: a.pos.x, z: a.pos.z, yaw: a.yaw },
+      cameraYaw: ctx.camera.yaw,
+      blips,
+      searchArea: w.searchArea,
+      waypoint: null,
+      weather: t.weather,
+      timeScale: t.timeScale,
+      fps: Math.round(this.fps),
+    };
+    ctx.hud.update(snapshot, dt);
+    // 말풍선
+    const out: HudBark[] = [];
+    this.barks = this.barks.filter((b) => b.until > ctx.now);
+    for (const b of this.barks) {
+      const act = ctx.actors.get(b.actorId);
+      if (!act || act.dead) continue;
+      if (act.pos.distanceTo(a.pos) > 45) continue;
+      _head.set(act.pos.x, act.pos.y + act.height + 0.45, act.pos.z);
+      if (!ctx.renderer.project(_head, _scr)) continue;
+      out.push({ id: b.id, text: b.text, x: _scr.x, y: _scr.y, alpha: Math.min(1, (b.until - ctx.now) * 2), kind: b.kind });
+    }
+    ctx.hud.setBarks(out);
+  }
+
+  private statusInfo(): StatusInfo {
+    const ctx = this.ctx;
+    const p = ctx.player;
+    const crimes = Object.entries(ctx.wanted.crimes).map(([k, n]) => ({ label: ctx.data.wanted.crimes[k]?.label ?? k, count: n }));
+    const st = ctx.stats;
+    return {
+      money: p.money,
+      slots: p.slots(),
+      stones: p.ammo['stone'] ?? 0,
+      arrows: p.ammo['bow'] ?? 0,
+      bullets: p.ammo['jochong'] ?? 0,
+      crimes,
+      stats: [
+        { label: '가진 돈', value: formatMoney(p.money) },
+        { label: '기절시킨 자', value: `${st.knockouts ?? 0}명` },
+        { label: '죽인 자', value: `${st.kills ?? 0}명` },
+        { label: '저스트 패리', value: `${st.parries ?? 0}회` },
+        { label: '낙법', value: `${st.rolls ?? 0}회` },
+        { label: '담 넘기·벽 오르기', value: `${st.vaults ?? 0}회` },
+        { label: '수배를 따돌림', value: `${st.escapes ?? 0}회` },
+        { label: '포박', value: `${st.arrests ?? 0}회` },
+        { label: '부순 기물', value: `${st.propsBroken ?? 0}개` },
+      ],
+    };
+  }
+
+  // ───────────────────────── 저장 ─────────────────────────
+
+  private async saveGame(slot: string, silent = false): Promise<void> {
+    const ctx = this.ctx;
+    const data: SaveData = {
+      version: 1,
+      savedAt: Date.now(),
+      time: ctx.time.serialize(),
+      player: ctx.player.serialize(),
+      stats: { ...ctx.stats },
+      crimes: ctx.wanted.serialize(),
+    };
+    try {
+      await ctx.save.save(slot, data);
+      if (!silent) ctx.hud.notify('행장을 꾸려 두었다 (저장)', 'quiet', 2);
+    } catch (err) {
+      console.warn('save failed', err);
+      if (!silent) ctx.hud.notify('저장하지 못했다', 'warn', 2);
+    }
+  }
+
+  private async loadGame(): Promise<boolean> {
+    const ctx = this.ctx;
+    const latest = await ctx.save.latest().catch(() => null);
+    if (!latest) {
+      ctx.hud.notify('저장된 기록이 없다', 'warn', 2);
+      return false;
+    }
+    const d = latest.data;
+    ctx.wanted.clear(false);
+    ctx.npcs.releaseChase(true);
+    ctx.time.restore(d.time);
+    ctx.player.restore(d.player);
+    ctx.stats = { ...d.stats };
+    ctx.wanted.crimes = { ...d.crimes };
+    ctx.npcs.resetAmbient();
+    ctx.world.setGate(!ctx.time.curfew);
+    ctx.world.setMarketOpen(ctx.time.marketOpen);
+    ctx.bus.emit('player:respawn', { reason: 'load' });
+    ctx.hud.notify('기록을 불러왔다', 'quiet', 2);
+    return true;
+  }
+
+  // ───────────────────────── 디버그 ─────────────────────────
+
+  private debugActions(): DebugActions {
+    const ctx = this.ctx;
+    const hourOf: Record<string, number> = { injeong: INJEONG_HOUR - 0.05, paru: PARU_HOUR - 0.05, noon: 12, dusk: 18.5, midnight: 0 };
+    return {
+      getTimeScale: () => ctx.time.timeScale,
+      setTimeScale: (s) => (ctx.time.timeScale = s),
+      jumpTo: (target) => {
+        ctx.time.jumpToHour(hourOf[target]);
+        ctx.world.setGate(!ctx.time.curfew && !ctx.wanted.def?.gateLockdown);
+      },
+      getWanted: () => ctx.wanted.level,
+      setWanted: (lv) => ctx.wanted.setLevel(lv),
+      getWeather: () => ctx.time.weather as Weather,
+      setWeather: (w) => ctx.time.setWeather(w),
+      getAssetMode: () => ctx.assets.mode,
+      toggleAssetMode: async () => {
+        const next = ctx.assets.mode === 'procedural-lowpoly' ? 'astra-glb-pbr' : 'procedural-lowpoly';
+        ctx.hud.notify(next === 'astra-glb-pbr' ? 'GLB(PBR) 에셋으로 전환 중…' : '절차적 저폴리 에셋으로 전환 중…', 'quiet', 2);
+        const stats = await ctx.assets.setMode(next);
+        this.builder.rebuildVisuals();
+        ctx.npcs.refreshAssets();
+        const p = ctx.player;
+        if (p.actor.rig) {
+          p.actor.rig.root.removeFromParent();
+          p.actor.rig.dispose();
+        }
+        p.actor.rig = ctx.assets.createCharacter('chr_player');
+        ctx.scene.add(p.actor.rig.root);
+        p.selectSlot(p.activeSlot, true);
+        ctx.bus.emit('assets:mode', { mode: stats.mode, glbCount: stats.glbLoaded, total: stats.total });
+        const msg = stats.mode === 'astra-glb-pbr'
+          ? `GLB 모드: ${stats.glbLoaded}/${stats.glbDeclared}개 로드, 나머지 ${stats.total - stats.glbLoaded}개는 절차적 에셋으로 대체`
+          : '절차적 저폴리 모드';
+        ctx.hud.notify(msg, 'info', 3.5);
+        return msg;
+      },
+      giveAllWeapons: () => {
+        for (const w of ctx.data.weaponList) if (w.playerUsable && w.slot > 0) ctx.player.giveWeapon(w.id, false, w.ranged?.ammoMax);
+        ctx.hud.notify('모든 병기를 얻었다', 'info', 2);
+      },
+      heal: () => {
+        const a = ctx.player.actor;
+        a.hp = a.hpMax;
+        a.dead = false;
+        a.downedUntil = 0;
+        ctx.player.stamina = ctx.player.staminaMax;
+      },
+      addMoney: (n) => ctx.player.addMoney(n),
+      toggleGod: () => (ctx.god = !ctx.god),
+      isGod: () => ctx.god,
+      teleports: () => ctx.data.map.teleports,
+      teleport: (name) => {
+        const t = ctx.data.map.teleports.find((x) => x.name === name);
+        if (t) ctx.player.teleport(t.x, t.z);
+      },
+      teleportTo: (x, z) => ctx.player.teleport(x, z),
+      toggleMarket: () => {
+        const open = !ctx.time.marketOpen;
+        ctx.time.marketOverride = open;
+        return open;
+      },
+      isMarketOpen: () => ctx.time.marketOpen,
+      npcTypes: () => Object.keys(ctx.data.npc.types),
+      spawnNpc: (type) => ctx.npcs.spawnDebug(type),
+      toggleNavDebug: () => this.toggleNavDebug(),
+      stats: () => {
+        const r = ctx.renderer.stats();
+        const p = ctx.player.actor.pos;
+        const as = ctx.assets.stats();
+        return {
+          fps: Math.round(this.fps),
+          frameMs: Math.round(this.frameMs * 10) / 10,
+          drawCalls: r.calls,
+          triangles: r.triangles,
+          npcNear: ctx.npcs.counts.near,
+          npcMid: ctx.npcs.counts.mid,
+          npcFar: ctx.npcs.counts.far,
+          bodies: ctx.physics.bodyCount,
+          heat: Math.round(ctx.wanted.heat),
+          pos: `${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`,
+          assetInfo: `${as.mode} · GLB ${as.glbLoaded}/${as.glbDeclared} · 대체 ${as.fallbacks}`,
+        };
+      },
+      save: () => this.saveGame('slot1'),
+      load: () => this.loadGame(),
+    };
+  }
+
+  private toggleNavDebug(): boolean {
+    const ctx = this.ctx;
+    if (this.navDebug) {
+      this.navDebug.removeFromParent();
+      this.navDebug = null;
+      return false;
+    }
+    const p = ctx.player.actor.pos;
+    const pts: number[] = [];
+    const cols: number[] = [];
+    for (let z = Math.floor(p.z) - 60; z < p.z + 60; z++) {
+      for (let x = Math.floor(p.x) - 60; x < p.x + 60; x++) {
+        const blocked = !ctx.nav.walkable(x + 0.5, z + 0.5);
+        const flag = ctx.nav.flagAt(x + 0.5, z + 0.5);
+        if (!blocked && !flag) continue;
+        pts.push(x + 0.5, ctx.world.surfaceY(x + 0.5, z + 0.5, 50) + 0.15, z + 0.5);
+        if (blocked) cols.push(0.9, 0.2, 0.15);
+        else cols.push(0.2, 0.5, 0.9);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    const m = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.35, vertexColors: true, depthTest: true }));
+    ctx.scene.add(m);
+    this.navDebug = m;
+    return true;
+  }
+}

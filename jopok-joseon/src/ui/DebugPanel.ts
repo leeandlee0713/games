@@ -1,0 +1,366 @@
+import type { DebugActions, DebugStats, Weather } from './HudTypes';
+
+/** 개발 패널 (F2). 접혀 있을 때는 '개발' 꼬리표만 보입니다. 클릭·키 입력은 게임으로 새지 않습니다. */
+
+function make<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function btn(text: string, onClick: () => void, cls = 'jp-btn'): HTMLButtonElement {
+  const b = make('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+const SHIELD_EVENTS = ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'keyup'];
+
+const STAT_ROWS: [keyof DebugStats, string][] = [
+  ['fps', 'FPS'],
+  ['frameMs', 'frame ms'],
+  ['drawCalls', 'draw calls'],
+  ['triangles', 'triangles'],
+  ['npcNear', 'NPC near'],
+  ['npcMid', 'NPC mid'],
+  ['npcFar', 'NPC far'],
+  ['bodies', 'physics'],
+  ['heat', 'heat'],
+  ['pos', 'pos'],
+  ['assetInfo', 'asset'],
+];
+
+function fmtStat(key: keyof DebugStats, v: number | string): string {
+  if (typeof v === 'string') return v;
+  if (key === 'frameMs' || key === 'heat') return v.toFixed(1);
+  if (key === 'triangles') return v >= 10000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v));
+  return String(Math.round(v));
+}
+
+export class DebugPanel {
+  readonly el: HTMLDivElement;
+  private readonly tab: HTMLButtonElement;
+  private readonly panel: HTMLDivElement;
+  private readonly content: HTMLDivElement;
+  private actions: DebugActions | null = null;
+  private open_ = false;
+  private statTimer = 0;
+  // 상태 표시용
+  private timeBtns: { v: number; b: HTMLButtonElement }[] = [];
+  private wantedBtns: HTMLButtonElement[] = [];
+  private weatherBtns: { v: Weather; b: HTMLButtonElement }[] = [];
+  private godBtn: HTMLButtonElement | null = null;
+  private marketBtn: HTMLButtonElement | null = null;
+  private navBtn: HTMLButtonElement | null = null;
+  private navOn = false;
+  private assetBtn: HTMLButtonElement | null = null;
+  private assetMode: HTMLSpanElement | null = null;
+  private assetStatus: HTMLDivElement | null = null;
+  private saveStatus: HTMLDivElement | null = null;
+  private statCells = new Map<keyof DebugStats, HTMLElement>();
+  private statCache = new Map<keyof DebugStats, string>();
+
+  constructor() {
+    this.el = make('div', 'jp-debug');
+    this.tab = btn('개발', () => this.toggle(true), 'jp-debug__tab');
+    this.tab.title = '개발 패널 (F2)';
+    this.panel = make('div', 'jp-debug__panel jp-paper jp-brush');
+    const head = make('div', 'jp-debug__head');
+    head.append(make('h3', undefined, '개발 패널 · F2'), btn('접기', () => this.toggle(false)));
+    this.content = make('div');
+    this.content.appendChild(make('div', 'jp-debug__status', '게임과 연결되기를 기다리는 중…'));
+    this.panel.append(head, this.content);
+    this.el.append(this.tab, this.panel);
+    for (const t of SHIELD_EVENTS) {
+      this.el.addEventListener(t, (e) => {
+        if (t === 'keydown' || t === 'keyup') {
+          // F2 는 HUD 가 처리하도록 통과, 나머지 키는 입력 요소에서만 막음
+          const ke = e as KeyboardEvent;
+          if (ke.key === 'F2') return;
+          const tg = e.target as HTMLElement | null;
+          if (tg && (tg.tagName === 'SELECT' || tg.tagName === 'INPUT')) e.stopPropagation();
+          return;
+        }
+        e.stopPropagation();
+        if (t === 'contextmenu') e.preventDefault();
+        // 단추를 누른 뒤 포커스를 돌려줘서 Space/Enter 가 단추를 다시 누르지 않게 함
+        if (t === 'click') {
+          const tg = (e.target as HTMLElement | null)?.closest('button');
+          if (tg) tg.blur();
+        }
+      });
+    }
+    this.el.addEventListener('change', (e) => {
+      const tg = e.target;
+      if (tg instanceof HTMLSelectElement) tg.blur();
+    });
+  }
+
+  get isOpen(): boolean {
+    return this.open_;
+  }
+
+  toggle(open?: boolean): boolean {
+    const next = open ?? !this.open_;
+    if (next === this.open_) return this.open_;
+    this.open_ = next;
+    this.el.classList.toggle('is-open', next);
+    if (next) {
+      if (document.pointerLockElement) document.exitPointerLock();
+      this.refreshStates();
+      this.refreshStats(true);
+    } else {
+      const a = document.activeElement;
+      if (a instanceof HTMLElement && this.el.contains(a)) a.blur();
+    }
+    return this.open_;
+  }
+
+  attach(actions: DebugActions): void {
+    this.actions = actions;
+    this.build();
+    if (this.open_) {
+      this.refreshStates();
+      this.refreshStats(true);
+    }
+  }
+
+  /** 매 프레임 (HUDManager.update 에서) */
+  update(dt: number): void {
+    if (!this.open_ || !this.actions) return;
+    this.statTimer += dt;
+    if (this.statTimer >= 0.25) {
+      this.statTimer = 0;
+      this.refreshStats(false);
+      this.refreshStates();
+    }
+  }
+
+  private safe<T>(f: () => T, fallback: T): T {
+    try {
+      return f();
+    } catch {
+      return fallback;
+    }
+  }
+
+  private build(): void {
+    const a = this.actions;
+    if (!a) return;
+    const c = this.content;
+    c.replaceChildren();
+    this.timeBtns = [];
+    this.wantedBtns = [];
+    this.weatherBtns = [];
+    this.statCells.clear();
+    this.statCache.clear();
+
+    const sec = (): HTMLDivElement => {
+      const s = make('div', 'jp-debug__sec');
+      c.appendChild(s);
+      return s;
+    };
+    const row = (parent: HTMLElement, label: string): HTMLDivElement => {
+      const r = make('div', 'jp-debug__row');
+      r.appendChild(make('span', 'jp-debug__lbl', label));
+      parent.appendChild(r);
+      return r;
+    };
+
+    // ── 시간
+    const sTime = sec();
+    const rScale = row(sTime, '시간 배속');
+    for (const v of [1, 10, 60]) {
+      const b = btn(`${v}x`, () => {
+        a.setTimeScale(v);
+        this.refreshStates();
+      });
+      this.timeBtns.push({ v, b });
+      rScale.appendChild(b);
+    }
+    const rJump = row(sTime, '건너뛰기');
+    const jumps: [Parameters<DebugActions['jumpTo']>[0], string][] = [
+      ['injeong', '인정 직전'],
+      ['paru', '파루 직전'],
+      ['noon', '정오'],
+      ['dusk', '해 질 녘'],
+      ['midnight', '자정'],
+    ];
+    for (const [t, label] of jumps) rJump.appendChild(btn(label, () => a.jumpTo(t)));
+
+    // ── 수배 · 날씨 · 에셋
+    const sWorld = sec();
+    const rWanted = row(sWorld, '수배');
+    for (let i = 0; i <= 5; i++) {
+      const b = btn(String(i), () => {
+        a.setWanted(i);
+        this.refreshStates();
+      }, 'jp-btn is-red');
+      this.wantedBtns.push(b);
+      rWanted.appendChild(b);
+    }
+    const rWeather = row(sWorld, '날씨');
+    const weathers: [Weather, string][] = [
+      ['clear', '맑음'],
+      ['rain', '비'],
+      ['fog', '안개'],
+    ];
+    for (const [w, label] of weathers) {
+      const b = btn(label, () => {
+        a.setWeather(w);
+        this.refreshStates();
+      });
+      this.weatherBtns.push({ v: w, b });
+      rWeather.appendChild(b);
+    }
+    const rAsset = row(sWorld, '에셋');
+    this.assetBtn = btn('Procedural ↔ GLB', () => {
+      const ab = this.assetBtn;
+      if (!ab) return;
+      ab.disabled = true;
+      if (this.assetStatus) this.assetStatus.textContent = '전환하는 중…';
+      a.toggleAssetMode()
+        .then((msg) => {
+          if (this.assetStatus) this.assetStatus.textContent = msg;
+        })
+        .catch((err: unknown) => {
+          if (this.assetStatus) this.assetStatus.textContent = `실패: ${err instanceof Error ? err.message : String(err)}`;
+        })
+        .finally(() => {
+          ab.disabled = false;
+          this.refreshStates();
+        });
+    });
+    this.assetMode = make('span', 'jp-debug__status');
+    rAsset.append(this.assetBtn, this.assetMode);
+    this.assetStatus = make('div', 'jp-debug__status');
+    sWorld.appendChild(this.assetStatus);
+
+    // ── 플레이어
+    const sPlayer = sec();
+    const rP = row(sPlayer, '플레이어');
+    rP.append(
+      btn('모든 병기 지급', () => a.giveAllWeapons()),
+      btn('회복', () => a.heal()),
+      btn('+1냥', () => a.addMoney(100)),
+    );
+    const rG = row(sPlayer, '');
+    this.godBtn = btn('무적', () => {
+      a.toggleGod();
+      this.refreshStates();
+    }, 'jp-btn is-red');
+    this.marketBtn = btn('난전 개장', () => {
+      a.toggleMarket();
+      this.refreshStates();
+    });
+    this.navBtn = btn('길찾기 격자', () => {
+      this.navOn = a.toggleNavDebug();
+      this.refreshStates();
+    });
+    rG.append(this.godBtn, this.marketBtn, this.navBtn);
+
+    // ── 순간이동
+    const sTp = sec();
+    const rTp = row(sTp, '순간이동');
+    const tpSel = make('select');
+    for (const t of this.safe(() => a.teleports(), [])) {
+      const o = make('option', undefined, t.name);
+      o.value = t.name;
+      tpSel.appendChild(o);
+    }
+    rTp.append(tpSel, btn('가기', () => {
+      if (tpSel.value) a.teleport(tpSel.value);
+    }));
+    const rNpc = row(sTp, 'NPC');
+    const npcSel = make('select');
+    for (const t of this.safe(() => a.npcTypes(), [])) {
+      const o = make('option', undefined, t);
+      o.value = t;
+      npcSel.appendChild(o);
+    }
+    rNpc.append(npcSel, btn('부르기', () => {
+      if (npcSel.value) a.spawnNpc(npcSel.value);
+    }));
+
+    // ── 저장
+    const sSave = sec();
+    const rS = row(sSave, '기록');
+    this.saveStatus = make('div', 'jp-debug__status');
+    rS.append(
+      btn('저장', () => {
+        a.save()
+          .then(() => this.setSave('저장하였소.'))
+          .catch((err: unknown) => this.setSave(`저장 실패: ${err instanceof Error ? err.message : String(err)}`));
+      }),
+      btn('불러오기', () => {
+        a.load()
+          .then((ok) => this.setSave(ok ? '불러왔소.' : '저장된 기록이 없소.'))
+          .catch((err: unknown) => this.setSave(`불러오기 실패: ${err instanceof Error ? err.message : String(err)}`));
+      }),
+    );
+    sSave.appendChild(this.saveStatus);
+
+    // ── 통계
+    const sStats = sec();
+    const dl = make('dl', 'jp-debug__stats');
+    for (const [key, label] of STAT_ROWS) {
+      const dd = make('dd', undefined, '–');
+      dl.append(make('dt', undefined, label), dd);
+      this.statCells.set(key, dd);
+    }
+    sStats.appendChild(dl);
+  }
+
+  private setSave(msg: string): void {
+    if (this.saveStatus) this.saveStatus.textContent = msg;
+  }
+
+  private refreshStates(): void {
+    const a = this.actions;
+    if (!a) return;
+    const ts = this.safe(() => a.getTimeScale(), 1);
+    for (const { v, b } of this.timeBtns) b.classList.toggle('is-on', Math.abs(ts - v) < 0.01);
+    const wl = this.safe(() => a.getWanted(), 0);
+    this.wantedBtns.forEach((b, i) => b.classList.toggle('is-on', i === wl));
+    const w = this.safe<Weather>(() => a.getWeather(), 'clear');
+    for (const { v, b } of this.weatherBtns) b.classList.toggle('is-on', v === w);
+    const god = this.safe(() => a.isGod(), false);
+    if (this.godBtn) {
+      this.godBtn.classList.toggle('is-on', god);
+      this.godBtn.textContent = god ? '무적 켜짐' : '무적';
+    }
+    const market = this.safe(() => a.isMarketOpen(), false);
+    if (this.marketBtn) {
+      this.marketBtn.classList.toggle('is-on', market);
+      this.marketBtn.textContent = market ? '난전 철수' : '난전 개장';
+    }
+    if (this.navBtn) this.navBtn.classList.toggle('is-on', this.navOn);
+    const mode = this.safe(() => a.getAssetMode(), 'procedural-lowpoly');
+    if (this.assetMode) {
+      const t = mode === 'astra-glb-pbr' ? '현재: GLB (PBR)' : '현재: Procedural';
+      if (this.assetMode.textContent !== t) this.assetMode.textContent = t;
+    }
+  }
+
+  private refreshStats(force: boolean): void {
+    const a = this.actions;
+    if (!a || this.statCells.size === 0) return;
+    let st: DebugStats;
+    try {
+      st = a.stats();
+    } catch {
+      return;
+    }
+    for (const [key] of STAT_ROWS) {
+      const cell = this.statCells.get(key);
+      if (!cell) continue;
+      const v = fmtStat(key, st[key]);
+      if (force || this.statCache.get(key) !== v) {
+        this.statCache.set(key, v);
+        cell.textContent = v;
+      }
+    }
+  }
+}

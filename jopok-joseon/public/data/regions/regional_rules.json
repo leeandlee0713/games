@@ -1,0 +1,339 @@
+{
+  "version": 1,
+  "notes": "포도청(좌·우포도청)은 한양 도성과 그 성저십리만 맡는다. 지방은 수령 휘하 관아 사령·나졸, 진영장이 겸한 토포사의 토포영 포졸·군관, 감영·병영·수영의 속오군이 치안과 토벌을 맡는다. 4~5성 정규군은 두정갑·면갑과 투구 차림으로 나온다.",
+  "provinces": [
+    {
+      "id": "gyeonggi",
+      "name": "경기도",
+      "hanja": "京畿道",
+      "capital": { "name": "경기감영", "location": "한양 돈의문 밖", "approxLatLon": [37.568, 126.965] },
+      "lawEnforcement": {
+        "wanted1": "면임·이정과 동네 장정",
+        "wanted2": "고을 관아 사령·나졸",
+        "wanted3": "경기 토포영(진영) 포졸·군관",
+        "wanted4": "경기감영·수어청(광주)·총융청 속오군",
+        "wanted5": "장용영·총융청 정규군과 의금부 나장"
+      },
+      "hanyangLawEnforcement": {
+        "scope": "한양 도성 안과 성저십리",
+        "wanted1": "오가작통 통수·경수소 야경꾼·시전 상인",
+        "wanted2": "좌·우포도청 포교·포졸, 야간 순라군, 다모",
+        "wanted3": "포도청 종사관 직속 정예 포교대와 사복 포교",
+        "wanted4": "오군영(훈련도감·어영청·금위영) 정규군",
+        "wanted5": "오군영 대병력·불랑기포 화포대·의금부 금부도사와 나장"
+      },
+      "specialNotes": ["1793년 수원에 장용영 외영이 설치되며 화성 축성(1794~1796)이 이어진다", "개성부는 경기에 딸린 유수부"]
+    },
+    {
+      "id": "chungcheong",
+      "name": "충청도",
+      "hanja": "忠淸道",
+      "capital": { "name": "충청감영", "location": "공주", "approxLatLon": [36.455, 127.12] },
+      "lawEnforcement": {
+        "wanted1": "면임·이정과 동네 장정",
+        "wanted2": "고을 관아 사령·나졸",
+        "wanted3": "충청 토포영(공주·청주·홍주 진영) 포졸·군관",
+        "wanted4": "충청감영·충청병영(청주) 속오군",
+        "wanted5": "충청 합동 토벌대와 충청수영(보령) 수군 봉쇄"
+      }
+    },
+    {
+      "id": "jeolla",
+      "name": "전라도",
+      "hanja": "全羅道",
+      "capital": { "name": "전라감영", "location": "전주", "approxLatLon": [35.815, 127.147] },
+      "lawEnforcement": {
+        "wanted1": "면임·이정과 동네 장정",
+        "wanted2": "고을 관아 사령·나졸, 관비 다모",
+        "wanted3": "전라 토포영(전주·나주·순천 진영) 포졸·군관",
+        "wanted4": "전라감영·전라병영(강진) 속오군",
+        "wanted5": "전라 합동 토벌대와 전라좌·우수영 수군 봉쇄"
+      },
+      "specialNotes": ["제주목은 전라도 소속이나 출륙금지령과 제주목사(방어사 겸임) 체계로 따로 다룬다(heroZones.jeju)"]
+    },
+    {
+      "id": "gyeongsang",
+      "name": "경상도",
+      "hanja": "慶尙道",
+      "capital": { "name": "경상감영", "location": "대구", "approxLatLon": [35.871, 128.594] },
+      "lawEnforcement": {
+        "wanted1": "면임·이정과 동네 장정",
+        "wanted2": "고을 관아 사령·나졸",
+        "wanted3": "경상 토포영(대구·안동·진주 진영) 포졸·군관",
+        "wanted4": "경상감영·경상좌병영(울산)·우병영(진주) 속오군",
+        "wanted5": "경상 합동 토벌대와 삼도수군통제영(통영)·경상좌수영(동래) 수군 봉쇄"
+      }
+    },
+    {
+      "id": "gangwon",
+      "name": "강원도",
+      "hanja": "江原道",
+      "capital": { "name": "강원감영", "location": "원주", "approxLatLon": [37.351, 127.947] },
+      "lawEnforcement": {
+        "wanted1": "면임·이정과 화전민 장정",
+        "wanted2": "고을 관아 사령·나졸",
+        "wanted3": "강원 토포영(원주·강릉·철원 진영) 포졸·군관",
+        "wanted4": "강원감영 속오군과 산척(山尺) 포수",
+        "wanted5": "강원 합동 토벌대와 대관령·관문 봉쇄"
+      }
+    },
+    {
+      "id": "hwanghae",
+      "name": "황해도",
+      "hanja": "黃海道",
+      "capital": { "name": "황해감영", "location": "해주", "approxLatLon": [38.04, 125.714] },
+      "lawEnforcement": {
+        "wanted1": "면임·이정과 동네 장정",
+        "wanted2": "고을 관아 사령·나졸",
+        "wanted3": "황해 토포영(해주·황주 진영) 포졸·군관",
+        "wanted4": "황해감영·황해병영(황주) 속오군",
+        "wanted5": "황해 합동 토벌대와 황해수영(옹진) 수군 봉쇄"
+      }
+    },
+    {
+      "id": "pyeongan",
+      "name": "평안도",
+      "hanja": "平安道",
+      "capital": { "name": "평안감영", "location": "평양", "approxLatLon": [39.02, 125.75] },
+      "lawEnforcement": {
+        "wanted1": "면임·이정과 동네 장정",
+        "wanted2": "고을 관아 사령·나졸",
+        "wanted3": "평안 토포영 포졸·군관과 의주부 군관",
+        "wanted4": "평안감영·평안병영(안주) 속오군과 압록강 파수군",
+        "wanted5": "평안 합동 토벌대, 압록강 진보 봉쇄, 의금부 금부도사"
+      }
+    },
+    {
+      "id": "hamgyeong",
+      "name": "함경도",
+      "hanja": "咸鏡道",
+      "capital": { "name": "함경감영", "location": "함흥", "approxLatLon": [39.918, 127.536] },
+      "lawEnforcement": {
+        "wanted1": "면임·이정과 동네 장정",
+        "wanted2": "고을 관아 사령·나졸",
+        "wanted3": "함경 토포영 포졸·군관",
+        "wanted4": "함경남병영(북청)·북병영(경성) 속오군과 6진 진보 군졸",
+        "wanted5": "북도 합동 토벌대, 두만강 파수 전면 봉쇄, 의금부 금부도사"
+      }
+    }
+  ],
+  "heroZones": [
+    {
+      "id": "hanyang",
+      "name": "한양",
+      "hanja": "漢陽",
+      "provinceId": "gyeonggi",
+      "approxLatLon": [37.57, 126.98],
+      "architecture": ["사대문·사소문과 여장을 두른 도성", "운종가 시전 행랑(기와 2층 행랑)", "피맛골 초가·기와 뒷골목", "보신각 종루", "좌·우포도청 관아와 옥사", "청계천 광통교", "마포나루 객주 창고"],
+      "terrain": ["북악·인왕·낙산·남산으로 둘러싸인 분지", "청계천이 동서로 흐름", "남쪽 성 밖으로 한강 경강"],
+      "rules": [
+        { "id": "curfew", "trigger": "인정(해시 초)~파루(인시 말) 사이 거리 통행", "effect": { "heat": 25, "minLevel": 2 }, "description": "통금 위반자는 순라군이 잡아들인다. 호패나 뇌물로 무마할 수 있다." },
+        { "id": "pimatgol_no_mount", "trigger": "말·가마를 타고 피맛골 진입", "effect": { "blockMount": true }, "description": "피맛골은 너무 좁아 말과 가마가 들어갈 수 없다." },
+        { "id": "anchae_damo", "trigger": "2성 이상에서 양반가 안채·기방으로 도주", "effect": { "maleLawEntry": false, "spawnDamo": true, "minLevel": 2 }, "description": "남자 포졸은 대문 밖을 에워싸고, 다모가 안으로 들어와 수색한다." },
+        { "id": "byeolgam_assault", "trigger": "별감 폭행", "effect": { "wantedLevel": 1, "heat": 30 }, "description": "궁궐 뒷배가 있는 별감을 때리면 수배가 즉시 한 단계 오른다." },
+        { "id": "sijeon_report", "trigger": "육의전 구역에서 장물 거래", "effect": { "heat": 15, "minLevel": 1 }, "description": "시전 상인이 금난전권을 내세워 곧장 신고한다." },
+        { "id": "gate_closure", "trigger": "인정 종 28타", "effect": { "gatesClosed": true }, "description": "사대문이 닫히고 파루 종 33타에 다시 열린다." }
+      ],
+      "exceptionNpcs": []
+    },
+    {
+      "id": "gaeseong_pyeongyang",
+      "name": "개성·평양",
+      "hanja": "開城·平壤",
+      "provinceId": "pyeongan",
+      "subZones": [ { "name": "개성부", "provinceId": "gyeonggi", "approxLatLon": [37.97, 126.555] }, { "name": "평양부", "provinceId": "pyeongan", "approxLatLon": [39.02, 125.75] } ],
+      "architecture": ["개성 남대문과 송상 객주 거리", "인삼밭 해가림 초막", "평양 대동문·연광정·보통문", "대동강 나루 시전"],
+      "terrain": ["송악산 아래 개성 분지", "대동강 넓은 강변 평야", "평안·황해 금·은 광산 골짜기"],
+      "rules": [
+        { "id": "eoeum_finance", "trigger": "송상 객주에 엽전 맡김", "effect": { "deathMoneyLossReduction": 0.5 }, "description": "송상 어음(換)으로 돈을 맡기면 쓰러져도 일부가 보전된다." },
+        { "id": "illegal_mining", "trigger": "허가 없는 광산 잠채 중 적발", "effect": { "wantedLevel": 2, "heat": 40 }, "description": "잠채는 관아가 단속하는 죄다." },
+        { "id": "ginseng_smuggle", "trigger": "홍삼을 관 허가 없이 반출", "effect": { "heat": 35, "minLevel": 2 }, "description": "개성 홍삼은 나라가 관리하는 물건이다." }
+      ],
+      "exceptionNpcs": []
+    },
+    {
+      "id": "uiju_chaengmun",
+      "name": "의주(책문)",
+      "hanja": "義州·柵門",
+      "provinceId": "pyeongan",
+      "approxLatLon": [40.2, 124.53],
+      "architecture": ["의주읍성과 통군정", "압록강 나루터와 파수막", "책문 교역장의 목책과 청 상인 점포"],
+      "terrain": ["압록강 너른 강폭과 하중도(위화도 등)", "겨울 결빙 강면", "국경 산지"],
+      "rules": [
+        { "id": "chaengmun_trade", "trigger": "사신 행렬 없이 책문 교역장 출입", "effect": { "wantedLevel": 3, "heat": 60 }, "description": "책문 후시는 사신 행렬을 따라간 상인에게만 묵인되었다." },
+        { "id": "envoy_convoy_rob", "trigger": "연행 사신 행렬 습격", "effect": { "wantedLevel": 4, "heat": 110 }, "description": "나라의 사신 행렬을 터는 것은 치안 붕괴급 중죄다." },
+        { "id": "contraband_gunpowder", "trigger": "화약(염초) 밀거래 적발", "effect": { "heat": 50, "minLevel": 3 }, "description": "화약은 나라에서 엄히 금하는 물건이다." },
+        { "id": "yalu_crossing", "trigger": "허가 없이 압록강 건너기", "effect": { "wantedLevel": 5, "heat": 160 }, "description": "국경 범월은 국사범으로 다스린다." }
+      ],
+      "exceptionNpcs": [
+        { "id": "qing_merchant", "name": "청나라 상인", "where": "책문 교역장 안", "look": "변발에 둥근 모자, 마고자와 긴 장포", "note": "청 복식이 허용되는 유일한 구역" },
+        { "id": "qing_guard", "name": "봉황성 청 군졸", "where": "책문 목책 건너편", "look": "변발에 붉은 술 달린 모자와 군복", "note": "책문 너머에만 등장" }
+      ]
+    },
+    {
+      "id": "jeonju_honam",
+      "name": "전주·호남",
+      "hanja": "全州·湖南",
+      "provinceId": "jeolla",
+      "approxLatLon": [35.815, 127.15],
+      "architecture": ["전라감영 선화당", "풍남문", "경기전", "조창의 긴 기와 창고와 선창"],
+      "terrain": ["끝없는 호남 평야와 논", "만경강·동진강·영산강", "군산·목포·법성포 해안"],
+      "grainPorts": [
+        { "name": "군산창", "location": "군산", "approxLatLon": [35.99, 126.71] },
+        { "name": "영산창 뱃길(목포 앞바다)", "location": "나주·목포", "approxLatLon": [34.79, 126.39] },
+        { "name": "법성창", "location": "영광 법성포", "approxLatLon": [35.36, 126.44] }
+      ],
+      "rules": [
+        { "id": "grain_convoy", "trigger": "추수기 세곡 행렬 약탈", "effect": { "wantedLevel": 4, "heat": 120 }, "description": "세곡은 나라 곳간의 근본이다." },
+        { "id": "grain_ship", "trigger": "조운선 탈취", "effect": { "wantedLevel": 5, "heat": 170 }, "description": "조운선을 빼앗으면 수군과 관군이 총동원된다." },
+        { "id": "harvest_bonus", "trigger": "가을 장날", "effect": { "marketSizeMultiplier": 1.5 }, "description": "추수기에 장이 가장 크게 선다." }
+      ],
+      "exceptionNpcs": []
+    },
+    {
+      "id": "daegu",
+      "name": "대구(약령시)",
+      "hanja": "大邱",
+      "provinceId": "gyeongsang",
+      "approxLatLon": [35.87, 128.59],
+      "architecture": ["경상감영 선화당과 관풍루", "대구읍성", "약령시 약재 객주와 한약방"],
+      "terrain": ["팔공산과 비슬산 사이 분지", "금호강·신천"],
+      "rules": [
+        { "id": "yangnyeongsi_open", "trigger": "음력 2~3월·10~11월", "effect": { "ginsengPriceMultiplier": 1.5, "herbPriceVolatility": 0.4 }, "description": "봄·가을 약령시가 열리면 인삼과 약재 값이 크게 출렁인다." },
+        { "id": "fake_ginseng", "trigger": "가짜 인삼 판매 적발", "effect": { "wantedLevel": 1, "heat": 20 }, "description": "약상들이 서로 감시해 가짜 약재를 고발한다." }
+      ],
+      "exceptionNpcs": []
+    },
+    {
+      "id": "dongnae_busan",
+      "name": "동래·부산(초량 왜관)",
+      "hanja": "東萊·草梁倭館",
+      "provinceId": "gyeongsang",
+      "approxLatLon": [35.1, 129.035],
+      "architecture": ["동래읍성과 동래부 동헌", "초량 왜관의 담장과 수문·설문(設門)", "왜관 안 일본식 관사와 창고", "부산진성"],
+      "terrain": ["바다를 낀 구릉", "용두산 기슭(왜관 자리)", "수영강"],
+      "rules": [
+        { "id": "waegwan_trespass", "trigger": "허가 없이 왜관 담장·설문 안으로 진입", "effect": { "wantedLevel": 3, "heat": 60 }, "description": "왜관 무단 출입은 잠상죄로 다스려 즉시 3성 수배가 붙는다." },
+        { "id": "night_smuggling", "trigger": "야간 왜관 월담 밀거래 성공", "effect": { "loot": ["waegeom", "silver", "copper"], "heat": 40 }, "description": "왜검·은·구리를 몰래 얻을 수 있지만 들키면 더 무겁게 다스린다." },
+        { "id": "japanese_outside", "trigger": "일본인이 왜관 밖으로 나옴", "effect": { "heat": 0, "spawnPatrol": true }, "description": "왜인은 왜관 밖 출입이 금지되어 있어, 보이면 군관이 곧 데려간다." }
+      ],
+      "exceptionNpcs": [
+        { "id": "japanese_merchant", "name": "왜관 일본인 상인", "where": "초량 왜관 안", "look": "상투를 틀어 올린 일본식 머리, 하오리와 하카마, 허리에 짧은 칼", "note": "일본 복식이 허용되는 유일한 구역" },
+        { "id": "tsushima_official", "name": "대마도 관리", "where": "초량 왜관 관수가", "look": "검은 하오리에 가문 문양, 두 자루 칼", "note": "왜관 안에서만 등장" }
+      ]
+    },
+    {
+      "id": "gangneung_hamheung",
+      "name": "강릉·함흥(관동·관북)",
+      "hanja": "江陵·咸興",
+      "provinceId": "hamgyeong",
+      "subZones": [ { "name": "강릉대도호부", "provinceId": "gangwon", "approxLatLon": [37.755, 128.9] }, { "name": "함흥부", "provinceId": "hamgyeong", "approxLatLon": [39.92, 127.54] }, { "name": "6진(회령·종성·온성·경원·경흥·부령)", "provinceId": "hamgyeong", "approxLatLon": [42.44, 129.75] } ],
+      "architecture": ["강릉 객사문과 오죽헌 같은 기와집", "화전촌 너와집·굴피집", "함흥 본궁과 만세교", "6진 진보와 봉수대"],
+      "terrain": ["태백산맥 험준한 산길과 대관령", "개마고원", "두만강·압록강 국경 강", "겨울 눈보라"],
+      "rules": [
+        { "id": "beomwol", "trigger": "두만강·압록강 무단 월경", "effect": { "wantedLevel": 5, "heat": 160 }, "description": "범월은 국경 분쟁을 부르는 국사범 중죄다." },
+        { "id": "ginseng_poaching", "trigger": "산삼 밀채 중 관원에게 적발", "effect": { "wantedLevel": 2, "heat": 40 }, "description": "산삼은 공물로 바치는 귀한 물건이다." },
+        { "id": "blizzard", "trigger": "겨울 산악 지대 체류", "effect": { "coldDamagePerMinute": 2, "visibilityMultiplier": 0.4 }, "description": "털옷과 움막 없이는 눈보라 속에서 버티기 어렵다." },
+        { "id": "hoeryeong_gaesi", "trigger": "회령 개시 기간", "effect": { "qingMerchantSpawn": true }, "description": "공식 교역 기간에만 청 상인이 회령 개시장에 나타난다." }
+      ],
+      "exceptionNpcs": [
+        { "id": "qing_trader_hoeryeong", "name": "회령 개시 청 상인", "where": "회령 개시장 안(개시 기간)", "look": "변발에 털모자, 솜 누빈 장포", "note": "개시 기간 교역장 안에서만 허용" }
+      ]
+    },
+    {
+      "id": "jeju",
+      "name": "제주목",
+      "hanja": "濟州牧",
+      "provinceId": "jeolla",
+      "approxLatLon": [33.51, 126.52],
+      "architecture": ["제주목 관아와 관덕정", "현무암 돌담(밭담·집담)", "바람에 날리지 않게 새끼줄을 그물처럼 엮어 덮은 새(띠)지붕 초가", "말 목장(10소장) 돌담", "포구의 테우(통나무 뗏목배)"],
+      "terrain": ["한라산과 오름", "검은 현무암 해안", "거센 바닷바람", "중산간 목초지"],
+      "lawEnforcement": {
+        "wanted1": "마을 이정과 장정",
+        "wanted2": "제주목·정의현·대정현 관아 사령·나졸",
+        "wanted3": "제주목사(방어사 겸임) 휘하 군관과 포졸",
+        "wanted4": "제주 3읍 속오군과 9진 수군",
+        "wanted5": "제주 수군 전면 출동과 전라수영 연안 봉쇄"
+      },
+      "rules": [
+        { "id": "chullyuk_geumji", "trigger": "도항 증명서(공문) 없이 배를 띄워 섬을 떠남", "effect": { "wantedLevel": 5, "heat": 160 }, "description": "출륙금지령(1629~1823)에 따라 섬 백성은 허가 없이 뭍으로 나갈 수 없다. 수군과 관군이 바로 추격한다." },
+        { "id": "forged_permit", "trigger": "위조 공문으로 출항 시도", "effect": { "detectionChance": 0.3, "wantedLevelIfDetected": 5 }, "description": "공문을 위조하면 포구 검문을 통과할 수도 있다." },
+        { "id": "smuggler_ship", "trigger": "서남해 수적 밀항선 접선", "effect": { "requiresFactionReputation": 31, "faction": "seonamhae_sujeok", "detectionChance": 0.15 }, "description": "수적과 손잡으면 밤바다로 몰래 빠져나갈 수 있다." },
+        { "id": "horse_theft", "trigger": "국영 목장 말 탈취", "effect": { "wantedLevel": 2, "heat": 40 }, "description": "제주 목장 말은 나라의 재산이다." },
+        { "id": "jorangmal", "trigger": "제주 조랑말 탑승", "effect": { "mountSpeedMultiplier": 0.85, "mountTerrainBonus": 1.4, "mountStaminaMultiplier": 1.3 }, "description": "조랑말은 느리지만 돌길과 오름에 강하고 지치지 않는다." }
+      ],
+      "exceptionNpcs": []
+    }
+  ],
+  "specialLaws": [
+    {
+      "id": "chullyuk_geumji",
+      "name": "출륙금지령",
+      "hanja": "出陸禁止令",
+      "period": [1629, 1823],
+      "activeIn1791": true,
+      "zones": ["jeju"],
+      "description": "인조 7년(1629)부터 순조 23년(1823)까지 제주 백성이 섬을 떠나 뭍으로 나가는 것을 막은 법령. 진상과 군역을 맡을 인구가 빠져나가는 것을 막으려 했다.",
+      "violation": { "trigger": "허가 없는 출항", "effect": { "wantedLevel": 5 } }
+    },
+    {
+      "id": "waegwan_control",
+      "name": "왜관 통제",
+      "hanja": "倭館統制",
+      "zones": ["dongnae_busan"],
+      "description": "1678년 초량으로 옮긴 왜관은 담장과 설문으로 둘러싸 일본인의 바깥 출입과 조선인의 무단 출입을 함께 막았다. 허가 없이 왜관과 몰래 거래하는 자는 잠상죄(潛商罪)로 엄벌했다.",
+      "violation": { "trigger": "왜관 무단 침입·잠상", "effect": { "wantedLevel": 3 } }
+    },
+    {
+      "id": "chaengmun_smuggling",
+      "name": "책문 밀무역 금지",
+      "hanja": "柵門後市",
+      "zones": ["uiju_chaengmun"],
+      "description": "사신 행렬을 따라간 상인들이 책문에서 벌이던 사무역(후시)은 18세기 내내 금지와 묵인을 오갔다. 은과 인삼의 유출, 화약 같은 금물의 거래는 특히 엄히 다스렸다.",
+      "violation": { "trigger": "책문 밀거래·금물 거래 적발", "effect": { "wantedLevel": 3, "heat": 60 } }
+    },
+    {
+      "id": "beomwol",
+      "name": "범월 금지",
+      "hanja": "犯越",
+      "zones": ["uiju_chaengmun", "gangneung_hamheung"],
+      "description": "압록강과 두만강을 허가 없이 건너 청나라 땅에 들어가는 범월은 국경 분쟁을 부르는 중죄로, 적발되면 사형에 처하고 수령까지 문책했다.",
+      "violation": { "trigger": "국경 무단 월경", "effect": { "wantedLevel": 5, "heat": 160 } }
+    },
+    {
+      "id": "geumnanjeongwon",
+      "name": "금난전권",
+      "hanja": "禁亂廛權",
+      "zones": ["hanyang"],
+      "description": "나라에 물품을 대는 대가로 시전 상인에게 허가 없는 난전을 단속할 권리를 준 제도. 18세기 이현·칠패 같은 난전이 커지며 시전과 다툼이 잦았다.",
+      "violation": { "trigger": "시전 구역 무허가 판매·장물 거래", "effect": { "heat": 15, "minLevel": 1 } },
+      "modifiedBy": "sinhae_tonggong"
+    },
+    {
+      "id": "sinhae_tonggong",
+      "name": "신해통공",
+      "hanja": "辛亥通共",
+      "year": 1791,
+      "activeIn1791": true,
+      "zones": ["hanyang"],
+      "description": "정조 15년(1791) 좌의정 채제공의 건의로 육의전을 뺀 모든 시전의 금난전권을 없앤 조치. 이후 난전 장사가 자유로워지고, 육의전 물품만 여전히 시전이 독점했다.",
+      "effect": { "geumnanjeongwonOnlyYugeuijeon": true, "nanjeonPriceMultiplier": 0.85 }
+    },
+    {
+      "id": "curfew",
+      "name": "인정·파루 통행금지",
+      "hanja": "人定·罷漏",
+      "zones": ["hanyang"],
+      "description": "인정에 종을 28번 쳐 도성 문을 닫고 통행을 막았으며, 파루에 33번 쳐 문을 열었다. 지방 읍성도 밤에는 성문을 닫았다.",
+      "violation": { "trigger": "통금 중 통행", "effect": { "heat": 25, "minLevel": 2 } }
+    },
+    {
+      "id": "hopae",
+      "name": "호패법",
+      "hanja": "號牌法",
+      "zones": ["all"],
+      "description": "16세 이상 남자는 신분과 이름을 새긴 호패를 차야 했다. 검문에서 호패가 없거나 위조가 드러나면 죄가 무거워진다.",
+      "violation": { "trigger": "검문 시 호패 없음·위조 발각", "effect": { "heat": 20, "minLevel": 1 } }
+    }
+  ]
+}

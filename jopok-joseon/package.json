@@ -1,0 +1,22 @@
+{
+  "name": "jopok-joseon",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "조폭: 조선의 폭력배 (JOPOK: Joseon Outlaws) — 18~19세기 조선 후기 오픈월드 3D 샌드박스 웹게임",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.14.0",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0",
+    "typescript": "5.6.3",
+    "vite": "5.4.11"
+  }
+}

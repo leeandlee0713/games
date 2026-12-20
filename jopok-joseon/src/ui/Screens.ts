@@ -1,0 +1,371 @@
+import type { PauseHandlers, TitleOptions } from './HudTypes';
+
+/** 첫 화면 · 불러오기 · 일시정지 · 큰 전환 화면 */
+
+function make<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function button(cls: string, text: string, onClick: () => void): HTMLButtonElement {
+  const b = make('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+/** 초 또는 밀리초 — 100 보다 크면 밀리초로 봄 */
+export function toMs(d: number): number {
+  return d > 100 ? d : d * 1000;
+}
+
+const SHIELD_EVENTS = ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'wheel'];
+function shield(el: HTMLElement): void {
+  for (const t of SHIELD_EVENTS) {
+    el.addEventListener(t, (e) => {
+      e.stopPropagation();
+      if (t === 'contextmenu') e.preventDefault();
+    });
+  }
+}
+
+const TIPS = [
+  '인정(밤 10시)의 종이 28번 울리면 통행이 금지된다. 파루의 33번 종이 울려야 다시 다닐 수 있다.',
+  '남자 포졸은 양반가 안채에 함부로 들어가지 못한다 — 하지만 다모는 다르다.',
+  '착지 직전 Space 로 낙법을 쓰면 낙하 피해가 줄어든다.',
+  '주막의 국밥 한 그릇이면 혈기가 돌아온다. 탁주는 기운을 주지만 발이 꼬인다.',
+  '피맛골은 높은 벼슬아치의 말을 피해 백성들이 다니던 뒷골목이다. 쫓길 때 숨어들기 좋다.',
+  '막기 직전에 맞서면 저스트 패링 — 상대가 크게 흔들린다. 막기는 V 키를 권한다.',
+  '복색을 바꾸면 포졸의 눈길이 달라진다. 의심이 차오르면 정체가 드러난다.',
+  '수색이 시작되면 수색 범위 바깥으로 빠지거나 안채·기방에 몸을 숨겨라.',
+  '돌팔매는 소리가 적고 값이 들지 않는다. 돌무더기에서 언제든 주울 수 있다.',
+  '활은 오래 당길수록 멀리 날아간다. 조준 원이 다 차면 놓아라.',
+  '청계천 수표교의 눈금 돌기둥으로 물높이를 쟀다. 큰비가 오면 물이 불어난다.',
+  '혜민서는 가난한 백성을 치료하던 관청이다. 쓰러지면 이곳으로 옮겨진다.',
+];
+
+const CONTROLS: [string, string][][] = [
+  [
+    ['W A S D', '이동'],
+    ['마우스', '시점 (클릭하면 포인터 고정)'],
+    ['Alt + 휠', '시점 거리'],
+  ],
+  [
+    ['Shift', '질주'],
+    ['Space', '점프 · 담 넘기 · 벽 오르기 · 매달린 뒤 오르기'],
+    ['C', '웅크리기 · 떨어지는 중이면 낙법'],
+  ],
+  [
+    ['좌클릭', '약공격(3연타) · 발사 · 길게 = 강공격'],
+    ['F', '강공격'],
+    ['우클릭', '막기(맞기 직전 = 저스트 패리) · 조준'],
+  ],
+  [
+    ['Q', '락온'],
+    ['E', '상호작용 · 맨손이면 씨름 메치기'],
+    ['R', '조총 장전'],
+    ['1 ~ 6 / 휠', '병기 고르기'],
+    ['Tab (누르고 있기)', '병기 바퀴'],
+  ],
+  [
+    ['M', '고지도'],
+    ['I', '소지품'],
+    ['F2', '개발 패널'],
+    ['Esc', '일시정지'],
+  ],
+];
+
+/** 첫 화면 배경의 먹 산수 */
+const SCAPE_SVG = `<svg class="jp-title__scape" viewBox="0 0 1600 600" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<linearGradient id="jpm1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f1c18" stop-opacity=".16"/><stop offset="1" stop-color="#1f1c18" stop-opacity="0"/></linearGradient>
+<linearGradient id="jpm2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f1c18" stop-opacity=".32"/><stop offset="1" stop-color="#1f1c18" stop-opacity=".02"/></linearGradient>
+<linearGradient id="jpm3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f1c18" stop-opacity=".62"/><stop offset=".7" stop-color="#1f1c18" stop-opacity=".18"/><stop offset="1" stop-color="#1f1c18" stop-opacity="0"/></linearGradient>
+</defs>
+<path filter="url(#jp-rough-l)" fill="url(#jpm1)" d="M0 330 C120 250 190 210 260 240 C330 180 400 120 470 170 C540 210 600 150 690 110 C780 70 850 160 920 190 C1000 140 1080 90 1170 150 C1250 200 1320 130 1410 160 C1480 180 1550 220 1600 210 L1600 600 L0 600 Z"/>
+<path filter="url(#jp-rough-l)" fill="url(#jpm2)" d="M0 420 C90 360 170 330 250 350 C320 300 380 260 450 300 C520 340 570 300 640 280 C720 250 790 320 860 340 C930 300 1010 260 1100 300 C1180 330 1240 290 1320 300 C1400 310 1500 360 1600 340 L1600 600 L0 600 Z"/>
+<path filter="url(#jp-rough-l)" fill="url(#jpm3)" d="M820 600 C860 520 900 470 960 430 C1010 400 1040 340 1090 330 C1140 320 1170 380 1210 400 C1260 360 1310 330 1360 360 C1420 390 1460 450 1520 470 C1560 480 1590 500 1600 505 L1600 600 Z"/>
+<g fill="#1f1c18" fill-opacity=".75">
+<path d="M300 560 L330 540 L360 560 Z"/><rect x="306" y="560" width="48" height="16"/>
+<path d="M380 566 L402 552 L424 566 Z"/><rect x="385" y="566" width="34" height="12"/>
+</g>
+<path d="M0 575 C200 560 400 590 640 575 C880 560 1100 590 1600 570" stroke="#25405c" stroke-opacity=".35" stroke-width="3" fill="none"/>
+</svg>`;
+
+export class Screens {
+  private readonly root: HTMLElement;
+  // 첫 화면
+  private readonly title: HTMLDivElement;
+  private titleOn = false;
+  private titleHideTimer = 0;
+  // 불러오기
+  private readonly loading: HTMLDivElement;
+  private readonly loadFill: HTMLDivElement;
+  private readonly loadText: HTMLSpanElement;
+  private readonly loadPct: HTMLSpanElement;
+  private readonly tipText: HTMLDivElement;
+  private loadOn = false;
+  private loadHideTimer = 0;
+  private tipTimer = 0;
+  private tipIndex = Math.floor(Math.random() * TIPS.length);
+  private lastPct = -1;
+  // 일시정지
+  private readonly pause: HTMLDivElement;
+  private readonly pauseBtns: HTMLDivElement;
+  private readonly pauseMsg: HTMLDivElement;
+  private pauseOn = false;
+  private pauseMsgTimer = 0;
+  // 큰 전환 화면
+  private readonly big: HTMLDivElement;
+  private bigTimer = 0;
+  private bigOutTimer = 0;
+
+  constructor(root: HTMLElement) {
+    this.root = root;
+
+    this.title = make('div', 'jp-title');
+    shield(this.title);
+
+    this.loading = make('div', 'jp-loading');
+    shield(this.loading);
+    const lc = make('div', 'jp-loading__card jp-paper jp-brush');
+    const lt = make('div', 'jp-loading__title');
+    const ls = make('span', 'jp-seal', '漢陽');
+    lt.append(ls, make('span', undefined, '한양으로 들어가는 중'));
+    const track = make('div', 'jp-loading__track');
+    this.loadFill = make('div', 'jp-loading__fill');
+    track.appendChild(this.loadFill);
+    const row = make('div', 'jp-loading__row');
+    this.loadText = make('span', undefined, '채비하는 중…');
+    this.loadPct = make('span', undefined, '0%');
+    row.append(this.loadText, this.loadPct);
+    const tip = make('div', 'jp-loading__tip');
+    this.tipText = make('div', 'jp-loading__tiptext');
+    tip.append(make('span', 'jp-seal', '傳'), this.tipText);
+    lc.append(lt, track, row, tip);
+    this.loading.appendChild(lc);
+
+    this.pause = make('div', 'jp-pause');
+    shield(this.pause);
+    const pc = make('div', 'jp-pause__card jp-paper jp-brush');
+    const ph = make('div', 'jp-pause__title');
+    ph.append(make('span', 'jp-seal', '休止'), make('span', undefined, '잠시 멈춤'));
+    this.pauseBtns = make('div', 'jp-title__btns');
+    this.pauseMsg = make('div', 'jp-pause__msg');
+    pc.append(ph, this.pauseBtns, this.pauseMsg);
+    this.pause.appendChild(pc);
+
+    this.big = make('div', 'jp-big');
+
+    root.append(this.big, this.pause, this.title, this.loading);
+  }
+
+  // ─────────────────────────── 첫 화면 ───────────────────────────
+
+  get titleOpen(): boolean {
+    return this.titleOn;
+  }
+
+  showTitle(opts: TitleOptions): void {
+    window.clearTimeout(this.titleHideTimer);
+    const t = this.title;
+    t.replaceChildren();
+    t.insertAdjacentHTML('afterbegin', SCAPE_SVG);
+    const wrap = make('div', 'jp-title__wrap');
+
+    const left = make('div', 'jp-title__left');
+    const era = make('div', 'jp-title__era');
+    era.append(make('span', 'jp-seal', '辛亥'), make('span', undefined, '정조 15년(1791) 한양'));
+    const logo = make('h1', 'jp-title__logo');
+    logo.append(make('span', 'jp-title__br', '《'), document.createTextNode('조폭'), make('span', 'jp-title__br', '》'));
+    const stamp = make('span', 'jp-seal jp-title__stamp', '無賴');
+    logo.appendChild(stamp);
+    const sub = make('div', 'jp-title__sub', '조선의 폭력배');
+    sub.appendChild(make('small', undefined, 'JOPOK: Joseon Outlaws'));
+    const btns = make('div', 'jp-title__btns');
+    const all: HTMLButtonElement[] = [];
+    const start = (load: boolean): void => {
+      for (const b of all) b.disabled = true;
+      this.hideTitle();
+      opts.onStart(load);
+    };
+    const bNew = button('jp-bigbtn', '새로 시작', () => start(false));
+    all.push(bNew);
+    btns.appendChild(bNew);
+    if (opts.hasSave) {
+      const bLoad = button('jp-bigbtn jp-bigbtn--ghost', '이어 하기', () => start(true));
+      all.push(bLoad);
+      btns.appendChild(bLoad);
+    }
+    left.append(era, logo, sub, btns);
+
+    const right = make('div', 'jp-title__right jp-brush');
+    const h2 = make('h2', undefined, '조작법');
+    h2.appendChild(make('small', undefined, '操作'));
+    const grid = make('div', 'jp-controls');
+    for (const group of CONTROLS) {
+      for (const [k, d] of group) {
+        grid.append(make('kbd', undefined, k), make('span', undefined, d));
+      }
+    }
+    const note = make('p', 'jp-title__note');
+    note.append(
+      make('b', undefined, 'Ctrl+W'),
+      document.createTextNode(' 같은 브라우저 단축키를 피하려면 전체 화면('),
+      make('b', undefined, 'F11'),
+      document.createTextNode(')으로 즐기기를 권합니다.'),
+    );
+    right.append(h2, grid, note);
+
+    wrap.append(left, right);
+    t.appendChild(wrap);
+    t.classList.remove('is-out');
+    t.classList.add('is-on');
+    this.titleOn = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+    bNew.focus({ preventScroll: true });
+  }
+
+  hideTitle(): void {
+    if (!this.titleOn) return;
+    this.titleOn = false;
+    this.title.classList.add('is-out');
+    window.clearTimeout(this.titleHideTimer);
+    this.titleHideTimer = window.setTimeout(() => {
+      this.title.classList.remove('is-on', 'is-out');
+      this.title.replaceChildren();
+    }, 520);
+  }
+
+  // ─────────────────────────── 불러오기 ───────────────────────────
+
+  get loadingOpen(): boolean {
+    return this.loadOn;
+  }
+
+  setLoading(progress: number | null, text?: string): void {
+    if (progress === null) {
+      if (!this.loadOn) return;
+      this.loadOn = false;
+      window.clearInterval(this.tipTimer);
+      this.loading.classList.add('is-out');
+      window.clearTimeout(this.loadHideTimer);
+      this.loadHideTimer = window.setTimeout(() => this.loading.classList.remove('is-on', 'is-out'), 520);
+      return;
+    }
+    if (!this.loadOn) {
+      this.loadOn = true;
+      window.clearTimeout(this.loadHideTimer);
+      this.loading.classList.remove('is-out');
+      this.loading.classList.add('is-on');
+      this.showTip();
+      window.clearInterval(this.tipTimer);
+      this.tipTimer = window.setInterval(() => this.showTip(), 4500);
+    }
+    const p = Math.max(0, Math.min(1, progress));
+    const pct = Math.round(p * 100);
+    if (pct !== this.lastPct) {
+      this.lastPct = pct;
+      this.loadFill.style.transform = `scaleX(${p.toFixed(3)})`;
+      this.loadPct.textContent = `${pct}%`;
+    }
+    if (text !== undefined && this.loadText.textContent !== text) this.loadText.textContent = text;
+  }
+
+  private showTip(): void {
+    this.tipIndex = (this.tipIndex + 1) % TIPS.length;
+    const fresh = make('div', 'jp-loading__tiptext', TIPS[this.tipIndex]);
+    this.tipText.replaceChildren(fresh);
+  }
+
+  // ─────────────────────────── 일시정지 ───────────────────────────
+
+  get pauseOpen(): boolean {
+    return this.pauseOn;
+  }
+
+  showPause(open: boolean, handlers?: PauseHandlers): void {
+    if (!open) {
+      this.pauseOn = false;
+      this.pause.classList.remove('is-on');
+      return;
+    }
+    this.pauseBtns.replaceChildren();
+    this.pauseMsg.textContent = '';
+    const flash = (msg: string): void => {
+      this.pauseMsg.textContent = msg;
+      window.clearTimeout(this.pauseMsgTimer);
+      this.pauseMsgTimer = window.setTimeout(() => (this.pauseMsg.textContent = ''), 2600);
+    };
+    const resume = button('jp-bigbtn', '계속', () => handlers?.onResume());
+    const save = button('jp-bigbtn jp-bigbtn--ghost', '저장', () => {
+      handlers?.onSave();
+      flash('행장을 기록하였소.');
+    });
+    const load = button('jp-bigbtn jp-bigbtn--ghost', '불러오기', () => {
+      handlers?.onLoad();
+      flash('기록을 펼치는 중…');
+    });
+    this.pauseBtns.append(resume, save, load);
+    if (handlers?.onTitle) {
+      const onTitle = handlers.onTitle;
+      this.pauseBtns.appendChild(button('jp-bigbtn jp-bigbtn--ghost', '처음 화면', () => onTitle()));
+    }
+    this.pauseOn = true;
+    this.pause.classList.add('is-on');
+    if (document.pointerLockElement) document.exitPointerLock();
+    resume.focus({ preventScroll: true });
+  }
+
+  // ─────────────────────────── 큰 전환 화면 ───────────────────────────
+
+  showBigMessage(title: string, hanja: string, sub: string, duration: number): void {
+    window.clearTimeout(this.bigTimer);
+    window.clearTimeout(this.bigOutTimer);
+    const big = this.big;
+    big.replaceChildren();
+    big.classList.remove('is-out');
+    // 먹 튀김
+    const blots: [number, number, number, number][] = [
+      [50, 50, 46, 0],
+      [34, 42, 22, 0.05],
+      [67, 58, 26, 0.08],
+      [58, 32, 14, 0.12],
+      [40, 66, 16, 0.1],
+      [76, 40, 9, 0.16],
+      [24, 58, 8, 0.18],
+      [63, 74, 7, 0.2],
+    ];
+    for (const [x, y, size, delay] of blots) {
+      const s = make('span', 'jp-big__ink');
+      const jitter = 0.85 + Math.random() * 0.3;
+      s.style.left = `calc(${x}% - ${(size * jitter) / 2}vmin)`;
+      s.style.top = `calc(${y}% - ${(size * jitter) / 2}vmin)`;
+      s.style.width = `${size * jitter}vmin`;
+      s.style.height = `${size * jitter * (0.8 + Math.random() * 0.35)}vmin`;
+      s.style.animationDelay = `${delay}s`;
+      big.appendChild(s);
+    }
+    const inner = make('div', 'jp-big__inner');
+    const seal = make('div', 'jp-seal jp-big__seal', hanja || '印');
+    if (Array.from(hanja).length > 2) seal.classList.add('is-long');
+    inner.append(seal, make('div', 'jp-big__title', title), make('div', 'jp-big__sub', sub));
+    big.appendChild(inner);
+    big.classList.add('is-on');
+    const ms = Math.max(800, toMs(duration));
+    this.bigTimer = window.setTimeout(() => {
+      big.classList.add('is-out');
+      this.bigOutTimer = window.setTimeout(() => {
+        big.classList.remove('is-on', 'is-out');
+        big.replaceChildren();
+      }, 650);
+    }, ms);
+  }
+
+  /** 루트 (HUDManager 가 참조) */
+  get container(): HTMLElement {
+    return this.root;
+  }
+}

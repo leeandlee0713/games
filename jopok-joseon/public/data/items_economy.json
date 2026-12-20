@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "currency": {
+    "name": "상평통보", "hanja": "常平通寶",
+    "units": [ { "id": "pun", "name": "푼", "value": 1 }, { "id": "jeon", "name": "전", "value": 10 }, { "id": "nyang", "name": "냥", "value": 100 } ],
+    "note": "엽전 한 닢이 1푼. 10푼 = 1전, 10전 = 1냥(100푼). 게임 내부는 모두 푼 단위 정수로 계산한다."
+  },
+  "startMoney": 150,
+  "food": {
+    "gukbap": { "name": "장국밥 한 그릇", "price": 5, "hp": 45, "description": "뜨끈한 장국에 밥을 말아 낸다. 혈기를 크게 회복한다." },
+    "takju": { "name": "탁주 한 사발", "price": 3, "stamina": 100, "drunk": 0.35, "description": "막걸리. 호흡이 돌아오지만 과음하면 눈앞이 흔들린다." },
+    "bindaetteok": { "name": "빈대떡 한 장", "price": 2, "hp": 15, "description": "녹두를 갈아 부친 전. 출출할 때 요기가 된다." }
+  },
+  "services": {
+    "jangjuk": { "name": "장죽 한 대 피우며 쉬기", "price": 1, "hours": 2, "description": "평상에 앉아 담뱃대를 물고 한 시진을 보낸다. 수배 중에는 쉴 수 없다." }
+  },
+  "fines": { "curfew": 20 },
+  "medical": { "hyeminseoFee": 300, "feeRatioCap": 0.5 },
+  "ammoPrices": { "stone": 0, "bow": 3, "jochong": 12 },
+  "referencePrices": [
+    { "id": "gukbap", "name": "주막 국밥", "price": [3, 5] },
+    { "id": "jipsin", "name": "짚신 한 켤레", "price": 10 },
+    { "id": "gat", "name": "갓", "price": [50, 100] },
+    { "id": "dopo", "name": "도포 한 벌", "price": [80, 150] },
+    { "id": "paraengi", "name": "패랭이", "price": 8 },
+    { "id": "hwando", "name": "환도", "price": [300, 500] },
+    { "id": "gakgung", "name": "각궁", "price": [400, 700] },
+    { "id": "jochong", "name": "조총", "price": [1500, 2500], "note": "민간 거래 금지 — 암시장에서만" },
+    { "id": "yeokma", "name": "역마", "price": [1500, 3000] },
+    { "id": "rice_sack", "name": "쌀 한 섬", "price": [400, 700], "note": "춘궁기와 흉년에 크게 오른다" },
+    { "id": "hopae_forged", "name": "위조 호패", "price": [200, 400], "note": "암시장 품목" }
+  ],
+  "contraband": [
+    { "id": "stolen_silk", "name": "장물 비단", "basePrice": 220, "heatIfSeen": 5, "note": "육의전 구역에서 팔면 시전 상인이 신고한다(금난전권 갈등)." },
+    { "id": "smuggled_ginseng", "name": "밀삼(密蔘)", "basePrice": 600, "heatIfSeen": 12, "note": "관동·관북 삼채단에게서 흘러나온 인삼." },
+    { "id": "silver_ingot", "name": "은괴", "basePrice": 900, "heatIfSeen": 15, "note": "책문 밀무역의 결제 수단." },
+    { "id": "gunpowder", "name": "화약", "basePrice": 300, "heatIfSeen": 20, "note": "군기시 밖으로 나돌면 중죄." }
+  ]
+}

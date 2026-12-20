@@ -1,0 +1,37 @@
+import type { AssetManifest, GameData, HanyangMapData, ItemsEconomy, NpcSchedules, WantedConfig, WeaponDef } from './types';
+
+/** public/data/*.json 을 불러옵니다. 상대 경로라 GitHub Pages 하위 경로에서도 동작합니다. */
+export async function loadGameData(onProgress?: (p: number, label: string) => void): Promise<GameData> {
+  const base = import.meta.env.BASE_URL || './';
+  const files = [
+    ['weapons', 'data/weapons.json', '병장기 목록'],
+    ['wanted', 'data/wanted_system.json', '치안 대응 규칙'],
+    ['npc', 'data/npc_schedules.json', '12시진 백성 일과'],
+    ['economy', 'data/items_economy.json', '상평통보 시세'],
+    ['manifest', 'data/asset_manifest.json', '에셋 명세'],
+    ['map', 'data/regions/hanyang_jongno.json', '한양 도성 지도'],
+  ] as const;
+  const out: Record<string, unknown> = {};
+  let done = 0;
+  await Promise.all(
+    files.map(async ([key, path, label]) => {
+      const res = await fetch(base + path, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`${path} 를 불러오지 못했습니다 (${res.status})`);
+      out[key] = await res.json();
+      done++;
+      onProgress?.(done / files.length, label);
+    }),
+  );
+  const weaponsJson = out.weapons as { weapons: WeaponDef[] };
+  const weapons: Record<string, WeaponDef> = {};
+  for (const w of weaponsJson.weapons) weapons[w.id] = w;
+  return {
+    weapons,
+    weaponList: weaponsJson.weapons,
+    wanted: out.wanted as WantedConfig,
+    npc: out.npc as NpcSchedules,
+    economy: out.economy as ItemsEconomy,
+    manifest: out.manifest as AssetManifest,
+    map: out.map as HanyangMapData,
+  };
+}

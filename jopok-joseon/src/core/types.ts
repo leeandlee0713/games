@@ -1,0 +1,185 @@
+// 데이터 주도(Data-driven) 스키마 — public/data/*.json 의 형태를 정의합니다.
+export type Vec2T = [number, number];
+export type Vec3T = [number, number, number];
+export type RectT = [number, number, number, number]; // x0, z0, x1, z1
+
+// ───────────────────────── weapons.json ─────────────────────────
+export type WeaponCategory = 'unarmed' | 'blunt' | 'blade' | 'polearm' | 'throw' | 'bow' | 'gun' | 'special';
+export type DamageKind = 'fist' | 'blunt' | 'blade' | 'pierce' | 'stone' | 'arrow' | 'bullet' | 'explosion';
+
+export interface MeleeAttackSpec {
+  windup: number; active: number; recovery: number;
+  damage: number; stun: number; range: number; arc: number;
+  knockback: number; stamina: number;
+  guardBreak?: boolean; knockdown?: boolean;
+}
+
+export interface RangedSpec {
+  projectile: 'stone' | 'arrow' | 'bullet';
+  speedMin: number; speedMax: number; drawTime: number;
+  damageMin: number; damageMax: number; stun: number; gravity: number;
+  spreadDeg: number; spreadMovingDeg: number;
+  reloadTime: number; cooldown: number;
+  ammoStart: number; ammoMax: number; ammoName: string;
+  misfireRain: number; pierceArmor: boolean; maxRange: number;
+}
+
+export interface WeaponDef {
+  id: string; name: string; hanja?: string;
+  category: WeaponCategory; slot: number; playerUsable: boolean;
+  lethal: boolean; damageKind: DamageKind;
+  asset: string | null; grip: { pos: Vec3T; rot: Vec3T };
+  light?: MeleeAttackSpec[]; heavy?: MeleeAttackSpec;
+  guardPierce?: boolean; parryWindow: number; blockReduction: number;
+  ranged?: RangedSpec;
+  noise: number; heatOnUse: number; concealable: boolean;
+  history: string; description: string;
+}
+
+// ───────────────────────── wanted_system.json ─────────────────────────
+export interface CrimeDef {
+  label: string; heat: number; minLevel?: number; levelBonus?: number;
+  witnessRange?: number; heardRange?: number;
+}
+export interface UnitWeight { type: string; weight: number; max?: number }
+export interface WantedLevelDef {
+  level: number; minHeat: number; label: string; hanja: string;
+  cooldown: number; searchRadius: number; maxUnits: number; spawnInterval: number;
+  units: UnitWeight[]; nightUnits?: UnitWeight[];
+  lethalForce: boolean; gateLockdown: boolean; barricades: boolean;
+  anchaeStorm: boolean; poster: boolean;
+  organizations: { hanyang: string; provincial: string };
+  description: string;
+}
+export interface WantedConfig {
+  version: number; maxHeat: number;
+  levels: WantedLevelDef[];
+  crimes: Record<string, CrimeDef>;
+  witness: { range: number; nearRange: number; reportDelay: number };
+  arrest: {
+    bindTime: number; damoBindTime: number; struggleStep: number;
+    confiscateRatio: number; confiscateWeapons: string[]; releaseHours: number; beating: string;
+  };
+  death: { fee: number; feeRatioCap: number; respawnHours: number };
+  curfew: { fine: number; complyTime: number; fleeDistance: number; spotRange: number };
+  hiding: { anchaeCooldownMult: number; damoDelay: number; stormDelay: number; minLevelForDamo: number };
+  bounty: { base: number; perHeat: number };
+}
+
+// ───────────────────────── npc_schedules.json ─────────────────────────
+export type FactionId = 'citizen' | 'law' | 'byeolgam' | 'geomgye' | 'bounty' | 'player';
+export type NpcRole =
+  | 'citizen' | 'merchant' | 'watch' | 'police' | 'officer' | 'curfew' | 'damo' | 'guard'
+  | 'soldier' | 'gunner' | 'archer' | 'cavalry' | 'geumbu' | 'cannon' | 'bounty' | 'gang';
+export type DayPhase = 'dawn' | 'day' | 'dusk' | 'evening' | 'curfew';
+
+export interface DropDef { item: string; chance: number; amount?: Vec2T }
+export interface NpcTypeDef {
+  asset: string; label: string; faction: FactionId; role: NpcRole; female: boolean;
+  social: 'yangban' | 'jungin' | 'sangmin' | 'cheonmin' | 'official';
+  hp: number; walk: number; run: number; brave: number;
+  weapon: string | null; weaponPool?: string[]; armor: number; sight: number; money: Vec2T;
+  drops?: DropDef[]; barks: string; blockChance: number; attackCooldown: Vec2T;
+  canEnterAnchae: boolean; lantern?: boolean; mounted?: boolean; army?: boolean; tier: number;
+  impostor: string;
+}
+export interface NpcSchedules {
+  version: number;
+  types: Record<string, NpcTypeDef>;
+  phases: Record<DayPhase, { from: number; to: number; label: string }>;
+  population: { radius: number; byPhase: Record<DayPhase, number> };
+  spawnWeights: Record<DayPhase, Record<string, number>>;
+  barks: Record<string, string[]>;
+  lod: { near: number; mid: number; hysteresis: number; midTickHz: number; farTickHz: number };
+}
+
+// ───────────────────────── items_economy.json ─────────────────────────
+export interface FoodDef { name: string; price: number; hp?: number; stamina?: number; drunk?: number; description: string }
+export interface ItemsEconomy {
+  version: number;
+  currency: { name: string; hanja: string; units: { id: string; name: string; value: number }[]; note: string };
+  startMoney: number;
+  food: Record<string, FoodDef>;
+  services: Record<string, { name: string; price: number; hours: number; description: string }>;
+  fines: { curfew: number };
+  medical: { hyeminseoFee: number; feeRatioCap: number };
+  ammoPrices: Record<string, number>;
+  referencePrices: { id: string; name: string; price: number | Vec2T; note?: string }[];
+  contraband: { id: string; name: string; basePrice: number; heatIfSeen: number; note: string }[];
+}
+
+// ───────────────────────── asset_manifest.json ─────────────────────────
+export type AssetCategory = 'character' | 'building' | 'wall' | 'prop' | 'weapon' | 'vehicle' | 'fx' | 'impostor';
+export interface AssetTransformSpec {
+  colliderHalfExtents?: Vec3T; pivotOffsetY?: number; lodDistances?: Vec3T;
+}
+export interface AssetManifestEntry {
+  assetId: string; category: AssetCategory; label?: string;
+  procedural: { builder: string; [k: string]: unknown };
+  transform?: AssetTransformSpec;
+  aiTags?: string[];
+  astraUpgrade: { glbUrl: string | null; animations?: Record<string, string>; scale?: number; fit?: 'none' | 'stretch' };
+}
+export interface AssetManifest {
+  version: number; defaultProvider: 'procedural-lowpoly' | 'astra-glb-pbr';
+  palette: Record<string, string>;
+  assets: AssetManifestEntry[];
+}
+
+// ───────────────────────── regions/hanyang_jongno.json ─────────────────────────
+export interface TerrainDef {
+  size: number; cell: number;
+  northRise: { startZ: number; slope: number };
+  hills: { name: string; x: number; z: number; height: number; sigma: number }[];
+  stream: { name: string; hanja: string; z: number; floorHalf: number; bankHalf: number; depth: number; waterDepth: number };
+  river: { name: string; hanja: string; bankZ: number; slope: number; maxDepth: number; waterY: number };
+}
+export interface RoadDef { id: string; name: string; hanja?: string; points: Vec2T[]; width: number; surface: 'dirt' | 'stone'; main?: boolean }
+export interface AlleyDef { id: string; name: string; hanja?: string; points: Vec2T[]; width: number; flag?: 'pimatgol' }
+export interface BridgeDef { id: string; name: string; hanja?: string; x: number; z: number; length: number; width: number; deckY: number; style: 'stone' | 'wood'; gauge?: boolean }
+export interface StairDef { x: number; side: 1 | -1; width: number }
+export interface GateDef { id: string; name: string; hanja: string; x: number; z: number; width: number; depth: number; archWidth: number; archHeight: number; baseHeight: number }
+export interface WallDef { points: Vec2T[]; height: number; thickness: number; gate: GateDef }
+export interface RowDef { id: string; road: string; side: 1 | -1; from: number; to: number; depth: number; setback: number; segment: number; gaps: Vec2T[] }
+export type BlockStyle = 'choga' | 'giwa' | 'mixed' | 'yangban' | 'jumak_row' | 'warehouse' | 'field' | 'forest' | 'hillside' | 'market';
+export interface BlockDef { id: string; rect: RectT; style: BlockStyle; laneX: number; laneZ: number; laneWidth: number; seed: number; density?: number; front?: 'north' | 'south' }
+export interface CompoundDef { id: string; type: 'yangban' | 'gibang'; name?: string; x: number; z: number; w: number; d: number; rot: number }
+export type LandmarkType = 'jonggak' | 'podocheong' | 'hyeminseo' | 'hwalteo' | 'geomgye_hut';
+export interface LandmarkDef { id: string; type: LandmarkType; name: string; hanja?: string; x: number; z: number; w: number; d: number; rot: number }
+export interface JumakDef { id: string; name: string; x: number; z: number; rot: number }
+export interface StallLineDef { id: string; from: Vec2T; to: Vec2T; spacing: number; rot: number; merchantChance: number }
+export interface StallGridDef { id: string; rect: RectT; spacing: Vec2T; rot: number; merchantChance: number }
+export interface PropPlacement { type: string; x: number; z: number; rot?: number; scale?: number }
+export interface PickupDef { weapon: string; x: number; z: number; ammo: number; crime?: string; respawn?: number }
+export interface ZoneDef { name: string; rect: RectT; priority: number; inside: boolean }
+export interface MapLabel { text: string; sub?: string; x: number; z: number; size: number; kind?: 'place' | 'water' | 'mountain' }
+export interface PatrolDef { type: string; count: number; route: Vec2T[] }
+export interface GuardDef { type: string; pos: Vec2T; yaw: number }
+
+export interface HanyangMapData {
+  version: number; id: string; name: string; era: string;
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  terrain: TerrainDef;
+  roads: RoadDef[]; alleys: AlleyDef[];
+  bridges: BridgeDef[]; stairs: StairDef[];
+  wall: WallDef; rows: RowDef[]; blocks: BlockDef[];
+  compounds: CompoundDef[]; landmarks: LandmarkDef[]; jumak: JumakDef[];
+  stallLines: StallLineDef[]; stallGrids: StallGridDef[];
+  props: PropPlacement[]; stonePiles: Vec2T[]; pickups: PickupDef[];
+  barricades: Vec2T[];
+  zones: ZoneDef[];
+  spawns: { player: Vec3T; hyeminseo: Vec3T; release: Vec3T; lawStations: Vec2T[]; gateInside: Vec2T; gateOutside: Vec2T };
+  patrols: { day: PatrolDef[]; night: PatrolDef[]; guards: GuardDef[] };
+  teleports: { name: string; x: number; z: number }[];
+  labels: MapLabel[];
+}
+
+export interface GameData {
+  weapons: Record<string, WeaponDef>;
+  weaponList: WeaponDef[];
+  wanted: WantedConfig;
+  npc: NpcSchedules;
+  economy: ItemsEconomy;
+  manifest: AssetManifest;
+  map: HanyangMapData;
+}

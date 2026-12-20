@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>games</title>
+<style>
+  :root { --paper:#efe6d2; --ink:#1d1a16; --seal:#a3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--paper); color:var(--ink);
+    font-family:"Noto Serif KR","Batang","AppleMyungjo",serif; display:flex; justify-content:center; }
+  main { width:min(760px, 100% - 40px); padding:72px 0; }
+  h1 { font-size:15px; letter-spacing:.3em; font-weight:400; margin:0 0 48px; opacity:.7; }
+  a.game { display:grid; grid-template-columns:72px 1fr; gap:20px; align-items:center; padding:24px 0;
+    border-top:1px solid #1d1a1633; border-bottom:1px solid #1d1a1633; color:inherit; text-decoration:none; }
+  a.game:hover .title { color:var(--seal); }
+  .seal { width:72px; height:72px; background:var(--seal); color:#f6eddc; display:grid; place-items:center;
+    font-size:30px; line-height:1; writing-mode:vertical-rl; }
+  .title { font-size:28px; margin:0 0 6px; transition:color .15s; }
+  .sub { margin:0; font-size:14px; opacity:.72; line-height:1.6; }
+</style>
+</head>
+<body>
+<main>
+  <h1>GAMES</h1>
+  <a class="game" href="./jopok-joseon/">
+    <div class="seal">漢陽</div>
+    <div>
+      <p class="title">《조폭》 조선의 폭력배</p>
+      <p class="sub">1791년 정조 15년 한양. 운종가에서 피맛골 지붕까지, 포도청을 피해 달아나는 3D 오픈월드 샌드박스.<br>PC 브라우저(Chrome·Edge·Firefox) · 키보드와 마우스</p>
+    </div>
+  </a>
+</main>
+</body>
+</html>

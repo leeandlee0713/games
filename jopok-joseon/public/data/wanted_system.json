@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "note": "포도청(좌·우포도청)은 한양 도성 전담. 지방은 관아 사령·나졸, 토포영, 감영·병영·수영 속오군으로 분리한다. 4~5성 정규군은 두정갑·면갑과 투구를 착용한다.",
+  "maxHeat": 260,
+  "levels": [
+    {
+      "level": 1, "minHeat": 10, "label": "소란", "hanja": "騷亂",
+      "cooldown": 14, "searchRadius": 35, "maxUnits": 3, "spawnInterval": 6,
+      "units": [ { "type": "watchman", "weight": 1 } ],
+      "lethalForce": false, "gateLockdown": false, "barricades": false, "anchaeStorm": false, "poster": false,
+      "organizations": { "hanyang": "오가작통 통수·경수소 야경꾼·시전 상인", "provincial": "면·리 이정·동네 장정" },
+      "description": "고함과 신고. 몽둥이 든 장정들이 쫓는다. 골목으로 빠지면 금방 잦아든다."
+    },
+    {
+      "level": 2, "minHeat": 30, "label": "치안 사범", "hanja": "治安事犯",
+      "cooldown": 22, "searchRadius": 50, "maxUnits": 6, "spawnInterval": 5,
+      "units": [ { "type": "pojol", "weight": 4 }, { "type": "pogyo", "weight": 1, "max": 1 } ],
+      "nightUnits": [ { "type": "sunra", "weight": 3 }, { "type": "pojol", "weight": 2 }, { "type": "pogyo", "weight": 1, "max": 1 } ],
+      "lethalForce": false, "gateLockdown": false, "barricades": false, "anchaeStorm": false, "poster": false,
+      "organizations": { "hanyang": "좌·우포도청 포교·포졸·야간 순라군·다모", "provincial": "관아 사령·나졸·관비 다모" },
+      "description": "전립에 남색 전복, 붉은 전대. 육모방망이와 포승줄로 에워싸 생포하려 든다. 호각으로 인근 포졸을 부른다."
+    },
+    {
+      "level": 3, "minHeat": 60, "label": "중범죄", "hanja": "重犯罪",
+      "cooldown": 32, "searchRadius": 65, "maxUnits": 10, "spawnInterval": 4,
+      "units": [
+        { "type": "pogyo_elite", "weight": 3 }, { "type": "pojol_spear", "weight": 3 },
+        { "type": "pojol_archer", "weight": 2 }, { "type": "plainclothes", "weight": 1, "max": 2 }, { "type": "pojol", "weight": 2 }
+      ],
+      "lethalForce": true, "gateLockdown": true, "barricades": true, "anchaeStorm": false, "poster": false,
+      "organizations": { "hanyang": "포도청 종사관 직속 정예 포교대·사복 포교", "provincial": "토포영 무장 포졸·군관" },
+      "description": "환도·장창·각궁으로 무장한다. 숭례문이 닫히고 길목마다 목책이 선다."
+    },
+    {
+      "level": 4, "minHeat": 100, "label": "치안 붕괴", "hanja": "治安崩壞",
+      "cooldown": 45, "searchRadius": 80, "maxUnits": 14, "spawnInterval": 3.5,
+      "units": [
+        { "type": "salsu", "weight": 5 }, { "type": "posu", "weight": 3 },
+        { "type": "sasu", "weight": 3 }, { "type": "mabyeong", "weight": 2, "max": 2 }
+      ],
+      "lethalForce": true, "gateLockdown": true, "barricades": true, "anchaeStorm": true, "poster": false,
+      "organizations": { "hanyang": "오군영(훈련도감·어영청·금위영)", "provincial": "감영·병영·수영 속오군·진영군" },
+      "description": "두정갑과 투구 차림의 삼수병(포수·살수·사수)이 진을 짜고, 마병이 편곤을 휘두르며 달려든다."
+    },
+    {
+      "level": 5, "minHeat": 160, "label": "국사범", "hanja": "國事犯",
+      "cooldown": 60, "searchRadius": 100, "maxUnits": 18, "spawnInterval": 3,
+      "units": [
+        { "type": "salsu", "weight": 4 }, { "type": "posu", "weight": 4 }, { "type": "sasu", "weight": 2 },
+        { "type": "mabyeong", "weight": 3, "max": 3 }, { "type": "najang", "weight": 3 },
+        { "type": "bounty_hunter", "weight": 2, "max": 3 }, { "type": "cannon", "weight": 2, "max": 1 }
+      ],
+      "lethalForce": true, "gateLockdown": true, "barricades": true, "anchaeStorm": true, "poster": true,
+      "organizations": { "hanyang": "오군영 정규군·화포대(불랑기포)·의금부 금부도사·나장", "provincial": "팔도 합동 토벌대·수군 관문 봉쇄" },
+      "description": "성문과 나루가 모두 막히고 팔도 장터에 용모파기가 나붙는다. 현상금 사냥꾼까지 쫓는다."
+    }
+  ],
+  "crimes": {
+    "push_citizen": { "label": "행인 밀치기", "heat": 3 },
+    "property_damage": { "label": "난전 기물 파손", "heat": 5 },
+    "theft": { "label": "절도", "heat": 8 },
+    "assault_citizen": { "label": "폭행", "heat": 12 },
+    "assault_yangban": { "label": "양반 폭행", "heat": 18 },
+    "knockout_citizen": { "label": "행인 기절시키기", "heat": 14 },
+    "murder_citizen": { "label": "살인", "heat": 65, "minLevel": 3 },
+    "murder_yangban": { "label": "양반 살해", "heat": 85, "minLevel": 3 },
+    "assault_police": { "label": "포졸 공격", "heat": 32, "minLevel": 2 },
+    "knockout_police": { "label": "포졸 제압", "heat": 38, "minLevel": 2 },
+    "murder_police": { "label": "포졸 살해", "heat": 72, "minLevel": 3 },
+    "assault_soldier": { "label": "관군 공격", "heat": 45, "minLevel": 3 },
+    "murder_soldier": { "label": "관군 살해", "heat": 105, "minLevel": 4 },
+    "byeolgam_assault": { "label": "별감 폭행(궁궐 뒷배)", "heat": 16, "levelBonus": 1 },
+    "curfew_violation": { "label": "야간 통금 위반", "heat": 30, "minLevel": 2 },
+    "gunfire": { "label": "도성 안 방포", "heat": 22, "minLevel": 2, "heardRange": 165 },
+    "weapon_drawn": { "label": "흉기 소지", "heat": 0 },
+    "trespass_gwana": { "label": "관아 무단 침입", "heat": 25, "minLevel": 2 },
+    "gwana_theft": { "label": "관아 병기 절도", "heat": 40, "minLevel": 3 },
+    "gwana_assault": { "label": "관아 습격", "heat": 100, "minLevel": 4 },
+    "arson": { "label": "방화", "heat": 70, "minLevel": 3 },
+    "assassinate_official": { "label": "고관 암살", "heat": 170, "minLevel": 5 }
+  },
+  "witness": { "range": 34, "nearRange": 7, "reportDelay": 0.4 },
+  "arrest": {
+    "bindTime": 2.0, "damoBindTime": 1.3, "struggleStep": 0.14,
+    "confiscateRatio": 0.3, "confiscateWeapons": ["hwando", "bow", "jochong", "pyeongon"],
+    "releaseHours": 6, "beating": "곤장 열 대"
+  },
+  "death": { "fee": 300, "feeRatioCap": 0.5, "respawnHours": 4 },
+  "curfew": { "fine": 20, "complyTime": 7, "fleeDistance": 14, "spotRange": 18 },
+  "hiding": { "anchaeCooldownMult": 1.6, "damoDelay": 6, "stormDelay": 15, "minLevelForDamo": 2 },
+  "bounty": { "base": 3000, "perHeat": 25 }
+}

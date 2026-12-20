@@ -1,0 +1,931 @@
+import './styles.css';
+import type { HanyangMapData } from '../core/types';
+import { formatMoney } from '../core/MathUtil';
+import type {
+  DebugActions,
+  HudBark,
+  HudSnapshot,
+  HudWeaponSlot,
+  IHud,
+  ModalDef,
+  PauseHandlers,
+  StatusInfo,
+  TitleOptions,
+} from './HudTypes';
+import { JoseonMinimap } from './JoseonMinimap';
+import { DebugPanel } from './DebugPanel';
+import { WeaponWheel } from './WeaponWheel';
+import { InteractionModal } from './InteractionModal';
+import { Screens, toMs } from './Screens';
+
+/**
+ * HUD 총괄. 게임은 매 프레임 HudSnapshot 을 채워 update() 를 부릅니다.
+ * DOM 은 값이 바뀔 때만 건드리고(이전 값 캐시), 매 프레임 레이아웃을 강제로 읽지 않습니다.
+ */
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const SIJIN = Array.from('子丑寅卯辰巳午未申酉戌亥');
+/** 같은 키 입력을 UI 와 게임이 동시에 처리했을 때 두 번 토글되지 않게 하는 간격 */
+const DEDUPE_MS = 150;
+const DIAL_C = 2 * Math.PI * 24;
+const RING_C = 2 * Math.PI * 14;
+const MAX_NOTES = 5;
+
+const WEATHER_LABEL: Record<HudSnapshot['weather'], [string, string]> = {
+  clear: ['晴', '맑음'],
+  rain: ['雨', '비'],
+  fog: ['霧', '안개'],
+};
+
+type NoteKind = 'info' | 'warn' | 'danger' | 'seal' | 'quiet';
+
+// ───────────────────────── DOM 도우미 ─────────────────────────
+
+function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[K] {
+  const e = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+const textCache = new WeakMap<Node, string>();
+function setText(el: Node, v: string): void {
+  if (textCache.get(el) !== v) {
+    textCache.set(el, v);
+    el.textContent = v;
+  }
+}
+
+const styleCache = new WeakMap<Element, Map<string, string>>();
+function setStyle(el: HTMLElement | SVGElement, prop: string, v: string): void {
+  let m = styleCache.get(el);
+  if (!m) {
+    m = new Map();
+    styleCache.set(el, m);
+  }
+  if (m.get(prop) !== v) {
+    m.set(prop, v);
+    el.style.setProperty(prop, v);
+  }
+}
+
+const classCache = new WeakMap<Element, Map<string, boolean>>();
+function setClass(el: Element, cls: string, on: boolean): void {
+  let m = classCache.get(el);
+  if (!m) {
+    m = new Map();
+    classCache.set(el, m);
+  }
+  if (m.get(cls) !== on) {
+    m.set(cls, on);
+    el.classList.toggle(cls, on);
+  }
+}
+
+const SHIELD_EVENTS = ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup', 'wheel'];
+function shield(el: HTMLElement): void {
+  for (const t of SHIELD_EVENTS) {
+    el.addEventListener(t, (e) => {
+      e.stopPropagation();
+      if (t === 'contextmenu') e.preventDefault();
+    });
+  }
+}
+
+function q3(v: number): string {
+  return (Math.round(v * 1000) / 1000).toString();
+}
+
+// ───────────────────────── 참조 묶음 ─────────────────────────
+
+interface SlotRefs {
+  root: HTMLDivElement;
+  num: HTMLSpanElement;
+  ammo: HTMLSpanElement;
+  hanja: HTMLDivElement;
+  name: HTMLDivElement;
+}
+
+interface Refs {
+  hud: HTMLDivElement;
+  vig: HTMLDivElement;
+  vigLow: HTMLDivElement;
+  barks: HTMLDivElement;
+  // 좌상단
+  hpBar: HTMLDivElement;
+  hpFill: HTMLDivElement;
+  hpGhost: HTMLDivElement;
+  hpNum: HTMLSpanElement;
+  stBar: HTMLDivElement;
+  stFill: HTMLDivElement;
+  stNum: HTMLSpanElement;
+  identName: HTMLSpanElement;
+  susp: HTMLDivElement;
+  suspFill: HTMLDivElement;
+  zone: HTMLDivElement;
+  tagHidden: HTMLDivElement;
+  tagCrouch: HTMLDivElement;
+  // 우상단
+  dialArc: SVGCircleElement;
+  dialTicks: SVGLineElement[];
+  dialCh: SVGTextElement;
+  sijinHanja: HTMLSpanElement;
+  sijinLabel: HTMLSpanElement;
+  gak: HTMLSpanElement;
+  clock: HTMLSpanElement;
+  date: HTMLDivElement;
+  weatherCh: HTMLSpanElement;
+  weatherTx: HTMLSpanElement;
+  curfew: HTMLDivElement;
+  wanted: HTMLDivElement;
+  wantedLabel: HTMLDivElement;
+  paes: HTMLDivElement[];
+  search: HTMLDivElement;
+  searchFill: HTMLDivElement;
+  money: HTMLDivElement;
+  // 미니맵
+  mm: HTMLDivElement;
+  // 중앙 하단
+  hint: HTMLDivElement;
+  prompt: HTMLDivElement;
+  promptKey: HTMLSpanElement;
+  promptText: HTMLSpanElement;
+  promptDetail: HTMLSpanElement;
+  weaponName: HTMLSpanElement;
+  weaponHanja: HTMLSpanElement;
+  weaponAmmo: HTMLSpanElement;
+  reload: HTMLDivElement;
+  reloadFill: HTMLDivElement;
+  slots: SlotRefs[];
+  // 기타
+  notes: HTMLDivElement;
+  cross: HTMLDivElement;
+  ring: SVGCircleElement;
+  ringSvg: SVGSVGElement;
+  hit: HTMLDivElement;
+  dmg: HTMLDivElement;
+  lock: HTMLDivElement;
+  lockName: HTMLDivElement;
+  lockHp: HTMLDivElement;
+  struggle: HTMLDivElement;
+  struggleLabel: HTMLSpanElement;
+  struggleFill: HTMLDivElement;
+  sys: HTMLDivElement;
+  // 소지품
+  status: HTMLDivElement;
+  statusBody: HTMLDivElement;
+}
+
+interface BarkEl {
+  el: HTMLDivElement;
+}
+
+export class HUDManager implements IHud {
+  readonly wheel: WeaponWheel;
+  onMapClick?: (x: number, z: number, withShift: boolean) => void;
+
+  private ui: HTMLDivElement | null = null;
+  private r: Refs | null = null;
+  private screens: Screens | null = null;
+  private minimap: JoseonMinimap | null = null;
+  private readonly modal: InteractionModal;
+  private readonly debug: DebugPanel;
+  private fadeEl: HTMLDivElement | null = null;
+  private mounted = false;
+
+  // 상태
+  private hpGhost = 1;
+  private ghostHold = 0;
+  private dmgPulse = 0;
+  private dmgAlpha = 0;
+  private dmgDir = 0;
+  private sysTimer = 0;
+  private lastZone = '';
+  private lastWanted = -1;
+  private lastMoney = -1;
+  private slotSig = '';
+  private promptSig = '';
+  private statusOn = false;
+  private hintTimer = 0;
+  private barks = new Map<number, BarkEl>();
+  private mapChangedAt = -1e9;
+  private mapChangeSrc: 'key' | 'api' = 'api';
+  private debugChangedAt = -1e9;
+  private debugChangeSrc: 'key' | 'api' = 'api';
+
+  constructor(root?: HTMLElement) {
+    this.wheel = new WeaponWheel();
+    this.modal = new InteractionModal();
+    this.debug = new DebugPanel();
+    window.addEventListener('keydown', this.onKey, true);
+    if (root) this.ensureBase(root);
+  }
+
+  // ─────────────────────────── 장착 ───────────────────────────
+
+  /** 첫 화면·불러오기를 mount 이전에도 쓸 수 있도록 바탕 DOM 을 만듦 */
+  private ensureBase(root?: HTMLElement): HTMLDivElement {
+    if (this.ui) {
+      if (root && this.ui.parentElement !== root) root.appendChild(this.ui);
+      return this.ui;
+    }
+    const host = root ?? document.getElementById('ui') ?? document.body;
+    const ui = h('div', 'jp-ui');
+    ui.setAttribute('lang', 'ko');
+    ui.insertAdjacentHTML(
+      'afterbegin',
+      `<svg class="jp-defs" aria-hidden="true" focusable="false"><defs>
+<filter id="jp-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="7" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="jp-rough-l" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="11" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="14" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs></svg>`,
+    );
+    host.appendChild(ui);
+    this.ui = ui;
+
+    this.r = this.buildHud(ui);
+    this.r.hud.classList.add('is-hidden');
+    ui.appendChild(this.wheel.el);
+    ui.appendChild(this.r.status);
+    ui.appendChild(this.modal.el);
+    ui.appendChild(this.debug.el);
+    this.fadeEl = h('div', 'jp-fade', undefined, ui);
+    this.screens = new Screens(ui);
+    return ui;
+  }
+
+  mount(root: HTMLElement, map: HanyangMapData): void {
+    const ui = this.ensureBase(root);
+    const r = this.r;
+    if (!r) return;
+    if (this.minimap) this.minimap.dispose();
+    const mm = new JoseonMinimap(map);
+    mm.onMapClick = (x, z, shift) => this.onMapClick?.(x, z, shift);
+    mm.attachMini(r.mm);
+    // 고지도는 소지품 위, 대화 상자 아래
+    mm.attachFull(ui, this.modal.el);
+    this.minimap = mm;
+    r.hud.classList.remove('is-hidden');
+    this.mounted = true;
+  }
+
+  private buildHud(ui: HTMLElement): Refs {
+    const hud = h('div', 'jp-hud', undefined, ui);
+    const vig = h('div', 'jp-vig', undefined, hud);
+    const vigLow = h('div', 'jp-vig-low', undefined, hud);
+    const barks = h('div', 'jp-barks', undefined, hud);
+
+    // ── 좌상단
+    const tlcol = h('div', 'jp-tlcol', undefined, hud);
+    const tl = h('div', 'jp-tl jp-paper jp-brush', undefined, tlcol);
+    const mkBar = (cls: string, label: string, ghost: boolean): { bar: HTMLDivElement; fill: HTMLDivElement; ghost: HTMLDivElement | null; num: HTMLSpanElement } => {
+      const bar = h('div', `jp-bar ${cls}`, undefined, tl);
+      h('span', 'jp-bar__label', label, bar);
+      const track = h('div', 'jp-bar__track', undefined, bar);
+      const g = ghost ? h('div', 'jp-bar__ghost', undefined, track) : null;
+      const fill = h('div', 'jp-bar__fill', undefined, track);
+      const num = h('span', 'jp-bar__num', '', bar);
+      return { bar, fill, ghost: g, num };
+    };
+    const hp = mkBar('jp-bar--hp', '혈기', true);
+    const st = mkBar('jp-bar--st', '기력', false);
+    const ident = h('div', 'jp-ident', undefined, tl);
+    h('span', 'jp-ident__tag', '服色', ident);
+    const identName = h('span', 'jp-ident__name', '', ident);
+    const susp = h('div', 'jp-susp', undefined, ident);
+    h('span', 'jp-susp__ch', '疑', susp);
+    const suspTrack = h('div', 'jp-susp__track', undefined, susp);
+    const suspFill = h('div', 'jp-susp__fill', undefined, suspTrack);
+    const zone = h('div', 'jp-zone', '', tl);
+    const tags = h('div', 'jp-tags', undefined, tlcol);
+    const tagHidden = h('div', 'jp-tag jp-tag--hidden', undefined, tags);
+    h('span', 'jp-seal', '隱', tagHidden);
+    h('span', undefined, '은신 중', tagHidden);
+    const tagCrouch = h('div', 'jp-tag', undefined, tags);
+    h('span', 'jp-seal', '伏', tagCrouch);
+    h('span', undefined, '웅크림', tagCrouch);
+
+    // ── 우상단
+    const tr = h('div', 'jp-tr jp-paper jp-brush', undefined, hud);
+    const sijin = h('div', 'jp-sijin', undefined, tr);
+    const dial = svg('svg', { class: 'jp-dial', viewBox: '0 0 60 60' }, sijin);
+    svg('circle', { class: 'jp-dial__track', cx: 30, cy: 30, r: 24 }, dial);
+    const dialArc = svg('circle', { class: 'jp-dial__arc', cx: 30, cy: 30, r: 24, 'stroke-dasharray': DIAL_C.toFixed(2), 'stroke-dashoffset': DIAL_C.toFixed(2) }, dial);
+    const dialTicks: SVGLineElement[] = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const x1 = 30 + Math.sin(a) * 27.5;
+      const y1 = 30 - Math.cos(a) * 27.5;
+      const x2 = 30 + Math.sin(a) * 30.5;
+      const y2 = 30 - Math.cos(a) * 30.5;
+      dialTicks.push(svg('line', { class: 'jp-dial__tick', x1: x1.toFixed(2), y1: y1.toFixed(2), x2: x2.toFixed(2), y2: y2.toFixed(2) }, dial));
+    }
+    const dialCh = svg('text', { class: 'jp-dial__ch', x: 30, y: 31, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, dial);
+    const stx = h('div', 'jp-sijin__txt', undefined, sijin);
+    const sMain = h('div', 'jp-sijin__main', undefined, stx);
+    const sijinHanja = h('span', 'jp-sijin__hanja', '', sMain);
+    h('span', undefined, ' · ', sMain);
+    const sijinLabel = h('span', undefined, '', sMain);
+    const sSub = h('div', 'jp-sijin__sub', undefined, stx);
+    const gak = h('span', undefined, '', sSub);
+    const clock = h('span', 'jp-clock', '', sSub);
+    const date = h('div', 'jp-date', '', tr);
+    const row = h('div', 'jp-row', undefined, tr);
+    const curfew = h('div', 'jp-curfew', '', row);
+    const weather = h('div', 'jp-weather', undefined, row);
+    const weatherCh = h('span', 'jp-weather__ch', '', weather);
+    const weatherTx = h('span', undefined, '', weather);
+    const wanted = h('div', 'jp-wanted', undefined, tr);
+    const wantedLabel = h('div', 'jp-wanted__label', '', wanted);
+    const paes: HTMLDivElement[] = [];
+    for (let i = 0; i < 5; i++) paes.push(h('div', 'jp-pae', undefined, wanted));
+    const search = h('div', 'jp-search', undefined, tr);
+    const searchFill = h('div', 'jp-search__fill', undefined, search);
+    const money = h('div', 'jp-money', undefined, tr);
+
+    // ── 미니맵
+    const mm = h('div', 'jp-mm', undefined, hud);
+    const mmSeal = h('div', 'jp-seal jp-mm__seal', '漢陽', mm);
+    mmSeal.setAttribute('aria-hidden', 'true');
+
+    // ── 중앙 하단
+    const bc = h('div', 'jp-bc', undefined, hud);
+    const hint = h('div', 'jp-hint jp-float', '', bc);
+    const prompt = h('div', 'jp-prompt jp-paper', undefined, bc);
+    const promptKey = h('span', 'jp-key', 'E', prompt);
+    const promptText = h('span', 'jp-prompt__text', '', prompt);
+    const promptDetail = h('span', 'jp-prompt__detail', '', prompt);
+    const weapon = h('div', 'jp-weapon jp-float', undefined, bc);
+    const weaponHanja = h('span', 'jp-weapon__hanja', '', weapon);
+    const weaponName = h('span', undefined, '', weapon);
+    const weaponAmmo = h('span', 'jp-weapon__ammo', '', weapon);
+    const reload = h('div', 'jp-reload', undefined, bc);
+    const reloadFill = h('div', 'jp-reload__fill', undefined, reload);
+    const slotsEl = h('div', 'jp-slots', undefined, bc);
+    const slots: SlotRefs[] = [];
+    for (let i = 1; i <= 6; i++) {
+      const root = h('div', 'jp-slot jp-paper is-empty', undefined, slotsEl);
+      const num = h('span', 'jp-slot__num', String(i), root);
+      const ammo = h('span', 'jp-slot__ammo', '', root);
+      const hanja = h('div', 'jp-slot__hanja', '', root);
+      const name = h('div', 'jp-slot__name', '—', root);
+      slots.push({ root, num, ammo, hanja, name });
+    }
+
+    // ── 알림
+    const notes = h('div', 'jp-notes', undefined, hud);
+
+    // ── 조준·적중·피격
+    const cross = h('div', 'jp-cross', undefined, hud);
+    for (const d of ['n', 's', 'e', 'w']) h('div', `jp-cross__t jp-cross__t--${d}`, undefined, cross);
+    h('div', 'jp-cross__dot', undefined, cross);
+    const ringSvg = svg('svg', { class: 'jp-cross__ring', viewBox: '0 0 32 32' }, cross);
+    const ring = svg('circle', { cx: 16, cy: 16, r: 14, 'stroke-dasharray': RING_C.toFixed(2), 'stroke-dashoffset': RING_C.toFixed(2) }, ringSvg);
+    ringSvg.style.opacity = '0';
+    const hit = h('div', 'jp-hit', undefined, hud);
+    for (let i = 0; i < 4; i++) h('i', undefined, undefined, hit);
+    const dmg = h('div', 'jp-dmg', undefined, hud);
+    h('div', 'jp-dmg__arc', undefined, dmg);
+
+    // ── 락온
+    const lock = h('div', 'jp-lock', undefined, hud);
+    h('div', 'jp-lock__mark', undefined, lock);
+    const lockInfo = h('div', 'jp-lock__info jp-float', undefined, lock);
+    const lockName = h('div', 'jp-lock__name', '', lockInfo);
+    const lockHpTrack = h('div', 'jp-lock__hp', undefined, lockInfo);
+    const lockHp = h('div', 'jp-lock__hpfill', undefined, lockHpTrack);
+
+    // ── 포박
+    const struggle = h('div', 'jp-struggle jp-paper jp-brush', undefined, hud);
+    const sl = h('div', 'jp-struggle__label', undefined, struggle);
+    const struggleLabel = h('span', undefined, '', sl);
+    h('span', 'jp-key', 'Space', sl);
+    const sTrack = h('div', 'jp-struggle__track', undefined, struggle);
+    const struggleFill = h('div', 'jp-struggle__fill', undefined, sTrack);
+
+    const sys = h('div', 'jp-sys', '', hud);
+
+    // ── 소지품 (HUD 밖, 상호작용 패널)
+    const status = h('div', 'jp-status');
+    shield(status);
+    const sc = h('div', 'jp-status__card jp-paper jp-brush', undefined, status);
+    const shead = h('div', 'jp-status__head', undefined, sc);
+    h('span', 'jp-seal', '行裝', shead);
+    h('h2', undefined, '소지품', shead);
+    const closeBtn = h('button', 'jp-btn jp-status__close', 'I · Esc 닫기', shead);
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => this.toggleStatus(false));
+    const statusBody = h('div', undefined, undefined, sc);
+
+    return {
+      hud, vig, vigLow, barks,
+      hpBar: hp.bar, hpFill: hp.fill, hpGhost: hp.ghost ?? hp.fill, hpNum: hp.num,
+      stBar: st.bar, stFill: st.fill, stNum: st.num,
+      identName, susp, suspFill, zone, tagHidden, tagCrouch,
+      dialArc, dialTicks, dialCh, sijinHanja, sijinLabel, gak, clock, date, weatherCh, weatherTx, curfew,
+      wanted, wantedLabel, paes, search, searchFill, money,
+      mm,
+      hint, prompt, promptKey, promptText, promptDetail, weaponName, weaponHanja, weaponAmmo, reload, reloadFill, slots,
+      notes, cross, ring, ringSvg, hit, dmg, lock, lockName, lockHp,
+      struggle, struggleLabel, struggleFill, sys,
+      status, statusBody,
+    };
+  }
+
+  // ─────────────────────────── 매 프레임 ───────────────────────────
+
+  update(s: HudSnapshot, dt: number): void {
+    const r = this.r;
+    if (!r || !this.mounted) return;
+    const d = Math.max(0, Math.min(0.25, dt));
+
+    // ── 혈기·기력
+    const hpR = s.hpMax > 0 ? Math.max(0, Math.min(1, s.hp / s.hpMax)) : 0;
+    // 잃은 혈기는 옅은 자국으로 잠시 남았다가 스러짐
+    if (hpR >= this.hpGhost) {
+      this.hpGhost = hpR;
+      this.ghostHold = 0;
+    } else if (this.ghostHold < 0.45) {
+      this.ghostHold += d;
+    } else {
+      this.hpGhost = Math.max(hpR, this.hpGhost - d * 0.6);
+    }
+    setStyle(r.hpFill, 'transform', `scaleX(${q3(hpR)})`);
+    setStyle(r.hpGhost, 'transform', `scaleX(${q3(this.hpGhost)})`);
+    setText(r.hpNum, `${Math.ceil(Math.max(0, s.hp))} / ${Math.round(s.hpMax)}`);
+    setClass(r.hpBar, 'is-low', hpR < 0.3);
+    setClass(r.vigLow, 'is-on', hpR > 0 && hpR < 0.3);
+    const stR = s.staminaMax > 0 ? Math.max(0, Math.min(1, s.stamina / s.staminaMax)) : 0;
+    setStyle(r.stFill, 'transform', `scaleX(${q3(stR)})`);
+    setText(r.stNum, `${Math.round(Math.max(0, s.stamina))} / ${Math.round(s.staminaMax)}`);
+    setClass(r.stBar, 'is-low', stR < 0.2);
+
+    // ── 복색·의심·지역
+    setText(r.identName, s.identity);
+    const su = Math.max(0, Math.min(1, s.suspicion));
+    setStyle(r.suspFill, 'transform', `scaleX(${q3(su)})`);
+    setClass(r.susp, 'is-high', su >= 0.66);
+    if (s.zoneName !== this.lastZone) {
+      const first = this.lastZone === '';
+      this.lastZone = s.zoneName;
+      setText(r.zone, s.zoneName);
+      if (!first) r.zone.animate([{ opacity: 0, transform: 'translateX(-0.6rem)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
+    }
+    setClass(r.tagHidden, 'is-on', s.hidden);
+    setClass(r.tagCrouch, 'is-on', s.crouching && !s.hidden);
+
+    // ── 시진
+    const ch = s.sijinHanja ? s.sijinHanja.charAt(0) : '';
+    setText(r.dialCh, ch);
+    const si = SIJIN.indexOf(ch);
+    for (let i = 0; i < 12; i++) setClass(r.dialTicks[i], 'is-cur', i === si);
+    const sp = Math.max(0, Math.min(1, s.sijinProgress));
+    setStyle(r.dialArc, 'stroke-dashoffset', (DIAL_C * (1 - sp)).toFixed(1));
+    setText(r.sijinHanja, s.sijinHanja);
+    setText(r.sijinLabel, s.sijinLabel);
+    setText(r.gak, `${s.sijinName} ${s.gakLabel}`.trim());
+    setText(r.clock, s.clock);
+    setText(r.date, s.dateLabel);
+    const [wc, wt] = WEATHER_LABEL[s.weather] ?? WEATHER_LABEL.clear;
+    setText(r.weatherCh, wc);
+    setText(r.weatherTx, wt);
+    setText(r.curfew, s.curfew.text || (s.curfew.active ? '인정 통금' : '통행 가능'));
+    setClass(r.curfew, 'is-active', s.curfew.active);
+
+    // ── 수배
+    const w = s.wanted;
+    const lvl = Math.max(0, Math.min(5, Math.round(w.level)));
+    for (let i = 0; i < 5; i++) setClass(r.paes[i], 'is-on', i < lvl);
+    setClass(r.wanted, 'is-searching', lvl > 0 && w.state === 'searching');
+    setClass(r.wanted, 'is-pursuit', lvl > 0 && w.state === 'pursuit');
+    setText(r.wantedLabel, lvl > 0 ? `${w.hanja ? w.hanja + ' ' : ''}${w.label}` : '');
+    const searching = lvl > 0 && w.state === 'searching';
+    setClass(r.search, 'is-on', searching);
+    if (searching) setStyle(r.searchFill, 'transform', `scaleX(${q3(1 - Math.max(0, Math.min(1, w.searchProgress)))})`);
+    if (lvl !== this.lastWanted) {
+      if (this.lastWanted >= 0 && lvl > this.lastWanted) {
+        r.wanted.animate([{ transform: 'scale(1.25)', filter: 'brightness(1.4)' }, { transform: 'none', filter: 'none' }], { duration: 500, easing: 'ease-out' });
+      }
+      this.lastWanted = lvl;
+    }
+
+    // ── 돈
+    if (s.money !== this.lastMoney) {
+      const prev = this.lastMoney;
+      this.lastMoney = s.money;
+      this.renderMoney(r.money, s.money);
+      if (prev >= 0) {
+        const up = s.money > prev;
+        r.money.animate(
+          [{ color: up ? '#2f6b3a' : '#b83227', transform: 'translateY(-0.15rem)' }, { color: '#1f1c18', transform: 'none' }],
+          { duration: 700, easing: 'ease-out' },
+        );
+      }
+    }
+
+    // ── 병기
+    this.renderSlots(r, s.slots, s.activeSlot);
+    setText(r.weaponName, s.weaponName);
+    setText(r.weaponHanja, s.weaponHanja ?? '');
+    setText(r.weaponAmmo, s.ammoText ?? '');
+    const reloading = s.reloading !== null && s.reloading !== undefined;
+    setClass(r.reload, 'is-on', reloading);
+    if (reloading) setStyle(r.reloadFill, 'transform', `scaleX(${q3(Math.max(0, Math.min(1, s.reloading ?? 0)))})`);
+
+    // ── 상호작용
+    const p = s.prompt;
+    const psig = p ? `${p.key}\u0001${p.text}\u0001${p.detail ?? ''}\u0001${p.disabled ? 1 : 0}` : '';
+    if (psig !== this.promptSig) {
+      this.promptSig = psig;
+      setClass(r.prompt, 'is-on', !!p);
+      if (p) {
+        setText(r.promptKey, p.key);
+        setText(r.promptText, p.text);
+        setText(r.promptDetail, p.detail ?? '');
+        setClass(r.prompt, 'is-disabled', !!p.disabled);
+      }
+    }
+
+    // ── 조준
+    const cr = s.crosshair;
+    setClass(r.cross, 'is-on', cr.visible && !this.wheel.isOpen);
+    if (cr.visible) {
+      const spreadPx = cr.spread <= 1.5 ? 4 + cr.spread * 40 : cr.spread;
+      setStyle(r.cross, '--s', `${Math.round(Math.max(2, Math.min(90, spreadPx)))}px`);
+      const chg = Math.max(0, Math.min(1, cr.charge));
+      setStyle(r.ringSvg, 'opacity', chg > 0.001 ? '1' : '0');
+      if (chg > 0.001) {
+        setStyle(r.ring, 'stroke-dashoffset', (RING_C * (1 - chg)).toFixed(1));
+        setClass(r.ring, 'is-full', chg >= 0.999);
+      }
+    }
+    setStyle(r.hit, 'opacity', s.hitMarker > 0 ? q3(Math.min(1, s.hitMarker * 5)) : '0');
+
+    // 피격 방향
+    if (s.damageDir !== null && s.damageDir !== undefined) {
+      this.dmgAlpha = 1;
+      this.dmgDir = s.damageDir;
+    } else if (this.dmgAlpha > 0) {
+      this.dmgAlpha = Math.max(0, this.dmgAlpha - d * 1.8);
+    }
+    setStyle(r.dmg, 'opacity', this.dmgAlpha > 0 ? q3(this.dmgAlpha) : '0');
+    if (this.dmgAlpha > 0) setStyle(r.dmg, 'transform', `rotate(${this.dmgDir.toFixed(3)}rad)`);
+
+    // 붉은 테두리
+    if (this.dmgPulse > 0) this.dmgPulse = Math.max(0, this.dmgPulse - d * 1.4);
+    setStyle(r.vig, 'opacity', q3(Math.min(1, this.dmgPulse)));
+
+    // ── 락온
+    const lk = s.lockOn;
+    setClass(r.lock, 'is-on', !!lk);
+    if (lk) {
+      setStyle(r.lock, 'transform', `translate(${Math.round(lk.x)}px, ${Math.round(lk.y)}px)`);
+      setText(r.lockName, lk.name);
+      setStyle(r.lockHp, 'transform', `scaleX(${q3(Math.max(0, Math.min(1, lk.hp01)))})`);
+    }
+
+    // ── 포박
+    const sg = s.struggle;
+    setClass(r.struggle, 'is-on', !!sg);
+    if (sg) {
+      setText(r.struggleLabel, sg.label || '포박에서 벗어나기 — 연타');
+      setStyle(r.struggleFill, 'transform', `scaleX(${q3(Math.max(0, Math.min(1, sg.progress)))})`);
+    }
+
+    // ── 시스템 표기 (초당 4번)
+    this.sysTimer -= d;
+    if (this.sysTimer <= 0) {
+      this.sysTimer = 0.25;
+      const tsv = s.timeScale;
+      const tsText = Math.abs(tsv - Math.round(tsv)) < 0.01 ? `${Math.round(tsv)}` : tsv.toFixed(2);
+      setText(r.sys, `×${tsText} · ${Math.round(s.fps)} fps`);
+    }
+
+    // ── 지도
+    if (this.minimap) {
+      this.minimap.drawMini(s, d);
+      if (this.minimap.isFullOpen) this.minimap.drawFull(s);
+    }
+    this.debug.update(d);
+  }
+
+  private renderMoney(el: HTMLElement, pun: number): void {
+    const p = Math.max(0, Math.floor(pun));
+    const ny = Math.floor(p / 100);
+    const jeon = Math.floor((p % 100) / 10);
+    const pp = p % 10;
+    el.replaceChildren();
+    h('span', 'jp-money__coin', undefined, el);
+    const add = (n: number, u: string): void => {
+      h('span', 'jp-money__n', String(n), el);
+      h('span', 'jp-money__u', u, el);
+    };
+    if (ny) add(ny, '냥');
+    if (jeon) add(jeon, '전');
+    if (pp || (!ny && !jeon)) add(pp, '푼');
+    el.title = formatMoney(p);
+  }
+
+  private renderSlots(r: Refs, slots: HudWeaponSlot[], active: number): void {
+    let sig = `${active}`;
+    for (const s of slots) sig += `|${s.slot}:${s.id ?? ''}:${s.name}:${s.hanja ?? ''}:${s.ammo ?? ''}:${s.owned ? 1 : 0}`;
+    if (sig === this.slotSig) return;
+    this.slotSig = sig;
+    for (let i = 1; i <= 6; i++) {
+      const ref = r.slots[i - 1];
+      const s = slots.find((x) => x.slot === i);
+      const owned = !!s && s.owned && !!s.id;
+      setText(ref.hanja, owned && s ? s.hanja ?? '' : '');
+      setText(ref.name, owned && s ? s.name : '—');
+      setText(ref.ammo, owned && s && s.ammo !== undefined ? String(s.ammo) : '');
+      setClass(ref.root, 'is-empty', !owned);
+      setClass(ref.root, 'is-active', i === active);
+    }
+  }
+
+  // ─────────────────────────── 말풍선 ───────────────────────────
+
+  setBarks(barks: HudBark[]): void {
+    const r = this.r;
+    if (!r) return;
+    const seen = new Set<number>();
+    for (const b of barks) {
+      seen.add(b.id);
+      let be = this.barks.get(b.id);
+      if (!be) {
+        be = { el: h('div', 'jp-bark', undefined, r.barks) };
+        this.barks.set(b.id, be);
+      }
+      setText(be.el, b.text);
+      setClass(be.el, 'is-law', b.kind === 'law');
+      setClass(be.el, 'is-shout', b.kind === 'shout');
+      setStyle(be.el, 'transform', `translate(${Math.round(b.x)}px, ${Math.round(b.y)}px) translate(-50%, -100%)`);
+      setStyle(be.el, 'opacity', q3(Math.max(0, Math.min(1, b.alpha))));
+    }
+    for (const [id, be] of this.barks) {
+      if (!seen.has(id)) {
+        be.el.remove();
+        this.barks.delete(id);
+      }
+    }
+  }
+
+  // ─────────────────────────── 알림·안내 ───────────────────────────
+
+  notify(text: string, kind: NoteKind = 'info', duration = 3.5): void {
+    this.ensureBase();
+    const r = this.r;
+    if (!r) return;
+    const n = h('div', `jp-note jp-paper jp-note--${kind}`);
+    if (kind === 'seal') {
+      h('span', 'jp-seal', '印', n);
+      h('span', undefined, text, n);
+    } else {
+      n.textContent = text;
+    }
+    r.notes.appendChild(n);
+    while (r.notes.children.length > MAX_NOTES) r.notes.firstElementChild?.remove();
+    window.setTimeout(() => {
+      n.classList.add('is-out');
+      window.setTimeout(() => n.remove(), 450);
+    }, toMs(duration));
+  }
+
+  hint(text: string, duration = 3): void {
+    this.ensureBase();
+    const r = this.r;
+    if (!r) return;
+    window.clearTimeout(this.hintTimer);
+    setText(r.hint, text);
+    setClass(r.hint, 'is-on', text.length > 0);
+    if (text.length > 0 && duration > 0) {
+      this.hintTimer = window.setTimeout(() => setClass(r.hint, 'is-on', false), toMs(duration));
+    }
+  }
+
+  // ─────────────────────────── 화면 ───────────────────────────
+
+  setLoading(progress: number | null, text?: string): void {
+    this.ensureBase();
+    this.screens?.setLoading(progress, text);
+  }
+
+  showTitle(opts: TitleOptions): void {
+    this.ensureBase();
+    this.screens?.showTitle(opts);
+  }
+
+  hideTitle(): void {
+    this.screens?.hideTitle();
+  }
+
+  showPause(open: boolean, handlers?: PauseHandlers): void {
+    this.ensureBase();
+    this.screens?.showPause(open, handlers);
+  }
+
+  showBigMessage(title: string, hanja: string, sub: string, duration: number): void {
+    this.ensureBase();
+    this.screens?.showBigMessage(title, hanja, sub, duration);
+  }
+
+  setFade(alpha: number): void {
+    this.ensureBase();
+    if (this.fadeEl) setStyle(this.fadeEl, 'opacity', q3(Math.max(0, Math.min(1, alpha))));
+  }
+
+  pulseDamage(amount: number): void {
+    this.dmgPulse = Math.min(1, Math.max(this.dmgPulse, amount));
+  }
+
+  // ─────────────────────────── 대화 상자 ───────────────────────────
+
+  openModal(def: ModalDef): Promise<string | null> {
+    this.ensureBase();
+    return this.modal.open(def);
+  }
+
+  get modalOpen(): boolean {
+    return this.modal.isOpen;
+  }
+
+  // ─────────────────────────── 고지도 ───────────────────────────
+
+  toggleMap(open?: boolean): boolean {
+    const mm = this.minimap;
+    if (!mm) return false;
+    if (open === undefined) {
+      // 방금 UI 가 같은 키로 처리했다면 게임 쪽의 두 번째 토글은 무시
+      if (this.mapChangeSrc === 'key' && performance.now() - this.mapChangedAt < DEDUPE_MS) return mm.isFullOpen;
+      open = !mm.isFullOpen;
+    }
+    this.setMap(open, 'api');
+    return mm.isFullOpen;
+  }
+
+  get mapOpen(): boolean {
+    return this.minimap?.isFullOpen ?? false;
+  }
+
+  private setMap(open: boolean, src: 'key' | 'api'): void {
+    const mm = this.minimap;
+    if (!mm || mm.isFullOpen === open) return;
+    mm.setFullOpen(open);
+    this.mapChangedAt = performance.now();
+    this.mapChangeSrc = src;
+    if (open && document.pointerLockElement) document.exitPointerLock();
+  }
+
+  // ─────────────────────────── 소지품 ───────────────────────────
+
+  toggleStatus(open: boolean, info?: StatusInfo): void {
+    this.ensureBase();
+    const r = this.r;
+    if (!r) return;
+    if (open && info) this.buildStatus(r.statusBody, info);
+    if (open === this.statusOn) return;
+    this.statusOn = open;
+    r.status.classList.toggle('is-open', open);
+    if (open && document.pointerLockElement) document.exitPointerLock();
+  }
+
+  get statusOpen(): boolean {
+    return this.statusOn;
+  }
+
+  private buildStatus(body: HTMLElement, info: StatusInfo): void {
+    body.replaceChildren();
+    const grid = h('div', 'jp-status__grid', undefined, body);
+    const left = h('div', undefined, undefined, grid);
+    const right = h('div', undefined, undefined, grid);
+    const section = (parent: HTMLElement, title: string, hanja: string): HTMLDivElement => {
+      const s = h('div', 'jp-status__sec', undefined, parent);
+      const h3 = h('h3', undefined, title, s);
+      h('small', undefined, hanja, h3);
+      s.style.marginBottom = '1rem';
+      return s;
+    };
+
+    const sw = section(left, '병기', '兵器');
+    const tw = h('table', 'jp-table', undefined, sw);
+    for (let i = 1; i <= 6; i++) {
+      const s = info.slots.find((x) => x.slot === i);
+      const owned = !!s && s.owned && !!s.id;
+      const tr = h('tr', owned ? undefined : 'is-empty', undefined, tw);
+      h('td', undefined, `${i}`, tr).style.width = '1.6rem';
+      const td = h('td', undefined, undefined, tr);
+      if (owned && s) {
+        if (s.hanja) h('span', 'jp-hj', s.hanja, td);
+        td.appendChild(document.createTextNode(s.name));
+      } else {
+        td.textContent = '비어 있음';
+      }
+      h('td', 'is-num', owned && s && s.ammo !== undefined ? `${s.ammo}발` : '', tr);
+    }
+
+    const sa = section(left, '탄약', '彈藥');
+    const ta = h('table', 'jp-table', undefined, sa);
+    const ammoRows: [string, string, number, string][] = [
+      ['石', '돌멩이', info.stones, '개'],
+      ['矢', '화살', info.arrows, '대'],
+      ['丸', '연환(총알)', info.bullets, '발'],
+    ];
+    for (const [hj, name, n, unit] of ammoRows) {
+      const tr = h('tr', n > 0 ? undefined : 'is-empty', undefined, ta);
+      const td = h('td', undefined, undefined, tr);
+      h('span', 'jp-hj', hj, td);
+      td.appendChild(document.createTextNode(name));
+      h('td', 'is-num', `${n}${unit}`, tr);
+    }
+
+    const sm = section(right, '전대', '錢袋');
+    h('div', 'jp-status__money', formatMoney(info.money), sm);
+
+    const sc = section(right, '죄목', '罪目');
+    if (info.crimes.length === 0) {
+      h('div', 'jp-status__empty', '아직 깨끗한 몸이오.', sc);
+    } else {
+      const tc = h('table', 'jp-table', undefined, sc);
+      for (const c of info.crimes) {
+        const tr = h('tr', undefined, undefined, tc);
+        h('td', undefined, c.label, tr);
+        h('td', 'is-num', `${c.count}건`, tr);
+      }
+    }
+
+    const ss = section(right, '행적', '行跡');
+    if (info.stats.length === 0) {
+      h('div', 'jp-status__empty', '기록된 행적이 없소.', ss);
+    } else {
+      const tsb = h('table', 'jp-table', undefined, ss);
+      for (const st of info.stats) {
+        const tr = h('tr', undefined, undefined, tsb);
+        h('td', undefined, st.label, tr);
+        h('td', 'is-num', st.value, tr);
+      }
+    }
+  }
+
+  // ─────────────────────────── 개발 패널 ───────────────────────────
+
+  attachDebug(actions: DebugActions): void {
+    this.ensureBase();
+    this.debug.attach(actions);
+  }
+
+  toggleDebug(open?: boolean): boolean {
+    this.ensureBase();
+    if (open === undefined) {
+      if (this.debugChangeSrc === 'key' && performance.now() - this.debugChangedAt < DEDUPE_MS) return this.debug.isOpen;
+      open = !this.debug.isOpen;
+    }
+    this.setDebug(open, 'api');
+    return this.debug.isOpen;
+  }
+
+  private setDebug(open: boolean, src: 'key' | 'api'): void {
+    if (this.debug.isOpen === open) return;
+    this.debug.toggle(open);
+    this.debugChangedAt = performance.now();
+    this.debugChangeSrc = src;
+  }
+
+  // ─────────────────────────── 키 입력 (UI 몫) ───────────────────────────
+
+  private onKey = (e: KeyboardEvent): void => {
+    const now = performance.now();
+    if (e.key === 'F2' || e.code === 'F2') {
+      e.preventDefault();
+      if (e.repeat) return;
+      // 게임이 방금 같은 F2 로 토글했다면 다시 토글하지 않음
+      if (!(this.debugChangeSrc === 'api' && now - this.debugChangedAt < DEDUPE_MS)) {
+        this.ensureBase();
+        this.setDebug(!this.debug.isOpen, 'key');
+      }
+      e.stopImmediatePropagation();
+      return;
+    }
+    if (this.modal.isOpen) return;
+    if (this.minimap?.isFullOpen) {
+      if (e.code === 'Escape' || e.key === 'Escape' || e.code === 'KeyM') {
+        e.preventDefault();
+        if (this.mapChangeSrc === 'api' && now - this.mapChangedAt < DEDUPE_MS) return;
+        e.stopImmediatePropagation();
+        if (!e.repeat) this.setMap(false, 'key');
+      }
+      return;
+    }
+    if (this.statusOn && (e.code === 'Escape' || e.key === 'Escape')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.toggleStatus(false);
+    }
+  };
+}
