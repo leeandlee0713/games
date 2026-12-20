@@ -1,4 +1,10 @@
 // IndexedDB 세이브/로드 — 자동 저장 슬롯 'auto' 와 수동 슬롯 'slot1'.
+export interface SaveDataM2 {
+  economy: { items: Record<string, number>; outfits: string[] };
+  disguise: { worn: string | null };
+  prison: { seized: { weapons: string[]; items: Record<string, number>; outfit: string | null; money: number } | null };
+}
+
 export interface SaveData {
   version: 1;
   savedAt: number;
@@ -15,6 +21,7 @@ export interface SaveData {
   };
   stats: Record<string, number>;
   crimes: Record<string, number>;
+  m2?: SaveDataM2;
 }
 
 const DB_NAME = 'jopok-joseon';

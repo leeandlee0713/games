@@ -24,6 +24,11 @@ import { Projectiles } from '../gameplay/Projectiles';
 import { WantedSystem } from '../gameplay/WantedSystem';
 import { PlayerController } from '../gameplay/PlayerController';
 import { NPCScheduler } from '../ai/NPCScheduler';
+import { DisguiseSystem } from '../gameplay/DisguiseSystem';
+import { EconomySystem } from '../gameplay/EconomySystem';
+import { PrisonSystem } from '../gameplay/PrisonSystem';
+import { VehicleSystem, type VehicleKind } from '../gameplay/VehicleSystem';
+import { MarketSpawner } from '../world/MarketSpawner';
 import { HUDManager } from '../ui/HUDManager';
 import type { DebugActions, HudBark, HudBlip, HudSnapshot, StatusInfo, Weather } from '../ui/HudTypes';
 import { SIJIN } from './TimeWeatherSystem';
@@ -106,8 +111,18 @@ export class GameEngine {
     ctx.wanted = new WantedSystem(ctx);
     ctx.player = new PlayerController(ctx);
     ctx.npcs = new NPCScheduler(ctx);
+    ctx.disguise = new DisguiseSystem(ctx);
+    ctx.economy = new EconomySystem(ctx);
+    ctx.prison = new PrisonSystem(ctx);
+    ctx.market = new MarketSpawner(ctx);
+    ctx.vehicles = new VehicleSystem(ctx);
     ctx.player.init();
     ctx.npcs.init();
+    ctx.disguise.init();
+    ctx.economy.init();
+    ctx.prison.init();
+    ctx.market.init();
+    ctx.vehicles.init();
     camera.yaw = ctx.player.actor.yaw;
     world.setMarketOpen(time.marketOpen);
     world.setGate(!time.curfew);
@@ -139,7 +154,7 @@ export class GameEngine {
     requestAnimationFrame(this.frame);
     this.canvas.addEventListener('mousedown', () => {
       if (!this.started || this.paused) return;
-      if (!ctx.hud.modalOpen && !ctx.hud.mapOpen && !ctx.hud.statusOpen) ctx.input.requestLock();
+      if (!ctx.hud.modalOpen && !ctx.hud.minigameOpen && !ctx.hud.mapOpen && !ctx.hud.statusOpen) ctx.input.requestLock();
     });
     window.addEventListener('resize', () => renderer.resize());
   }
@@ -256,8 +271,13 @@ export class GameEngine {
     ctx.player.update(dt);
     ctx.combat.update(dt);
     ctx.npcs.update(dt);
+    ctx.vehicles.update(dt);
     ctx.projectiles.update(dt);
     ctx.wanted.update(dt);
+    ctx.disguise.update(dt);
+    ctx.economy.update(dt);
+    ctx.prison.update(dt);
+    ctx.market.update(dt);
     ctx.physics.step(dt);
     ctx.world.update(dt, ctx.player.actor.pos, ctx.time.night01, ctx.now);
     ctx.fx.update(dt);
@@ -297,7 +317,7 @@ export class GameEngine {
     const hud = ctx.hud;
     if (!this.started) return;
     // 포인터 락이 풀리면 일시정지 (UI가 열린 경우 제외)
-    if (this.wasLocked && !inp.locked && !this.paused && !hud.modalOpen && !hud.mapOpen && !hud.statusOpen && !hud.wheel.isOpen) {
+    if (this.wasLocked && !inp.locked && !this.paused && !hud.modalOpen && !hud.minigameOpen && !hud.mapOpen && !hud.statusOpen && !hud.wheel.isOpen) {
       if (this.lockLostAt < 0) this.lockLostAt = performance.now();
       if (performance.now() - this.lockLostAt > 120) {
         this.wasLocked = false;
@@ -307,17 +327,17 @@ export class GameEngine {
     } else this.lockLostAt = -1;
     if (inp.locked) this.wasLocked = true;
     if (inp.rawPressed('Escape')) {
-      if (hud.modalOpen || hud.mapOpen || hud.statusOpen) return;
+      if (hud.modalOpen || hud.minigameOpen || hud.mapOpen || hud.statusOpen) return;
       this.setPaused(!this.paused);
       return;
     }
     if (this.paused) return;
-    if (inp.pressed('KeyM') && !hud.modalOpen) {
+    if (inp.pressed('KeyM') && !hud.modalOpen && !hud.minigameOpen) {
       const open = hud.toggleMap();
       if (open) inp.exitLock();
       else inp.requestLock();
     }
-    if (inp.pressed('KeyI') && !hud.modalOpen) {
+    if (inp.pressed('KeyI') && !hud.modalOpen && !hud.minigameOpen) {
       const open = !hud.statusOpen;
       hud.toggleStatus(open, open ? this.statusInfo() : undefined);
       if (open) inp.exitLock();
@@ -373,6 +393,25 @@ export class GameEngine {
       else if (it.kind === 'hyeminseo') blips.push({ x: it.x, z: it.z, kind: 'hyeminseo' });
     }
     for (const g of ctx.zones.gwana) blips.push({ x: g.cx, z: g.cz, kind: 'podocheong' });
+    // M2 표식
+    const eco = ctx.data.economy;
+    for (const sh of eco.shops) {
+      const d = Math.hypot(sh.x - a.pos.x, sh.z - a.pos.z);
+      if (d < 320) blips.push({ x: sh.x, z: sh.z, kind: sh.type === 'clothes' ? 'clothes' : sh.type === 'fence' ? 'fence' : 'shop' });
+    }
+    for (const g of eco.gambling) if (Math.hypot(g.x - a.pos.x, g.z - a.pos.z) < 260) blips.push({ x: g.x, z: g.z, kind: 'gambling' });
+    for (const c of ctx.data.map.m2.clotheslines) if (Math.hypot(c.x - a.pos.x, c.z - a.pos.z) < 120) blips.push({ x: c.x, z: c.z, kind: 'clothesline' });
+    for (const v of ctx.vehicles.list) {
+      if (v === ctx.vehicles.active) continue;
+      if (Math.hypot(v.pos.x - a.pos.x, v.pos.z - a.pos.z) > 200) continue;
+      blips.push({ x: v.pos.x, z: v.pos.z, kind: v.kind === 'boat' ? 'ferry' : v.kind === 'gama' ? 'gama' : 'vehicle' });
+    }
+    {
+      const mr = ctx.data.map.m2.fiveDayMarket.rect;
+      if (ctx.market.open) blips.push({ x: (mr[0] + mr[2]) / 2, z: (mr[1] + mr[3]) / 2, kind: 'market' });
+      const o = ctx.world.oksa;
+      blips.push({ x: o.x, z: o.z, kind: 'jail' });
+    }
     const curfewText = t.curfew ? '인정 뒤 통행금지 — 순라군 주의' : t.hour >= INJEONG_HOUR - 1 && t.hour < INJEONG_HOUR ? '곧 인정 — 통금' : t.hour >= PARU_HOUR && t.hour < PARU_HOUR + 1 ? '파루 — 통금 해제' : '';
     const lvDef = w.def;
     let lockOn: HudSnapshot['lockOn'] = null;
@@ -387,8 +426,8 @@ export class GameEngine {
       hpMax: a.hpMax,
       stamina: p.stamina,
       staminaMax: p.staminaMax,
-      identity: ctx.god ? '무명 왈패 (무적)' : '무명 왈패',
-      suspicion: Math.min(1, w.heat / ctx.data.wanted.maxHeat + (w.curfewStopActive ? 0.3 : 0)),
+      identity: (ctx.disguise.def ? `${ctx.disguise.def.short} 행세` : '무명 왈패') + (ctx.god ? ' (무적)' : ''),
+      suspicion: ctx.disguise.def ? ctx.disguise.suspicion : Math.min(1, w.heat / ctx.data.wanted.maxHeat + (w.curfewStopActive ? 0.3 : 0)),
       zoneName: ctx.zones.nameAt(a.pos.x, a.pos.z),
       sijinHanja: s.hanja,
       sijinName: s.name,
@@ -430,6 +469,10 @@ export class GameEngine {
       weather: t.weather,
       timeScale: t.timeScale,
       fps: Math.round(this.fps),
+      disguise: ctx.disguise.hud(),
+      vehicle: ctx.vehicles.hud(),
+      jail: ctx.prison.hud(),
+      market: ctx.market.hud(),
     };
     ctx.hud.update(snapshot, dt);
     // 말풍선
@@ -458,6 +501,8 @@ export class GameEngine {
       arrows: p.ammo['bow'] ?? 0,
       bullets: p.ammo['jochong'] ?? 0,
       crimes,
+      outfits: ctx.economy.statusOutfits(),
+      items: ctx.economy.statusItems(),
       stats: [
         { label: '가진 돈', value: formatMoney(p.money) },
         { label: '기절시킨 자', value: `${st.knockouts ?? 0}명` },
@@ -468,6 +513,11 @@ export class GameEngine {
         { label: '수배를 따돌림', value: `${st.escapes ?? 0}회` },
         { label: '포박', value: `${st.arrests ?? 0}회` },
         { label: '부순 기물', value: `${st.propsBroken ?? 0}개` },
+        { label: '뇌물로 무마', value: `${st.bribes ?? 0}회` },
+        { label: '탈옥', value: `${st.jailbreaks ?? 0}회` },
+        { label: '장물로 번 돈', value: formatMoney(st.fenced ?? 0) },
+        { label: '노름 손익', value: `${(st.gambleNet ?? 0) >= 0 ? '+' : '−'}${formatMoney(Math.abs(st.gambleNet ?? 0))}` },
+        { label: '씨름 승리', value: `${st.ssireumWins ?? 0}회` },
       ],
     };
   }
@@ -483,6 +533,7 @@ export class GameEngine {
       player: ctx.player.serialize(),
       stats: { ...ctx.stats },
       crimes: ctx.wanted.serialize(),
+      m2: { economy: ctx.economy.serialize(), disguise: ctx.disguise.serialize(), prison: ctx.prison.serialize() },
     };
     try {
       await ctx.save.save(slot, data);
@@ -507,6 +558,10 @@ export class GameEngine {
     ctx.player.restore(d.player);
     ctx.stats = { ...d.stats };
     ctx.wanted.crimes = { ...d.crimes };
+    if (ctx.vehicles.active) ctx.vehicles.exit(true);
+    ctx.economy.restore(d.m2?.economy);
+    ctx.prison.restore(d.m2?.prison);
+    ctx.disguise.restore(d.m2?.disguise);
     ctx.npcs.resetAmbient();
     ctx.world.setGate(!ctx.time.curfew);
     ctx.world.setMarketOpen(ctx.time.marketOpen);
@@ -543,7 +598,7 @@ export class GameEngine {
           p.actor.rig.root.removeFromParent();
           p.actor.rig.dispose();
         }
-        p.actor.rig = ctx.assets.createCharacter('chr_player');
+        p.actor.rig = ctx.assets.createCharacter(p.rigAsset);
         ctx.scene.add(p.actor.rig.root);
         p.selectSlot(p.activeSlot, true);
         ctx.bus.emit('assets:mode', { mode: stats.mode, glbCount: stats.glbLoaded, total: stats.total });
@@ -599,6 +654,28 @@ export class GameEngine {
           pos: `${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`,
           assetInfo: `${as.mode} · GLB ${as.glbLoaded}/${as.glbDeclared} · 대체 ${as.fallbacks}`,
         };
+      },
+      toggleFiveDayMarket: () => ctx.market.toggleForced(),
+      isFiveDayMarketOpen: () => ctx.market.open,
+      giveAllOutfits: () => {
+        for (const id of Object.keys(ctx.data.economy.outfits)) ctx.economy.giveOutfit(id, false);
+        ctx.hud.notify('모든 복색을 얻었다 — [O] 옷 갈아입기', 'info', 2.5);
+      },
+      outfitIds: () => Object.entries(ctx.data.economy.outfits).map(([id, o]) => ({ id, name: o.name })),
+      wearOutfit: (id) => {
+        if (id) ctx.economy.giveOutfit(id, false);
+        ctx.disguise.wear(id, true);
+      },
+      vehicleTypes: () => [
+        { id: 'horse', name: '말' },
+        { id: 'oxcart', name: '달구지' },
+        { id: 'boat', name: '나룻배' },
+      ],
+      spawnVehicle: (id) => ctx.vehicles.spawnNear(id as VehicleKind),
+      sendToJail: () => {
+        if (ctx.prison.jailed) return;
+        if (ctx.wanted.level < 1) ctx.wanted.setLevel(2);
+        ctx.player.arrested();
       },
       save: () => this.saveGame('slot1'),
       load: () => this.loadGame(),

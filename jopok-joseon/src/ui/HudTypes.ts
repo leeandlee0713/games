@@ -4,7 +4,9 @@ import type { HanyangMapData } from '../core/types';
 
 export type BlipKind =
   | 'law' | 'damo' | 'army' | 'cavalry' | 'citizen' | 'merchant' | 'gang' | 'bounty'
-  | 'pickup' | 'jumak' | 'stones' | 'hyeminseo' | 'podocheong';
+  | 'pickup' | 'jumak' | 'stones' | 'hyeminseo' | 'podocheong'
+  // M2
+  | 'market' | 'shop' | 'clothes' | 'fence' | 'gambling' | 'vehicle' | 'ferry' | 'gama' | 'clothesline' | 'jail';
 
 export interface HudBlip {
   x: number;
@@ -42,6 +44,8 @@ export interface HudSnapshot {
   identity: string;
   /** 의심도 0~1 */
   suspicion: number;
+  /** M2: 변장 상태 (null = 평복) */
+  disguise: HudDisguise | null;
   /** '한양부 중부 운종가' */
   zoneName: string;
   // ── 우상단
@@ -97,10 +101,57 @@ export interface HudSnapshot {
   blips: HudBlip[];
   searchArea: { x: number; z: number; r: number } | null;
   waypoint: { x: number; z: number } | null;
+  // ── M2
+  /** 탑승 중인 탈것 (없으면 null) */
+  vehicle: HudVehicle | null;
+  /** 옥사 수감 중 (없으면 null) */
+  jail: HudJail | null;
+  /** 오늘 장날 정보 (장이 안 서면 null) */
+  market: { name: string; open: boolean; text: string } | null;
   // ── 기타
   weather: 'clear' | 'rain' | 'fog';
   timeScale: number;
   fps: number;
+}
+
+export interface HudDisguise {
+  /** 'yangban' | 'bobusang' | 'wanderer' | 'pojol' | 'byeolgam' */
+  id: string;
+  /** '양반' */
+  name: string;
+  /** '兩班' */
+  hanja: string;
+  /** 정체가 들통났는가 (붉게 표시) */
+  blown: boolean;
+  /** 지금 의심을 부르는 행동 설명 ('양반이 담을 넘다니…'), 없으면 null */
+  warning: string | null;
+}
+
+export interface HudVehicle {
+  /** 'horse' | 'oxcart' | 'boat' | 'gama' */
+  kind: string;
+  name: string;
+  hanja: string;
+  /** m/s */
+  speed: number;
+  maxSpeed: number;
+  /** 말 기력·노 젓는 힘 0~1 (없으면 null) */
+  stamina01: number | null;
+  /** 달구지 짐: '쌀가마 3/6' 등 (없으면 null) */
+  cargo: string | null;
+  /** 조작 안내 한 줄 */
+  help: string;
+}
+
+export interface HudJail {
+  /** 남은 형기 (게임 시간, 시) */
+  hoursLeft: number;
+  /** 옥졸 경계 상태 */
+  guard: 'away' | 'watching' | 'coming' | 'at_door';
+  /** 창살 뜯기 진행 0~1 */
+  barProgress: number;
+  /** 안내 문구 */
+  help: string;
 }
 
 export interface HudBark {
@@ -119,6 +170,10 @@ export interface StatusInfo {
   stones: number;
   arrows: number;
   bullets: number;
+  /** M2: 가진 변장 복색과 착용 중인 것 */
+  outfits: { id: string; name: string; hanja: string; worn: boolean }[];
+  /** M2: 소지품 (장물·위조 호패 등) */
+  items: { id: string; name: string; count: number; detail?: string; contraband?: boolean }[];
   crimes: { label: string; count: number }[];
   stats: { label: string; value: string }[];
 }
@@ -135,6 +190,92 @@ export interface ModalDef {
   body?: string;
   options: ModalOption[];
   cancelLabel?: string;
+}
+
+// ───────────────────────── M2: 상점·도박·뇌물·미니게임 ─────────────────────────
+
+export interface ShopItem {
+  id: string;
+  name: string;
+  hanja?: string;
+  /** 푼 */
+  price: number;
+  detail?: string;
+  /** 살 때: 남은 수량 (무한이면 undefined) / 팔 때: 가진 수량 */
+  count?: number;
+  disabled?: boolean;
+  /** 장물·금지품 표시 */
+  contraband?: boolean;
+}
+
+export interface ShopDef {
+  title: string;
+  hanja?: string;
+  /** 주인 대사 */
+  body?: string;
+  money: number;
+  buy: ShopItem[];
+  /** 이 가게가 사들이는 물건 (없으면 팔기 탭 숨김) */
+  sell?: ShopItem[];
+}
+
+/** 한 건 거래 요청. 게임이 처리한 뒤 갱신된 ShopDef 를 돌려주면 창을 그대로 유지, null 이면 닫음 */
+export interface ShopHandlers {
+  onBuy(id: string, qty: number): ShopDef | null;
+  onSell?(id: string, qty: number): ShopDef | null;
+}
+
+export interface BribeDef {
+  title: string;
+  hanja?: string;
+  /** 포교 대사 */
+  body: string;
+  money: number;
+  /** 넉넉하다 싶은 금액 (푼) — 게이지 눈금 표시용 */
+  suggested: number;
+  min: number;
+  max: number;
+  /** 위조 호패를 낼 수 있으면 개수, 없으면 0 */
+  forgedHopae: number;
+}
+/** 'pay' 는 amount 푼 건넴, 'hopae' 는 위조 호패 제시, 'refuse' 는 거절(도주/저항) */
+export type BribeResult = { action: 'pay'; amount: number } | { action: 'hopae' } | { action: 'refuse' };
+
+export interface TimingGameDef {
+  title: string;
+  hanja?: string;
+  body?: string;
+  /** 성공해야 하는 횟수 */
+  successes: number;
+  /** 허용 실패 수 (넘으면 실패) */
+  maxFails: number;
+  /** 바늘 왕복 속도 (초당 왕복 횟수) */
+  speed: number;
+  /** 성공 구간 너비 0~1 */
+  zone: number;
+  /** 누를 키 표기 */
+  keyLabel: string;
+}
+/** 'success' | 'fail' | 'cancel' | 'interrupted'(게임이 interruptMinigame 호출) */
+export type MinigameResult = 'success' | 'fail' | 'cancel' | 'interrupted';
+
+export interface GambleDef {
+  /** 'tujeon' 투전(가보잡기) | 'yut' 윷놀이 내기 */
+  game: 'tujeon' | 'yut';
+  title: string;
+  money: number;
+  minBet: number;
+  maxBet: number;
+  /** 상대 이름 ('투전꾼 박 서방') */
+  opponent: string;
+  /** 판돈 승률 보정 (-0.2~0.2, 0 이 공정) — 사기꾼이면 음수 */
+  houseEdge: number;
+}
+/** 한 판 끝날 때마다 호출: delta 만큼 돈 변화 (+딴 돈 / -잃은 돈). 반환값은 갱신된 소지금 */
+export interface GambleHandlers {
+  onRound(delta: number): number;
+  /** 플레이어가 속임수를 쓰다 들킴 (투전에서 '밑장') */
+  onCheatCaught?(): void;
 }
 
 export interface DebugStats {
@@ -181,6 +322,16 @@ export interface DebugActions {
   stats(): DebugStats;
   save(): Promise<void>;
   load(): Promise<boolean>;
+  // ── M2
+  /** 5일장 강제 개장/철수 — 새 상태 반환 */
+  toggleFiveDayMarket(): boolean;
+  isFiveDayMarketOpen(): boolean;
+  giveAllOutfits(): void;
+  outfitIds(): { id: string; name: string }[];
+  wearOutfit(id: string | null): void;
+  vehicleTypes(): { id: string; name: string }[];
+  spawnVehicle(id: string): void;
+  sendToJail(): void;
 }
 
 export interface IWeaponWheel {
@@ -235,4 +386,16 @@ export interface IHud {
   pulseDamage(amount: number): void;
   /** 화면 전체 페이드 (0 투명 ~ 1 검정) */
   setFade(alpha: number): void;
+  // ── M2
+  /** 상점 창 (사고팔기 여러 번, 닫으면 resolve) */
+  openShop(def: ShopDef, handlers: ShopHandlers): Promise<void>;
+  /** 뇌물·위조 호패 제시 창 */
+  openBribe(def: BribeDef): Promise<BribeResult>;
+  /** 타이밍 미니게임 (창살 뜯기 등) */
+  openTimingGame(def: TimingGameDef): Promise<MinigameResult>;
+  /** 진행 중 미니게임을 게임 쪽에서 끊음 (옥졸에게 들킴 등) */
+  interruptMinigame(): void;
+  /** 투전·윷놀이 도박판 (여러 판, 일어서면 resolve) */
+  openGamble(def: GambleDef, handlers: GambleHandlers): Promise<void>;
+  readonly minigameOpen: boolean;
 }

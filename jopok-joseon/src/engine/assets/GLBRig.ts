@@ -35,6 +35,10 @@ const LOCO_KEYS: Record<RigLocomotion, string[]> = {
   mounted: ['mounted', 'sit', 'idle'],
   bound: ['bound', 'idle'],
   cower: ['cower', 'crouch', 'idle'],
+  // M2 탈것 자세: 전용 클립이 없으면 앉기·걷기로 대체
+  drive: ['drive', 'sit', 'mounted', 'idle'],
+  row: ['row', 'idle'],
+  carry: ['carry', 'walk', 'idle'],
 };
 
 const ACTION_KEYS: Record<RigAction, string[]> = {
@@ -69,7 +73,7 @@ const ACTION_KEYS: Record<RigAction, string[]> = {
 
 const CLAMP_ACTIONS: ReadonlySet<RigAction> = new Set<RigAction>(['knockdown', 'death']);
 const LOOP_LOCO: ReadonlySet<string> = new Set(['downed', 'dead', 'knockdown', 'death', 'jump']);
-const NOMINAL_SPEED: Partial<Record<RigLocomotion, number>> = { walk: 1.5, run: 3.8, sprint: 5.8, crouch_walk: 1.2, swim: 1.2 };
+const NOMINAL_SPEED: Partial<Record<RigLocomotion, number>> = { walk: 1.5, run: 3.8, sprint: 5.8, crouch_walk: 1.2, swim: 1.2, carry: 1.3 };
 
 const norm = (s: string): string => s.toLowerCase().replace(/mixamorig[:_]?/g, '').replace(/[^a-z0-9]/g, '');
 

@@ -23,6 +23,12 @@ import type { NPCScheduler } from '../ai/NPCScheduler';
 import type { IHud } from '../ui/HudTypes';
 
 /** 모든 시스템이 공유하는 참조 묶음 (GameEngine 이 채움) */
+import type { DisguiseSystem } from '../gameplay/DisguiseSystem';
+import type { EconomySystem } from '../gameplay/EconomySystem';
+import type { PrisonSystem } from '../gameplay/PrisonSystem';
+import type { MarketSpawner } from '../world/MarketSpawner';
+import type { VehicleSystem } from '../gameplay/VehicleSystem';
+
 export interface GameContext {
   bus: EventBus;
   data: GameData;
@@ -46,6 +52,12 @@ export interface GameContext {
   wanted: WantedSystem;
   player: PlayerController;
   npcs: NPCScheduler;
+  // M2
+  disguise: DisguiseSystem;
+  economy: EconomySystem;
+  prison: PrisonSystem;
+  market: MarketSpawner;
+  vehicles: VehicleSystem;
   hud: IHud;
   /** 실시간 누적 (초) */
   now: number;

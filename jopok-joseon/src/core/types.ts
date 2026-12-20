@@ -64,6 +64,14 @@ export interface WantedConfig {
   curfew: { fine: number; complyTime: number; fleeDistance: number; spotRange: number };
   hiding: { anchaeCooldownMult: number; damoDelay: number; stormDelay: number; minLevelForDamo: number };
   bounty: { base: number; perHeat: number };
+  // M2
+  disguise: { lookRateBase: number; lookRateNear: number; nearRange: number; decay: number; blownCooldown: number; passwordChance: number; passwordAskRange: number };
+  bribe: { maxLevel: number; basePerLevel: number[]; curfewBase: number; yangbanDiscount: number; hopaeSuccess: number; hopaeSuccessYangban: number; cooldown: number };
+  prison: {
+    sentenceHoursPerLevel: number[]; barSuccesses: number; barStepsPerSuccess: number;
+    guardCycle: Vec2T; guardWatch: Vec2T; caughtExtraHours: number;
+    lureBeatDamage: number; lureMashTime: number; lureMashStep: number;
+  };
 }
 
 // ───────────────────────── npc_schedules.json ─────────────────────────
@@ -106,7 +114,30 @@ export interface ItemsEconomy {
   ammoPrices: Record<string, number>;
   referencePrices: { id: string; name: string; price: number | Vec2T; note?: string }[];
   contraband: { id: string; name: string; basePrice: number; heatIfSeen: number; note: string }[];
+  // M2
+  outfits: Record<string, OutfitDef>;
+  outfitFromNpc: Record<string, string>;
+  items: Record<string, ItemDef>;
+  shops: ShopDefData[];
+  fence: { marketDayBonus: number; note: string };
+  gambling: GamblingDef[];
+  vehicleHire: { gama: number };
 }
+
+export interface OutfitDef {
+  name: string; short: string; hanja: string; asset: string; price: number; description: string;
+  lookMult: number; nightLookMult?: number; marketBlend?: number; curfewWaveChance?: number;
+  curfewExempt?: boolean; gwanaAccess?: boolean; gangFriendly?: boolean; bribeMult: number; blackMarket?: boolean;
+  suspicious: { sprint: number; climb: number; roof: number; weapon: number; fight: number; crouch: number };
+}
+export interface ItemDef { name: string; price: number; contraband?: boolean; heal?: number; description: string }
+export interface ShopDefData {
+  id: string; type: 'clothes' | 'smithy' | 'pharmacy' | 'fence'; name: string; hanja: string;
+  x: number; z: number; sign: string; greet: string;
+  /** 'outfit:id' | 'item:id' | 'weapon:id:price' | 'ammo:weapon:qty:price' */
+  stock: string[]; buys?: boolean; buyRatio?: number; open: Vec2T;
+}
+export interface GamblingDef { id: string; game: 'tujeon' | 'yut'; name: string; opponent: string; x: number; z: number; minBet: number; maxBet: number; houseEdge: number }
 
 // ───────────────────────── asset_manifest.json ─────────────────────────
 export type AssetCategory = 'character' | 'building' | 'wall' | 'prop' | 'weapon' | 'vehicle' | 'fx' | 'impostor';
@@ -172,6 +203,18 @@ export interface HanyangMapData {
   patrols: { day: PatrolDef[]; night: PatrolDef[]; guards: GuardDef[] };
   teleports: { name: string; x: number; z: number }[];
   labels: MapLabel[];
+  m2: MapM2;
+}
+
+export interface MapM2 {
+  fiveDayMarket: { id: string; name: string; hanja: string; cycle: Vec2T; rect: [number, number, number, number]; note: string };
+  vehicles: { type: 'horse' | 'oxcart' | 'boat'; x: number; z: number; yaw: number; label: string; law?: boolean }[];
+  clotheslines: { x: number; z: number; rot: number; outfit: string }[];
+  riceStores: { x: number; z: number; label: string; stock: number; respawn: number }[];
+  gamaStands: { x: number; z: number; yaw: number; label: string }[];
+  gamaDestinations: { name: string; x: number; z: number }[];
+  gamaProcession: { route: Vec2T[]; count: number };
+  ferry: { x: number; z: number; label: string };
 }
 
 export interface GameData {

@@ -2,14 +2,22 @@ import './styles.css';
 import type { HanyangMapData } from '../core/types';
 import { formatMoney } from '../core/MathUtil';
 import type {
+  BribeDef,
+  BribeResult,
   DebugActions,
+  GambleDef,
+  GambleHandlers,
   HudBark,
   HudSnapshot,
   HudWeaponSlot,
   IHud,
+  MinigameResult,
   ModalDef,
   PauseHandlers,
+  ShopDef,
+  ShopHandlers,
   StatusInfo,
+  TimingGameDef,
   TitleOptions,
 } from './HudTypes';
 import { JoseonMinimap } from './JoseonMinimap';
@@ -17,6 +25,10 @@ import { DebugPanel } from './DebugPanel';
 import { WeaponWheel } from './WeaponWheel';
 import { InteractionModal } from './InteractionModal';
 import { Screens, toMs } from './Screens';
+import { ShopWindow } from './ShopWindow';
+import { BribeWindow } from './BribeWindow';
+import { TimingGame } from './TimingGame';
+import { GambleWindow } from './GambleWindow';
 
 /**
  * HUD 총괄. 게임은 매 프레임 HudSnapshot 을 채워 update() 를 부릅니다.
@@ -30,6 +42,34 @@ const DEDUPE_MS = 150;
 const DIAL_C = 2 * Math.PI * 24;
 const RING_C = 2 * Math.PI * 14;
 const MAX_NOTES = 5;
+
+const GUARD_TEXT: Record<NonNullable<HudSnapshot['jail']>['guard'], string> = {
+  away: '옥졸이 자리를 비웠다',
+  watching: '옥졸이 지켜본다',
+  coming: '옥졸이 다가온다',
+  at_door: '옥졸이 옥문 앞에',
+};
+
+/** 남은 시간(시) → '3시진 반' */
+function sijinText(hours: number): string {
+  const sj = Math.max(0, hours) / 2;
+  let full = Math.floor(sj);
+  const rem = sj - full;
+  let half = false;
+  if (rem >= 0.75) full += 1;
+  else if (rem >= 0.25) half = true;
+  if (full === 0) return half ? '반 시진' : '한 각';
+  return `${full}시진${half ? ' 반' : ''}`;
+}
+
+/** 탈것 빠르기 → 걸음 말 */
+function paceWord(kind: string, r: number): string {
+  if (r < 0.04) return kind === 'boat' ? '멈춤 · 물살에 뜸' : '멈춤';
+  if (kind === 'boat') return r < 0.35 ? '느릿느릿' : r < 0.7 ? '노 젓는 중' : '힘껏 저음';
+  if (kind === 'gama') return r < 0.5 ? '사뿐사뿐' : '잰걸음';
+  if (kind === 'oxcart') return r < 0.5 ? '느릿느릿' : '덜컹덜컹';
+  return r < 0.3 ? '평보' : r < 0.6 ? '속보' : r < 0.85 ? '구보' : '질주';
+}
 
 const WEATHER_LABEL: Record<HudSnapshot['weather'], [string, string]> = {
   clear: ['晴', '맑음'],
@@ -127,9 +167,26 @@ interface Refs {
   stBar: HTMLDivElement;
   stFill: HTMLDivElement;
   stNum: HTMLSpanElement;
+  tl: HTMLDivElement;
+  identTag: HTMLSpanElement;
+  identSeal: HTMLSpanElement;
   identName: HTMLSpanElement;
   susp: HTMLDivElement;
   suspFill: HTMLDivElement;
+  disg: HTMLDivElement;
+  disgLabel: HTMLSpanElement;
+  disgFill: HTMLDivElement;
+  disgPct: HTMLSpanElement;
+  disgWarn: HTMLDivElement;
+  // 옥사
+  jail: HTMLDivElement;
+  jailTerm: HTMLSpanElement;
+  jailHours: HTMLSpanElement;
+  jailGuard: HTMLDivElement;
+  jailGuardText: HTMLSpanElement;
+  jailFill: HTMLDivElement;
+  jailPct: HTMLSpanElement;
+  jailHelp: HTMLDivElement;
   zone: HTMLDivElement;
   tagHidden: HTMLDivElement;
   tagCrouch: HTMLDivElement;
@@ -145,6 +202,8 @@ interface Refs {
   weatherCh: HTMLSpanElement;
   weatherTx: HTMLSpanElement;
   curfew: HTMLDivElement;
+  market: HTMLDivElement;
+  marketText: HTMLSpanElement;
   wanted: HTMLDivElement;
   wantedLabel: HTMLDivElement;
   paes: HTMLDivElement[];
@@ -154,6 +213,19 @@ interface Refs {
   // 미니맵
   mm: HTMLDivElement;
   // 중앙 하단
+  bc: HTMLDivElement;
+  veh: HTMLDivElement;
+  vehSeal: HTMLSpanElement;
+  vehName: HTMLSpanElement;
+  vehPace: HTMLSpanElement;
+  vehSpeedFill: HTMLDivElement;
+  vehSpeedNum: HTMLSpanElement;
+  vehStRow: HTMLDivElement;
+  vehStLabel: HTMLSpanElement;
+  vehStFill: HTMLDivElement;
+  vehStNum: HTMLSpanElement;
+  vehCargo: HTMLDivElement;
+  vehHelp: HTMLDivElement;
   hint: HTMLDivElement;
   prompt: HTMLDivElement;
   promptKey: HTMLSpanElement;
@@ -198,6 +270,10 @@ export class HUDManager implements IHud {
   private minimap: JoseonMinimap | null = null;
   private readonly modal: InteractionModal;
   private readonly debug: DebugPanel;
+  private readonly shopWin: ShopWindow;
+  private readonly bribeWin: BribeWindow;
+  private readonly timingWin: TimingGame;
+  private readonly gambleWin: GambleWindow;
   private fadeEl: HTMLDivElement | null = null;
   private mounted = false;
 
@@ -220,11 +296,18 @@ export class HUDManager implements IHud {
   private mapChangeSrc: 'key' | 'api' = 'api';
   private debugChangedAt = -1e9;
   private debugChangeSrc: 'key' | 'api' = 'api';
+  private lastBlown = false;
+  private lastJailGuard = '';
 
   constructor(root?: HTMLElement) {
     this.wheel = new WeaponWheel();
     this.modal = new InteractionModal();
     this.debug = new DebugPanel();
+    // M2 창은 대화 상자 다음, HUD 키 처리보다 먼저 키를 받도록 여기서 만듦
+    this.shopWin = new ShopWindow();
+    this.bribeWin = new BribeWindow();
+    this.timingWin = new TimingGame();
+    this.gambleWin = new GambleWindow();
     window.addEventListener('keydown', this.onKey, true);
     if (root) this.ensureBase(root);
   }
@@ -254,6 +337,7 @@ export class HUDManager implements IHud {
     this.r.hud.classList.add('is-hidden');
     ui.appendChild(this.wheel.el);
     ui.appendChild(this.r.status);
+    for (const w of this.m2Windows()) ui.appendChild(w.el);
     ui.appendChild(this.modal.el);
     ui.appendChild(this.debug.el);
     this.fadeEl = h('div', 'jp-fade', undefined, ui);
@@ -297,12 +381,22 @@ export class HUDManager implements IHud {
     const hp = mkBar('jp-bar--hp', '혈기', true);
     const st = mkBar('jp-bar--st', '기력', false);
     const ident = h('div', 'jp-ident', undefined, tl);
-    h('span', 'jp-ident__tag', '服色', ident);
+    const identTag = h('span', 'jp-ident__tag', '服色', ident);
+    const identSeal = h('span', 'jp-seal jp-ident__seal', '', ident);
     const identName = h('span', 'jp-ident__name', '', ident);
     const susp = h('div', 'jp-susp', undefined, ident);
     h('span', 'jp-susp__ch', '疑', susp);
     const suspTrack = h('div', 'jp-susp__track', undefined, susp);
     const suspFill = h('div', 'jp-susp__fill', undefined, suspTrack);
+    // 변장 중: 의심 게이지를 크게
+    const disg = h('div', 'jp-disg', undefined, tl);
+    const disgRow = h('div', 'jp-disg__row', undefined, disg);
+    const disgLabel = h('span', 'jp-disg__label', '의심', disgRow);
+    const disgTrack = h('div', 'jp-disg__track', undefined, disgRow);
+    const disgFill = h('div', 'jp-disg__fill', undefined, disgTrack);
+    for (let i = 1; i < 3; i++) h('i', 'jp-disg__tick', undefined, disgTrack).style.left = `${(i * 100) / 3}%`;
+    const disgPct = h('span', 'jp-disg__pct', '', disgRow);
+    const disgWarn = h('div', 'jp-disg__warn', '', disg);
     const zone = h('div', 'jp-zone', '', tl);
     const tags = h('div', 'jp-tags', undefined, tlcol);
     const tagHidden = h('div', 'jp-tag jp-tag--hidden', undefined, tags);
@@ -311,6 +405,25 @@ export class HUDManager implements IHud {
     const tagCrouch = h('div', 'jp-tag', undefined, tags);
     h('span', 'jp-seal', '伏', tagCrouch);
     h('span', undefined, '웅크림', tagCrouch);
+
+    // ── 옥사
+    const jail = h('div', 'jp-jail jp-paper jp-brush', undefined, tlcol);
+    const jh = h('div', 'jp-jail__head', undefined, jail);
+    h('span', 'jp-seal jp-jail__seal', '獄舍', jh);
+    const jt = h('div', 'jp-jail__titles', undefined, jh);
+    h('div', 'jp-jail__title', '옥사', jt);
+    const jterm = h('div', 'jp-jail__term', undefined, jt);
+    const jailTerm = h('span', undefined, '', jterm);
+    const jailHours = h('span', 'jp-jail__hours', '', jterm);
+    const jailGuard = h('div', 'jp-jail__guard', undefined, jail);
+    h('i', 'jp-jail__dot', undefined, jailGuard);
+    const jailGuardText = h('span', undefined, '', jailGuard);
+    const jbar = h('div', 'jp-jail__bar', undefined, jail);
+    h('span', 'jp-jail__barl', '창살', jbar);
+    const jtrack = h('div', 'jp-jail__track', undefined, jbar);
+    const jailFill = h('div', 'jp-jail__fill', undefined, jtrack);
+    const jailPct = h('span', 'jp-jail__pct', '', jbar);
+    const jailHelp = h('div', 'jp-jail__help', '', jail);
 
     // ── 우상단
     const tr = h('div', 'jp-tr jp-paper jp-brush', undefined, hud);
@@ -342,6 +455,9 @@ export class HUDManager implements IHud {
     const weather = h('div', 'jp-weather', undefined, row);
     const weatherCh = h('span', 'jp-weather__ch', '', weather);
     const weatherTx = h('span', undefined, '', weather);
+    const market = h('div', 'jp-market', undefined, tr);
+    h('span', 'jp-market__ch', '市', market);
+    const marketText = h('span', 'jp-market__tx', '', market);
     const wanted = h('div', 'jp-wanted', undefined, tr);
     const wantedLabel = h('div', 'jp-wanted__label', '', wanted);
     const paes: HTMLDivElement[] = [];
@@ -368,6 +484,23 @@ export class HUDManager implements IHud {
     const weaponAmmo = h('span', 'jp-weapon__ammo', '', weapon);
     const reload = h('div', 'jp-reload', undefined, bc);
     const reloadFill = h('div', 'jp-reload__fill', undefined, reload);
+    const veh = h('div', 'jp-veh jp-paper', undefined, bc);
+    const vh = h('div', 'jp-veh__head', undefined, veh);
+    const vehSeal = h('span', 'jp-seal jp-veh__seal', '', vh);
+    const vehName = h('span', 'jp-veh__name', '', vh);
+    const vehPace = h('span', 'jp-veh__pace', '', vh);
+    const vrow = h('div', 'jp-veh__row', undefined, veh);
+    h('span', 'jp-veh__lbl', '빠르기', vrow);
+    const vtrack = h('div', 'jp-veh__track', undefined, vrow);
+    const vehSpeedFill = h('div', 'jp-veh__fill', undefined, vtrack);
+    const vehSpeedNum = h('span', 'jp-veh__num', '', vrow);
+    const vehStRow = h('div', 'jp-veh__row is-st', undefined, veh);
+    const vehStLabel = h('span', 'jp-veh__lbl', '기력', vehStRow);
+    const vstrack = h('div', 'jp-veh__track', undefined, vehStRow);
+    const vehStFill = h('div', 'jp-veh__fill', undefined, vstrack);
+    const vehStNum = h('span', 'jp-veh__num', '', vehStRow);
+    const vehCargo = h('div', 'jp-veh__cargo', '', veh);
+    const vehHelp = h('div', 'jp-veh__help', '', veh);
     const slotsEl = h('div', 'jp-slots', undefined, bc);
     const slots: SlotRefs[] = [];
     for (let i = 1; i <= 6; i++) {
@@ -428,10 +561,12 @@ export class HUDManager implements IHud {
       hud, vig, vigLow, barks,
       hpBar: hp.bar, hpFill: hp.fill, hpGhost: hp.ghost ?? hp.fill, hpNum: hp.num,
       stBar: st.bar, stFill: st.fill, stNum: st.num,
-      identName, susp, suspFill, zone, tagHidden, tagCrouch,
-      dialArc, dialTicks, dialCh, sijinHanja, sijinLabel, gak, clock, date, weatherCh, weatherTx, curfew,
+      tl, identTag, identSeal, identName, susp, suspFill, disg, disgLabel, disgFill, disgPct, disgWarn, zone, tagHidden, tagCrouch,
+      jail, jailTerm, jailHours, jailGuard, jailGuardText, jailFill, jailPct, jailHelp,
+      dialArc, dialTicks, dialCh, sijinHanja, sijinLabel, gak, clock, date, weatherCh, weatherTx, curfew, market, marketText,
       wanted, wantedLabel, paes, search, searchFill, money,
       mm,
+      bc, veh, vehSeal, vehName, vehPace, vehSpeedFill, vehSpeedNum, vehStRow, vehStLabel, vehStFill, vehStNum, vehCargo, vehHelp,
       hint, prompt, promptKey, promptText, promptDetail, weaponName, weaponHanja, weaponAmmo, reload, reloadFill, slots,
       notes, cross, ring, ringSvg, hit, dmg, lock, lockName, lockHp,
       struggle, struggleLabel, struggleFill, sys,
@@ -468,10 +603,10 @@ export class HUDManager implements IHud {
     setClass(r.stBar, 'is-low', stR < 0.2);
 
     // ── 복색·의심·지역
-    setText(r.identName, s.identity);
     const su = Math.max(0, Math.min(1, s.suspicion));
     setStyle(r.suspFill, 'transform', `scaleX(${q3(su)})`);
     setClass(r.susp, 'is-high', su >= 0.66);
+    this.updateDisguise(r, s, su);
     if (s.zoneName !== this.lastZone) {
       const first = this.lastZone === '';
       this.lastZone = s.zoneName;
@@ -498,6 +633,13 @@ export class HUDManager implements IHud {
     setText(r.weatherTx, wt);
     setText(r.curfew, s.curfew.text || (s.curfew.active ? '인정 통금' : '통행 가능'));
     setClass(r.curfew, 'is-active', s.curfew.active);
+    const mk = s.market ?? null;
+    setClass(r.market, 'is-on', !!mk);
+    if (mk) {
+      setText(r.marketText, mk.text || `장날 · ${mk.name} ${mk.open ? '열림' : '파함'}`);
+      setClass(r.market, 'is-closed', !mk.open);
+      r.market.title = mk.name;
+    }
 
     // ── 수배
     const w = s.wanted;
@@ -530,6 +672,10 @@ export class HUDManager implements IHud {
       }
     }
 
+    // ── 탈것·옥사
+    this.updateVehicle(r, s);
+    this.updateJail(r, s);
+
     // ── 병기
     this.renderSlots(r, s.slots, s.activeSlot);
     setText(r.weaponName, s.weaponName);
@@ -555,7 +701,7 @@ export class HUDManager implements IHud {
 
     // ── 조준
     const cr = s.crosshair;
-    setClass(r.cross, 'is-on', cr.visible && !this.wheel.isOpen);
+    setClass(r.cross, 'is-on', cr.visible && !this.wheel.isOpen && !s.jail);
     if (cr.visible) {
       const spreadPx = cr.spread <= 1.5 ? 4 + cr.spread * 40 : cr.spread;
       setStyle(r.cross, '--s', `${Math.round(Math.max(2, Math.min(90, spreadPx)))}px`);
@@ -614,6 +760,85 @@ export class HUDManager implements IHud {
       if (this.minimap.isFullOpen) this.minimap.drawFull(s);
     }
     this.debug.update(d);
+  }
+
+  private updateDisguise(r: Refs, s: HudSnapshot, su: number): void {
+    const d = s.disguise ?? null;
+    setClass(r.tl, 'is-disguised', !!d);
+    setClass(r.tl, 'is-blown', !!d && d.blown);
+    if (!d) {
+      setText(r.identTag, '服色');
+      setText(r.identName, s.identity);
+      this.lastBlown = false;
+      return;
+    }
+    setText(r.identTag, '變裝');
+    setText(r.identSeal, d.hanja);
+    setText(r.identName, d.blown ? `${d.name} · 탄로` : d.name);
+    setText(r.disgLabel, d.blown ? '탄로' : '의심');
+    setStyle(r.disgFill, 'transform', `scaleX(${q3(d.blown ? 1 : su)})`);
+    setText(r.disgPct, d.blown ? '!' : `${Math.round(su * 100)}`);
+    setClass(r.disg, 'is-mid', !d.blown && su >= 0.33 && su < 0.66);
+    setClass(r.disg, 'is-high', !d.blown && su >= 0.66);
+    setText(r.disgWarn, d.warning ?? '');
+    setClass(r.disgWarn, 'is-on', !!d.warning);
+    if (d.blown && !this.lastBlown) {
+      r.tl.animate([{ transform: 'translateX(-0.3rem)' }, { transform: 'translateX(0.3rem)' }, { transform: 'translateX(-0.2rem)' }, { transform: 'none' }], { duration: 360, easing: 'ease-out' });
+    }
+    this.lastBlown = d.blown;
+  }
+
+  private updateVehicle(r: Refs, s: HudSnapshot): void {
+    const v = s.vehicle ?? null;
+    setClass(r.veh, 'is-on', !!v);
+    setClass(r.bc, 'is-riding', !!v);
+    if (!v) return;
+    setText(r.vehSeal, v.hanja);
+    setText(r.vehName, v.name);
+    const max = v.maxSpeed > 0 ? v.maxSpeed : 1;
+    const sr = Math.max(0, Math.min(1, Math.abs(v.speed) / max));
+    setText(r.vehPace, (v.speed < -0.05 ? '뒤로 · ' : '') + paceWord(v.kind, sr));
+    setStyle(r.vehSpeedFill, 'transform', `scaleX(${q3(sr)})`);
+    setText(r.vehSpeedNum, `${Math.abs(v.speed).toFixed(1)} m/s`);
+    setClass(r.veh, 'is-fast', sr >= 0.85);
+    const st = v.stamina01;
+    const hasSt = st !== null && st !== undefined;
+    setClass(r.vehStRow, 'is-on', hasSt);
+    if (hasSt) {
+      const sv = Math.max(0, Math.min(1, st));
+      setText(r.vehStLabel, v.kind === 'boat' ? '노 힘' : v.kind === 'gama' ? '가마꾼' : '기력');
+      setStyle(r.vehStFill, 'transform', `scaleX(${q3(sv)})`);
+      setText(r.vehStNum, `${Math.round(sv * 100)}`);
+      setClass(r.vehStRow, 'is-low', sv < 0.2);
+    }
+    setText(r.vehCargo, v.cargo ?? '');
+    setClass(r.vehCargo, 'is-on', !!v.cargo);
+    setText(r.vehHelp, v.help);
+  }
+
+  private updateJail(r: Refs, s: HudSnapshot): void {
+    const j = s.jail ?? null;
+    setClass(r.jail, 'is-on', !!j);
+    setClass(r.hud, 'is-jailed', !!j);
+    if (!j) {
+      this.lastJailGuard = '';
+      return;
+    }
+    const hrs = Math.max(0, j.hoursLeft);
+    setText(r.jailTerm, hrs <= 0.05 ? '곧 풀려난다' : `형기 ${sijinText(hrs)} 남음`);
+    setText(r.jailHours, hrs <= 0.05 ? '' : `약 ${Math.max(1, Math.ceil(hrs))}시간`);
+    setText(r.jailGuardText, GUARD_TEXT[j.guard] ?? '');
+    for (const g of ['away', 'watching', 'coming', 'at_door'] as const) setClass(r.jailGuard, `is-${g}`, j.guard === g);
+    if (j.guard !== this.lastJailGuard) {
+      if (this.lastJailGuard !== '' && (j.guard === 'watching' || j.guard === 'at_door')) {
+        r.jailGuard.animate([{ transform: 'scale(1.08)', filter: 'brightness(1.4)' }, { transform: 'none', filter: 'none' }], { duration: 420, easing: 'ease-out' });
+      }
+      this.lastJailGuard = j.guard;
+    }
+    const bp = Math.max(0, Math.min(1, j.barProgress));
+    setStyle(r.jailFill, 'transform', `scaleX(${q3(bp)})`);
+    setText(r.jailPct, `${Math.round(bp * 100)}%`);
+    setText(r.jailHelp, j.help);
   }
 
   private renderMoney(el: HTMLElement, pun: number): void {
@@ -752,8 +977,52 @@ export class HUDManager implements IHud {
     return this.modal.open(def);
   }
 
+  /** 대화 상자 또는 M2 창(상점·뇌물·미니게임·도박)이 열려 있음 — 게임 입력을 막는 데 씀 */
   get modalOpen(): boolean {
-    return this.modal.isOpen;
+    return this.modal.isOpen || this.minigameOpen;
+  }
+
+  // ─────────────────────────── M2: 상점·뇌물·미니게임·도박 ───────────────────────────
+
+  private m2Windows(): (ShopWindow | BribeWindow | TimingGame | GambleWindow)[] {
+    return [this.shopWin, this.bribeWin, this.timingWin, this.gambleWin];
+  }
+
+  /** 한 번에 한 창만: 새 창을 열기 전에 열린 창을 조용히 닫음 */
+  private closeM2(): void {
+    for (const w of this.m2Windows()) w.forceClose();
+  }
+
+  get minigameOpen(): boolean {
+    return this.m2Windows().some((w) => w.isOpen);
+  }
+
+  openShop(def: ShopDef, handlers: ShopHandlers): Promise<void> {
+    this.ensureBase();
+    this.closeM2();
+    return this.shopWin.open(def, handlers);
+  }
+
+  openBribe(def: BribeDef): Promise<BribeResult> {
+    this.ensureBase();
+    this.closeM2();
+    return this.bribeWin.open(def);
+  }
+
+  openTimingGame(def: TimingGameDef): Promise<MinigameResult> {
+    this.ensureBase();
+    this.closeM2();
+    return this.timingWin.open(def);
+  }
+
+  openGamble(def: GambleDef, handlers: GambleHandlers): Promise<void> {
+    this.ensureBase();
+    this.closeM2();
+    return this.gambleWin.open(def, handlers);
+  }
+
+  interruptMinigame(): void {
+    for (const w of this.m2Windows()) if (w.isOpen) w.interrupt();
   }
 
   // ─────────────────────────── 고지도 ───────────────────────────
@@ -845,8 +1114,50 @@ export class HUDManager implements IHud {
       h('td', 'is-num', `${n}${unit}`, tr);
     }
 
+    const so = section(left, '복색', '服色');
+    const outfits = info.outfits ?? [];
+    if (outfits.length === 0) {
+      h('div', 'jp-status__empty', '갈아입을 옷이 없소. 평복뿐이오.', so);
+    } else {
+      const to = h('table', 'jp-table', undefined, so);
+      const anyWorn = outfits.some((o) => o.worn);
+      const plain = h('tr', anyWorn ? 'is-empty' : 'is-worn', undefined, to);
+      const ptd = h('td', undefined, undefined, plain);
+      h('span', 'jp-hj', '平', ptd);
+      ptd.appendChild(document.createTextNode('평복'));
+      const pst = h('td', 'is-num', undefined, plain);
+      if (!anyWorn) h('span', 'jp-tagw', '착용 중', pst);
+      for (const o of outfits) {
+        const tr = h('tr', o.worn ? 'is-worn' : undefined, undefined, to);
+        const td = h('td', undefined, undefined, tr);
+        if (o.hanja) h('span', 'jp-hj', o.hanja, td);
+        td.appendChild(document.createTextNode(o.name));
+        const st = h('td', 'is-num', undefined, tr);
+        if (o.worn) h('span', 'jp-tagw', '착용 중', st);
+      }
+    }
+
     const sm = section(right, '전대', '錢袋');
     h('div', 'jp-status__money', formatMoney(info.money), sm);
+
+    const si = section(right, '소지품', '雜物');
+    const items = (info.items ?? []).filter((it) => it.count > 0);
+    if (items.length === 0) {
+      h('div', 'jp-status__empty', '봇짐이 비었소.', si);
+    } else {
+      const ti = h('table', 'jp-table', undefined, si);
+      for (const it of items) {
+        const tr = h('tr', it.contraband ? 'is-contra' : undefined, undefined, ti);
+        const td = h('td', undefined, undefined, tr);
+        const nm = h('div', 'jp-item__name', it.name, td);
+        if (it.contraband) h('span', 'jp-tagc', '장물', nm);
+        if (it.detail) {
+          h('div', 'jp-item__detail', it.detail, td);
+          tr.title = it.detail;
+        }
+        h('td', 'is-num', `${it.count}`, tr);
+      }
+    }
 
     const sc = section(right, '죄목', '罪目');
     if (info.crimes.length === 0) {
@@ -912,7 +1223,7 @@ export class HUDManager implements IHud {
       e.stopImmediatePropagation();
       return;
     }
-    if (this.modal.isOpen) return;
+    if (this.modal.isOpen || this.minigameOpen) return;
     if (this.minimap?.isFullOpen) {
       if (e.code === 'Escape' || e.key === 'Escape' || e.code === 'KeyM') {
         e.preventDefault();

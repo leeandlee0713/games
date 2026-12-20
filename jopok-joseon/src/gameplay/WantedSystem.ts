@@ -41,7 +41,7 @@ export class WantedSystem {
   /** 통금 단속 */
   curfewStopBy = -1;
   curfewStopT = 0;
-  private curfewCooldown = 0;
+  curfewCooldown = 0;
   private curfewAnchor = new THREE.Vector3();
   private trespassCooldown = 0;
   private lastLevelNotice = 0;
@@ -151,6 +151,7 @@ export class WantedSystem {
       this.heat = Math.max(this.heat, ctx.data.wanted.levels[lv - 1].minHeat);
     }
     lv = Math.max(lv, this.level);
+    if (lv > 0) ctx.disguise.crimeSeen(witness.faction === 'law');
     if (def.heat > 0) ctx.bus.emit('crime', { type: r.type, label: def.label, x: r.pos.x, y: r.pos.y, z: r.pos.z, witnessed: true, heat: def.heat });
     if (lv === 0) {
       if (def.heat > 0) ctx.hud.hint(`${def.label} — 사람들이 수군거린다`, 2);
@@ -184,7 +185,7 @@ export class WantedSystem {
       return;
     }
     // 수배 전: 관아 침입, 통금
-    if (this.trespassCooldown <= 0 && ctx.zones.gwanaAt(p.pos.x, p.pos.z) && !ctx.god) {
+    if (this.trespassCooldown <= 0 && ctx.zones.gwanaAt(p.pos.x, p.pos.z) && !ctx.god && !ctx.disguise.gwanaAccess) {
       this.trespassCooldown = 20;
       ctx.bus.emit('bark', { actorId: by.id, text: '웬 놈이 관아에 함부로 드느냐!', duration: 2.2 });
       this.reportCrime('trespass_gwana', p.pos.clone());
@@ -193,7 +194,7 @@ export class WantedSystem {
     if (ctx.time.curfew && this.curfewStopBy < 0 && this.curfewCooldown <= 0 && ctx.zones.insideWall(p.pos.z)) {
       const cfg = ctx.data.wanted.curfew;
       const d = by.pos.distanceTo(p.pos);
-      if (d <= cfg.spotRange) {
+      if (d <= cfg.spotRange && !ctx.disguise.curfewPass(by)) {
         this.curfewStopBy = by.id;
         this.curfewStopT = 0;
         this.curfewAnchor.copy(p.pos);

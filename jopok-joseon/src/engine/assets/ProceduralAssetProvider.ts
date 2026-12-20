@@ -7,7 +7,7 @@ import { buildProp } from './procedural/PropFactory';
 import { CharacterFactory, characterVariantCount } from './procedural/CharacterFactory';
 import { ProceduralRig } from './procedural/ProceduralRig';
 import { WeaponFactory } from './procedural/WeaponFactory';
-import { VehicleFactory } from './procedural/VehicleFactory';
+import { MOUNT_BUILDERS, VehicleFactory } from './procedural/VehicleFactory';
 import { FxFactory } from './procedural/FxFactory';
 import { setPalette } from './procedural/Materials';
 
@@ -96,8 +96,12 @@ export class ProceduralAssetProvider implements IAssetProvider {
         return g;
       }
       case 'weapon': return this.weapons.build(e);
-      case 'horse': {
-        const rig = this.vehicles.buildMount(e);
+      case 'horse':
+      case 'oxcart':
+      case 'boat_ferry':
+      case 'gama_carried': {
+        // 정지 미리보기용 루트 (움직이려면 createMount 사용)
+        const rig = this.buildMountFor(e);
         rig.root.userData.mountRig = true;
         return rig.root;
       }
@@ -127,13 +131,25 @@ export class ProceduralAssetProvider implements IAssetProvider {
 
   buildMount(assetId: string): MountRig {
     let e = this.byId.get(assetId);
-    if (!e || e.procedural.builder !== 'horse') {
-      this.warnOnce(assetId, 'not a horse — using default horse');
+    if (!e || !MOUNT_BUILDERS.has(String(e.procedural.builder))) {
+      this.warnOnce(assetId, 'not a mount — using default horse');
       e = { assetId, category: 'vehicle', procedural: { builder: 'horse' }, astraUpgrade: { glbUrl: null } };
     }
-    const rig = this.vehicles.buildMount(e);
+    const rig = this.buildMountFor(e);
     this.tag(rig.root, assetId);
     return rig;
+  }
+
+  /** gama_carried 는 procedural.bearer (기본 npc_nobi) 캐릭터 4명을 가마꾼으로 붙임 */
+  private buildMountFor(e: AssetManifestEntry): MountRig {
+    if (e.procedural.builder !== 'gama_carried') return this.vehicles.buildMount(e);
+    const bearerId = typeof e.procedural.bearer === 'string' ? e.procedural.bearer : 'npc_nobi';
+    const nVar = this.variantCount(bearerId);
+    return this.vehicles.buildMount(e, (i) => {
+      const rig = this.buildCharacter(bearerId, i % nVar);
+      rig.root.userData.bearer = true;
+      return rig;
+    });
   }
 
   /** imp_* 또는 캐릭터 id 모두 허용 */

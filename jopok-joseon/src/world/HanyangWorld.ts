@@ -100,6 +100,8 @@ export class HanyangWorld {
   bridges: { x0: number; x1: number; z0: number; z1: number; y: number }[] = [];
   stairs: { x: number; side: number; topZ: number; botZ: number }[] = [];
   bellPos = new THREE.Vector3();
+  /** M2: 좌포도청 옥사 위치 (감방 = 로컬 z 1.3~2.6, x ±5.1, 살창 +Z) */
+  oksa = { x: 0, z: 0, rot: 0, y: 0 };
   gateLeaves: THREE.Object3D[] = [];
   gateCollider: RAPIER.Collider | null = null;
   gateOpen = true;

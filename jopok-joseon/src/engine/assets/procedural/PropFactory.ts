@@ -4,11 +4,12 @@ import type { AssetParams, ColliderSpec } from '../IAssetProvider';
 import { T } from './MeshBuilder';
 import { pal } from './Materials';
 import { Ctx, beam, bellGeo, chorong, hashStr, jarGeo, jumakBanner, mul, num, shade } from './BuildingFactory';
+import { bannerMaterial } from './TextTextures';
 
 /*
  * 소품·나무 생성기. 원점 = 바닥 중심, 정면 = +Z.
  * 인스턴싱/병합 대상 소품은 MAT.standard 한 가지(ctx.std)만 씁니다.
- * 예외: lantern(초롱), banner_jumak(깃발 텍스처), bell(청동), pickup(빛나는 고리).
+ * 예외: lantern(초롱), banner_jumak·shop_sign(깃발 텍스처), bell(청동), pickup(빛나는 고리).
  */
 
 type M4 = THREE.Matrix4;
@@ -493,6 +494,289 @@ function pPickup(ctx: Ctx, M: M4): PropOut {
   return { footprint: [1.0, 1.0], height: 0.4, noAutoCollider: true };
 }
 
+// ───────────────────────── M2 소품: 장터·놀이판·생활 ─────────────────────────
+
+/** 양면 삼각형 목록 (천처럼 위아래 모두 보임) */
+function twoSided(S: Ctx['std'], M: M4, v: number[], color: string, noise = 0.04): void {
+  S.tris(v, M, { color, noise });
+  const r: number[] = [];
+  for (let i = 0; i < v.length; i += 9) r.push(v[i], v[i + 1], v[i + 2], v[i + 6], v[i + 7], v[i + 8], v[i + 3], v[i + 4], v[i + 5]);
+  S.tris(r, M, { color: shade(color, 0.8), noise });
+}
+
+/** 차일 천막: 네 기둥 위 흰 무명 천 (가운데가 살짝 솟은 지붕) + 늘어진 단 + 당김줄 */
+function pTent(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const wood = WOOD();
+  const cloth = '#efeadb';
+  const hw = 2.0, ph = 2.6, top = 2.95;
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    S.cylinder(0.04, 0.05, ph, 5, mul(M, T(a * hw, ph / 2, b * hw)), { color: shade(wood, 0.95), shadeBottom: 0.2 }, true);
+    // 당김줄 + 말뚝
+    beam(S, M, [a * hw, ph - 0.05, b * hw], [a * (hw + 0.9), 0.02, b * (hw + 0.9)], 0.015, 0.015, '#8a7a5a', 0);
+    S.boxUp(0.05, 0.18, 0.05, mul(M, T(a * (hw + 0.92), -0.06, b * (hw + 0.92))), { color: WOOD_D() });
+  }
+  const e = hw + 0.12;
+  const c: [number, number, number][] = [[-e, ph, -e], [e, ph, -e], [e, ph, e], [-e, ph, e]];
+  const apex: [number, number, number] = [0, top, 0];
+  const v: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const p0 = c[i], p1 = c[(i + 1) % 4];
+    // 바깥(위)을 보도록: apex → p1 → p0
+    v.push(...apex, ...p1, ...p0);
+  }
+  twoSided(S, M, v, cloth, 0.03);
+  // 늘어진 단 (청색 테두리)
+  const ind = pal('indigo', '#25405c');
+  for (let i = 0; i < 4; i++) {
+    const yaw = (i * Math.PI) / 2;
+    const L = mul(M, T(0, 0, 0, 0, yaw, 0));
+    S.box(e * 2, 0.28, 0.015, mul(L, T(0, ph - 0.12, e)), { color: cloth, noise: 0.03 });
+    S.box(e * 2, 0.05, 0.02, mul(L, T(0, ph - 0.27, e)), { color: ind, noise: 0 });
+  }
+  return { footprint: [4.2, 4.2], height: top, noAutoCollider: true };
+}
+
+/** 멍석: 짚으로 엮은 직사각 자리 (골 무늬) — 원점 바닥 */
+function strawMat(S: Ctx['std'], M: M4, w: number, d: number, r: Ctx['rng']): number {
+  const th = pal('thatch', '#c2a160');
+  const h = 0.025;
+  S.boxUp(w, h, d, M, { color: shade(th, 0.92), noise: 0.06 });
+  const n = Math.round(d / 0.12);
+  for (let i = 0; i < n; i++) {
+    const z = -d / 2 + (i + 0.5) * (d / n);
+    S.box(w - 0.02, 0.006, 0.035, mul(M, T(0, h + 0.002, z)), { color: shade(th, 0.72 + r.next() * 0.12), noise: 0 });
+  }
+  S.box(w + 0.03, 0.03, 0.05, mul(M, T(0, h * 0.6, d / 2)), { color: shade(th, 0.65), noise: 0.04 });
+  S.box(w + 0.03, 0.03, 0.05, mul(M, T(0, h * 0.6, -d / 2)), { color: shade(th, 0.65), noise: 0.04 });
+  return h + 0.006;
+}
+
+function coinStack(S: Ctx['std'], M: M4, x: number, y: number, z: number, n: number): void {
+  const bronze = '#7a6a3a';
+  for (let k = 0; k < n; k++) S.cylinder(0.022, 0.022, 0.006, 6, mul(M, T(x + (k % 2) * 0.002, y + 0.003 + k * 0.0065, z)), { color: shade(bronze, 0.9 + (k % 3) * 0.08), noise: 0.02 });
+}
+
+/** 투전판: 멍석 위에 흩어진 투전 패 + 엽전 꾸러미 */
+function pTujeonMat(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const top = strawMat(S, M, 1.8, 1.4, r);
+  // 투전 패: 길쭉한 기름종이 (가장자리 검은 띠)
+  for (let i = 0; i < 16; i++) {
+    const x = (r.next() - 0.5) * 1.3, z = (r.next() - 0.5) * 0.95;
+    const yaw = r.next() * Math.PI;
+    const L = mul(M, T(x, top + 0.002 + (i % 3) * 0.002, z, 0, yaw, 0));
+    S.box(0.026, 0.003, 0.13, L, { color: '#ece2c4', noise: 0.03 });
+    S.box(0.027, 0.004, 0.02, mul(L, T(0, 0, 0.052)), { color: '#2a2018', noise: 0 });
+  }
+  // 엎어 놓은 패 더미 2
+  for (const [x, z] of [[-0.55, 0.42], [0.6, -0.4]] as [number, number][]) S.box(0.03, 0.03, 0.135, mul(M, T(x, top + 0.015, z, 0, r.next(), 0)), { color: '#d8c9a0', noise: 0.02 });
+  // 엽전 쌓기 + 꿰미
+  coinStack(S, M, 0.2, top, 0.35, 6);
+  coinStack(S, M, -0.3, top, -0.3, 4);
+  coinStack(S, M, 0.45, top, 0.1, 9);
+  coinStack(S, M, -0.1, top, 0.05, 3);
+  S.torus(0.09, 0.016, 3, 10, mul(M, T(-0.6, top + 0.012, -0.15, Math.PI / 2, 0, 0)), { color: '#6f6033', noise: 0.03 });
+  // 술잔·담뱃대
+  S.cylinder(0.035, 0.025, 0.04, 6, mul(M, T(0.7, top + 0.02, 0.5)), { color: '#e8e2d2', noise: 0.02 });
+  S.cylinder(0.007, 0.007, 0.5, 4, mul(M, T(-0.2, top + 0.01, 0.55, 0, 0.4, Math.PI / 2)), { color: '#3a2a1a', noise: 0 });
+  return { footprint: [1.8, 1.4], height: 0.08, noAutoCollider: true };
+}
+
+/** 윷판: 멍석 + 말판(29밭을 그린 천) + 윷가락 4 + 말 */
+function pYutMat(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const top = strawMat(S, M, 1.8, 1.8, r);
+  // 말판 천 (왼쪽 뒤)
+  const bx = -0.35, bz = -0.3, bw = 0.8;
+  S.boxUp(bw, 0.004, bw, mul(M, T(bx, top, bz)), { color: '#efe6cc', noise: 0.02 });
+  const y = top + 0.005;
+  const ink = '#1d1712';
+  const h = bw * 0.42;
+  // 테두리 4변 + 대각선 2
+  for (const [x0, z0, x1, z1] of [[-h, -h, h, -h], [h, -h, h, h], [h, h, -h, h], [-h, h, -h, -h], [-h, -h, h, h], [h, -h, -h, h]] as [number, number, number, number][]) {
+    const dx = x1 - x0, dz = z1 - z0;
+    S.box(Math.hypot(dx, dz), 0.002, 0.008, mul(M, T(bx + (x0 + x1) / 2, y, bz + (z0 + z1) / 2, 0, -Math.atan2(dz, dx), 0)), { color: ink, noise: 0 });
+  }
+  // 29밭: 변마다 6점(모서리 공유) 20 + 대각선 8 + 가운데 1
+  const dot = (x: number, z: number, big: boolean): void => {
+    S.cylinder(big ? 0.028 : 0.018, big ? 0.028 : 0.018, 0.003, 6, mul(M, T(bx + x, y + 0.001, bz + z)), { color: big ? '#8b2f2f' : ink, noise: 0 });
+  };
+  for (let i = 0; i < 5; i++) {
+    const t = -h + (2 * h * i) / 5;
+    dot(t, -h, i === 0);
+    dot(h, t, i === 0);
+    dot(-t, h, i === 0);
+    dot(-h, -t, i === 0);
+  }
+  for (const f of [1 / 3, 2 / 3]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) dot(sx * h * f, sz * h * f, false);
+  dot(0, 0, true);
+  // 말 (흰·검 바둑돌 모양)
+  for (let i = 0; i < 4; i++) S.cylinder(0.025, 0.025, 0.014, 6, mul(M, T(bx + 0.45, y + 0.007, bz - 0.25 + i * 0.07)), { color: i < 2 ? '#f2efe6' : '#1e1c1a', noise: 0.02 });
+  // 윷가락 4: 반달 단면 (등 = 짙은 껍질, 배 = 흰 속살)
+  for (let i = 0; i < 4; i++) {
+    const x = 0.35 + (r.next() - 0.5) * 0.5, z = 0.3 + (r.next() - 0.5) * 0.6;
+    const flat = r.chance(0.5);
+    const L = mul(M, T(x, top + 0.015, z, 0, r.next() * Math.PI, flat ? 0 : Math.PI));
+    S.box(0.045, 0.012, 0.2, mul(L, T(0, -0.004, 0)), { color: '#efe7d2', noise: 0.02 });
+    S.cylinder(0.022, 0.022, 0.2, 5, mul(L, T(0, 0.002, 0, Math.PI / 2, 0, 0, 1, 1, 0.55)), { color: '#7a5634', noise: 0.03 });
+  }
+  return { footprint: [1.8, 1.8], height: 0.06, noAutoCollider: true };
+}
+
+/** 씨름판: 지름 7 m 모래 원 + 짚 새끼 테두리 (평평, 충돌 없음) */
+function pSsireumRing(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const R = 3.5;
+  const sand = '#d9c79a';
+  S.cylinder(R, R + 0.12, 0.05, 24, mul(M, T(0, 0.025, 0)), { color: sand, noise: 0.05 });
+  S.cylinder(R * 0.45, R * 0.45, 0.004, 12, mul(M, T(0, 0.052, 0)), { color: shade(sand, 1.06), noise: 0.04 });
+  S.torus(R, 0.07, 3, 28, mul(M, T(0, 0.06, 0, Math.PI / 2, 0, 0)), { color: shade(pal('thatch', '#c2a160'), 0.8), noise: 0.08 });
+  return { footprint: [7.2, 7.2], height: 0.12, noAutoCollider: true };
+}
+
+/** 빨랫줄: 기둥 둘(3.5 m) + 처진 줄 + 도포·저고리·갓 */
+function pClothesline(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const wood = WOOD();
+  const half = 1.75, ph = 1.95;
+  for (const sx of [-1, 1]) {
+    S.cylinder(0.045, 0.06, ph, 5, mul(M, T(sx * half, ph / 2, 0)), { color: shade(wood, 0.9), shadeBottom: 0.2 }, true);
+    // Y자 갈래
+    for (const k of [-1, 1]) beam(S, M, [sx * half, ph - 0.05, 0], [sx * half + k * 0.1, ph + 0.15, 0], 0.035, 0.035, shade(wood, 0.85));
+    ctx.col(M, [sx * half, ph / 2, 0], [0.07, ph / 2, 0.07], null, 'solid');
+  }
+  // 처진 줄: 6토막
+  const sag = 0.18, ry = ph + 0.05;
+  const ropeY = (x: number): number => ry - sag * (1 - (x / half) * (x / half));
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    const x0 = -half + (2 * half * i) / n, x1 = -half + (2 * half * (i + 1)) / n;
+    beam(S, M, [x0, ropeY(x0), 0], [x1, ropeY(x1), 0], 0.012, 0.012, '#9a8a66', 0);
+  }
+  // 도포 (흰 긴 옷, 소매를 펼쳐 넘김)
+  const robeC = '#eef0ea';
+  let x = -1.0;
+  let y = ropeY(x);
+  S.box(0.9, 0.05, 0.05, mul(M, T(x, y - 0.03, 0)), { color: robeC, noise: 0.03 });
+  S.box(0.5, 1.05, 0.03, mul(M, T(x, y - 0.56, 0)), { color: robeC, noise: 0.04, shadeBottom: 0.1 });
+  for (const sx of [-1, 1]) S.box(0.22, 0.38, 0.03, mul(M, T(x + sx * 0.36, y - 0.22, 0, 0, 0, sx * 0.12)), { color: shade(robeC, 0.96), noise: 0.04 });
+  // 저고리 (쪽빛, 짧음)
+  x = 0.15;
+  y = ropeY(x);
+  const jc = r.pick([pal('indigo', '#25405c'), '#7a8a9a', '#e3d9bf']);
+  S.box(0.42, 0.34, 0.03, mul(M, T(x, y - 0.2, 0)), { color: jc, noise: 0.04 });
+  for (const sx of [-1, 1]) S.box(0.24, 0.13, 0.03, mul(M, T(x + sx * 0.3, y - 0.08, 0)), { color: jc, noise: 0.04 });
+  S.box(0.03, 0.18, 0.035, mul(M, T(x - 0.04, y - 0.22, 0.01, 0, 0, 0.6)), { color: '#f2efe6', noise: 0 });
+  // 바지 (흰 무명)
+  x = 0.85;
+  y = ropeY(x);
+  for (const sx of [-1, 1]) S.box(0.2, 0.62, 0.03, mul(M, T(x + sx * 0.11, y - 0.33, 0, 0, 0, sx * 0.04)), { color: '#e6e0cf', noise: 0.04 });
+  // 집게처럼 걸어 둔 갓 (기둥 갈래 위)
+  const gx = half - 0.02, gy = ph + 0.1;
+  S.cylinder(0.24, 0.24, 0.008, 12, mul(M, T(gx, gy, 0.1, 1.2, 0, 0)), { color: '#141414', noise: 0.02 });
+  S.cylinder(0.07, 0.082, 0.13, 8, mul(M, T(gx, gy - 0.065 * Math.sin(1.2), 0.1 + 0.065 * Math.cos(1.2), 1.2, 0, 0)), { color: '#141414', noise: 0.02 });
+  return { footprint: [3.7, 0.4], height: ph + 0.2, noAutoCollider: true };
+}
+
+/** 가게 깃발: 장대 + 가로 팔 + 글자 천 (params.text 또는 procedural.text, 기본 '衣') */
+function pShopSign(ctx: Ctx, M: M4, text: string): PropOut {
+  const S = ctx.std;
+  const wood = WOOD();
+  const poleH = 3.6;
+  S.boxUp(0.32, 0.16, 0.32, M, { color: pal('stone', '#9a958b'), noise: 0.08 });
+  S.cylinder(0.045, 0.065, poleH, 6, mul(M, T(0, poleH / 2, 0)), { color: shade(wood, 0.9), shadeBottom: 0.2 }, true);
+  beam(S, M, [0.04, poleH - 0.15, 0], [-0.95, poleH - 0.1, 0], 0.05, 0.05, shade(wood, 0.8));
+  S.box(0.74, 0.045, 0.045, mul(M, T(-0.55, poleH - 0.2, 0)), { color: shade(wood, 0.7) });
+  const mat = bannerMaterial(text);
+  const aspect = (mat.userData.aspect as number) || 0.45;
+  const bw = 0.66;
+  const bh = Math.min(1.8, bw / aspect);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), mat);
+  mul(M, T(-0.55, poleH - 0.22 - bh / 2, 0, 0, 0, 0.025)).decompose(mesh.position, mesh.quaternion, mesh.scale);
+  mesh.name = `shop_sign_${text}`;
+  mesh.userData.batchable = false;
+  mesh.castShadow = true;
+  ctx.extra.push(mesh);
+  // 아래 술 (붉은 끈)
+  S.box(0.02, 0.22, 0.01, mul(M, T(-0.55 - bw * 0.3, poleH - 0.22 - bh - 0.1, 0)), { color: '#a8322a', noise: 0 });
+  S.box(0.02, 0.22, 0.01, mul(M, T(-0.55 + bw * 0.3, poleH - 0.22 - bh - 0.1, 0)), { color: '#a8322a', noise: 0 });
+  ctx.col(M, [0, poleH / 2, 0], [0.12, poleH / 2, 0.12], null, 'solid');
+  return { footprint: [1.1, 0.35], height: poleH, noAutoCollider: true };
+}
+
+/** 북: 붉은 통에 흰 가죽, 나무 받침대 위에 비스듬히 (북면 = +Z) */
+function pDrum(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const wood = WOOD_D();
+  const red = pal('dancheongRed', '#9b3a2a');
+  const cy = 0.72, R = 0.33, L = 0.42;
+  for (const sx of [-1, 1]) {
+    beam(S, M, [sx * 0.42, 0, 0.22], [sx * 0.3, cy + 0.15, 0], 0.05, 0.05, wood);
+    beam(S, M, [sx * 0.42, 0, -0.22], [sx * 0.3, cy + 0.15, 0], 0.05, 0.05, wood);
+  }
+  S.box(0.66, 0.05, 0.05, mul(M, T(0, cy - 0.2, 0)), { color: wood });
+  const D = mul(M, T(0, cy, 0, Math.PI / 2 - 0.25, 0, 0));
+  S.cylinder(R, R, L * 0.7, 12, D, { color: red, noise: 0.04 });
+  S.cylinder(R * 0.92, R, L * 0.15, 12, mul(D, T(0, L * 0.42, 0)), { color: shade(red, 0.92), noise: 0.03 });
+  S.cylinder(R, R * 0.92, L * 0.15, 12, mul(D, T(0, -L * 0.42, 0)), { color: shade(red, 0.92), noise: 0.03 });
+  S.cylinder(R * 0.93, R * 0.93, 0.012, 12, mul(D, T(0, L / 2 + 0.006, 0)), { color: '#ece2c8', noise: 0.02 });
+  S.cylinder(R * 0.93, R * 0.93, 0.012, 12, mul(D, T(0, -L / 2 - 0.006, 0)), { color: '#ece2c8', noise: 0.02 });
+  // 태극 비슷한 북면 무늬 (청·홍 반원)
+  S.cylinder(R * 0.38, R * 0.38, 0.004, 8, mul(D, T(0.04, L / 2 + 0.014, 0)), { color: '#2b4a8a', noise: 0 });
+  S.cylinder(R * 0.38, R * 0.38, 0.004, 8, mul(D, T(-0.04, L / 2 + 0.016, 0.02)), { color: '#b8322a', noise: 0 });
+  // 징 박은 테
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2;
+    S.box(0.02, 0.02, 0.02, mul(D, T(Math.cos(a) * R * 0.98, L * 0.34, Math.sin(a) * R * 0.98)), { color: '#c9a54a', noise: 0 });
+  }
+  // 북채 2
+  for (const sx of [-1, 1]) S.cylinder(0.012, 0.016, 0.36, 4, mul(M, T(sx * 0.12, 0.02, 0.45, 0, sx * 0.3, Math.PI / 2)), { color: '#6b4a2b', noise: 0 });
+  return { footprint: [0.9, 0.6], height: cy + R, noAutoCollider: true };
+}
+
+/** 장구: 가운데가 잘록한 통 + 큰 가죽면 두 개 + 붉은 조임줄, 짚방석 위에 누움 (축 = X) */
+function pJanggu(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  strawMat(S, mul(M, T(0, 0, 0)), 0.8, 0.5, r);
+  const cy = 0.24;
+  const A = mul(M, T(0, cy, 0, 0, 0, Math.PI / 2));
+  const body = '#8a2a22';
+  const hy = 0.27;
+  S.cylinder(0.05, 0.16, 0.2, 10, mul(A, T(0, hy - 0.1 - 0.02, 0)), { color: body, noise: 0.04 });
+  S.cylinder(0.16, 0.05, 0.2, 10, mul(A, T(0, -hy + 0.1 + 0.02, 0)), { color: body, noise: 0.04 });
+  S.cylinder(0.05, 0.05, 0.1, 8, A, { color: shade(body, 0.85), noise: 0.03 });
+  for (const sy of [-1, 1]) {
+    S.cylinder(0.22, 0.22, 0.03, 12, mul(A, T(0, sy * hy, 0)), { color: '#f0e6cc', noise: 0.02 });
+    S.torus(0.215, 0.012, 3, 12, mul(A, T(0, sy * (hy + 0.016), 0, Math.PI / 2, 0, 0)), { color: '#b8322a', noise: 0 });
+  }
+  // 지그재그 조임줄
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    const a2 = ((k + 0.5) / 8) * Math.PI * 2;
+    beam(S, A, [Math.cos(a) * 0.21, hy, Math.sin(a) * 0.21], [Math.cos(a2) * 0.21, -hy, Math.sin(a2) * 0.21], 0.008, 0.008, '#c23a2a', 0);
+  }
+  // 채 (열채·궁채)
+  S.cylinder(0.006, 0.006, 0.36, 4, mul(M, T(0.05, 0.03, 0.2, 0, 0.3, Math.PI / 2)), { color: '#c9b48a', noise: 0 });
+  S.sphere(0.022, 5, 3, mul(M, T(-0.12, 0.04, 0.24)), { color: '#5a3a22', noise: 0 });
+  S.cylinder(0.005, 0.005, 0.3, 4, mul(M, T(-0.12 + 0.15, 0.04, 0.24 - 0.02, 0, 0.1, Math.PI / 2)), { color: '#c9b48a', noise: 0 });
+  return { footprint: [0.8, 0.5], height: cy + 0.22, noAutoCollider: true };
+}
+
+/** 쌀가마니 1개: 0.8(X)×0.45(Y)×0.5(Z), 원점 = 바닥 중심. 달구지 cargoSlots 에 그대로 놓음 */
+function pCargoSack(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const th = pal('thatch', '#c2a160');
+  S.cylinder(0.25, 0.25, 0.72, 8, mul(M, T(0, 0.225, 0, 0, 0, Math.PI / 2, 0.9, 1, 1)), { color: shade(th, 0.95), noise: 0.07 });
+  for (const sx of [-1, 1]) S.cylinder(0.2, 0.25, 0.05, 8, mul(M, T(sx * 0.385, 0.225, 0, 0, 0, -sx * Math.PI / 2, 0.9, 1, 1)), { color: shade(th, 0.8), noise: 0.05 });
+  for (const x of [-0.22, 0, 0.22]) S.torus(0.24, 0.014, 3, 10, mul(M, T(x, 0.225, 0, 0, Math.PI / 2, 0, 1, 0.88, 1)), { color: shade(th, 0.55), noise: 0 });
+  return { footprint: [0.8, 0.5], height: 0.45 };
+}
+
 export function buildProp(entry: AssetManifestEntry, params: AssetParams): THREE.Group {
   const kind = String(entry.procedural.kind ?? 'jar');
   const seed = num(params.seed, hashStr(entry.assetId)) >>> 0;
@@ -525,6 +809,19 @@ export function buildProp(entry: AssetManifestEntry, params: AssetParams): THREE
     case 'banner_jumak': out = pBanner(ctx, M); break;
     case 'bell': out = pBell(ctx, M); break;
     case 'pickup': out = pPickup(ctx, M); break;
+    case 'tent': out = pTent(ctx, M); break;
+    case 'tujeon_mat': out = pTujeonMat(ctx, M); break;
+    case 'yut_mat': out = pYutMat(ctx, M); break;
+    case 'ssireum_ring': out = pSsireumRing(ctx, M); break;
+    case 'clothesline': out = pClothesline(ctx, M); break;
+    case 'shop_sign': {
+      const t = typeof params.text === 'string' && params.text ? params.text : typeof entry.procedural.text === 'string' ? entry.procedural.text : '衣';
+      out = pShopSign(ctx, M, t);
+      break;
+    }
+    case 'drum': out = pDrum(ctx, M); break;
+    case 'janggu': out = pJanggu(ctx, M); break;
+    case 'cargo_sack': out = pCargoSack(ctx, M); break;
     default: out = pJar(ctx, M); break;
   }
   const he = entry.transform?.colliderHalfExtents;

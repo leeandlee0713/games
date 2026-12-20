@@ -3,6 +3,7 @@
    레이어(z-index)
      10 HUD(.jp-hud)          40 병기 휠(.jp-wheel)
      50 소지품(.jp-status)     60 고지도(.jp-map)
+     66 M2 창(.jp-win: 상점·뇌물·미니게임·도박)
      70 대화 상자(.jp-modal)   80 개발 패널(.jp-debug)
      84 페이드(.jp-fade)       86 큰 전환 화면(.jp-big)
      90 일시정지(.jp-pause)    100 첫 화면(.jp-title)
@@ -1442,7 +1443,7 @@ html {
   background: rgba(244, 236, 216, 0.92);
   border: 0.1rem solid var(--ink);
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: auto auto auto;
   gap: 0.22rem 1.1rem;
   pointer-events: none;
 }
@@ -2075,6 +2076,1369 @@ html {
 }
 .jp-loading__tiptext {
   animation: jp-fadein 0.6s ease-out;
+}
+
+/* ───────── M2: 변장 (좌상단) ───────── */
+.jp-ident__seal {
+  display: none;
+  width: 1.55rem;
+  height: 1.55rem;
+  font-size: 0.6rem;
+  letter-spacing: -0.06em;
+  flex: none;
+  transform: rotate(-3deg);
+}
+.jp-tl.is-disguised .jp-ident__seal {
+  display: inline-grid;
+}
+.jp-tl.is-disguised .jp-ident__tag {
+  background: var(--indigo);
+}
+.jp-tl.is-disguised .jp-ident .jp-susp {
+  display: none;
+}
+.jp-disg {
+  display: none;
+  margin-top: 0.4rem;
+}
+.jp-tl.is-disguised .jp-disg {
+  display: block;
+}
+.jp-disg__row {
+  display: grid;
+  grid-template-columns: 2.7rem 1fr 2rem;
+  align-items: center;
+  gap: 0.35rem;
+}
+.jp-disg__label {
+  font-family: var(--f-title);
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+}
+.jp-disg__track {
+  position: relative;
+  height: 0.95rem;
+  background: rgba(31, 28, 24, 0.16);
+  -webkit-mask-image: var(--mask-brush);
+  mask-image: var(--mask-brush);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  overflow: hidden;
+}
+.jp-disg__fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  background: linear-gradient(180deg, #d4b061 0%, #b08a3e 60%, #7d5f24 100%);
+  will-change: transform;
+  transition: background 0.3s;
+}
+.jp-disg__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(31, 28, 24, 0.35);
+}
+.jp-disg.is-mid .jp-disg__fill {
+  background: linear-gradient(180deg, #e08a3c 0%, #c0632a 60%, #8a4318 100%);
+}
+.jp-disg.is-high .jp-disg__fill {
+  background: linear-gradient(180deg, #cf5042 0%, #a8291f 55%, #7a1a13 100%);
+}
+.jp-disg.is-high .jp-disg__label,
+.jp-disg.is-high .jp-disg__pct {
+  color: var(--seal);
+}
+.jp-disg__pct {
+  font-size: 0.78rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+.jp-disg__warn {
+  display: none;
+  margin: 0.25rem 0 0 3.05rem;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--seal-d);
+}
+.jp-disg__warn.is-on {
+  display: block;
+  animation: jp-fadein 0.25s ease-out;
+}
+.jp-tl.is-blown {
+  box-shadow: 0 0 0 0.16rem var(--seal), 0 0.2rem 0.9rem rgba(140, 18, 10, 0.6);
+  animation: jp-blown 0.9s ease-in-out infinite;
+}
+.jp-tl.is-blown .jp-disg__fill {
+  background: var(--seal);
+  animation: jp-blink 0.5s steps(2) infinite;
+}
+.jp-tl.is-blown .jp-disg__label,
+.jp-tl.is-blown .jp-disg__pct,
+.jp-tl.is-blown .jp-ident__name {
+  color: var(--seal);
+  font-weight: 700;
+}
+
+/* ───────── M2: 장날 (우상단) ───────── */
+.jp-market {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.1rem 0 0.35rem;
+  font-size: 0.82rem;
+  font-family: var(--f-title);
+}
+.jp-market.is-on {
+  display: flex;
+}
+.jp-market__ch {
+  display: inline-grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  font-family: var(--f-hanja);
+  font-weight: 700;
+  font-size: 0.72rem;
+  color: var(--hanji);
+  background: var(--seal);
+  border-radius: 50%;
+  flex: none;
+}
+.jp-market__tx {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jp-market.is-closed {
+  opacity: 0.55;
+}
+.jp-market.is-closed .jp-market__ch {
+  background: #7d756a;
+}
+
+/* ───────── M2: 탈것 (중앙 하단) ───────── */
+.jp-veh {
+  display: none;
+  width: 20rem;
+  padding: 0.5rem 0.85rem 0.45rem;
+  border-radius: 0.15rem;
+  box-shadow: 0 0.2rem 0.7rem rgba(0, 0, 0, 0.4);
+}
+.jp-veh.is-on {
+  display: block;
+  animation: jp-rise 0.2s ease-out;
+}
+.jp-veh__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+.jp-veh__seal {
+  width: 1.7rem;
+  height: 1.7rem;
+  font-size: 0.85rem;
+  flex: none;
+}
+.jp-veh__name {
+  font-family: var(--f-title);
+  font-size: 1.08rem;
+  white-space: nowrap;
+}
+.jp-veh__pace {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.jp-veh.is-fast .jp-veh__pace {
+  color: var(--seal);
+  font-weight: 700;
+}
+.jp-veh__row {
+  display: grid;
+  grid-template-columns: 3rem 1fr 3.9rem;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.1rem 0;
+}
+.jp-veh__row.is-st {
+  display: none;
+}
+.jp-veh__row.is-st.is-on {
+  display: grid;
+}
+.jp-veh__lbl {
+  font-family: var(--f-title);
+  font-size: 0.82rem;
+}
+.jp-veh__track {
+  position: relative;
+  height: 0.62rem;
+  background: rgba(31, 28, 24, 0.16);
+  -webkit-mask-image: var(--mask-brush);
+  mask-image: var(--mask-brush);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  overflow: hidden;
+}
+.jp-veh__fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  background: linear-gradient(180deg, #7a5a34 0%, #5a3f22 60%, #3b2914 100%);
+  will-change: transform;
+}
+.jp-veh__row.is-st .jp-veh__fill {
+  background: linear-gradient(180deg, #4d7297 0%, #25405c 60%, #172b3f 100%);
+}
+.jp-veh__row.is-low .jp-veh__lbl {
+  color: var(--seal);
+}
+.jp-veh__num {
+  font-size: 0.72rem;
+  text-align: right;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.jp-veh__cargo {
+  display: none;
+  font-size: 0.8rem;
+  margin-top: 0.15rem;
+}
+.jp-veh__cargo.is-on {
+  display: block;
+}
+.jp-veh__cargo::before {
+  content: "짐 ";
+  font-family: var(--f-title);
+  color: var(--seal);
+}
+.jp-veh__help {
+  margin-top: 0.2rem;
+  padding-top: 0.2rem;
+  border-top: 1px dashed rgba(31, 28, 24, 0.25);
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+.jp-bc.is-riding .jp-slots {
+  opacity: 0.35;
+  filter: grayscale(0.7);
+}
+.jp-bc.is-riding .jp-weapon {
+  opacity: 0.55;
+}
+
+/* ───────── M2: 옥사 ───────── */
+.jp-jail {
+  display: none;
+  width: 100%;
+  padding: 0.75rem 1rem 0.7rem;
+  box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.35);
+}
+.jp-jail.is-on {
+  display: block;
+  animation: jp-rise 0.25s ease-out;
+}
+.jp-jail__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.4rem;
+}
+.jp-jail__seal {
+  width: 2.1rem;
+  height: 2.1rem;
+  font-size: 0.78rem;
+  writing-mode: vertical-rl;
+  letter-spacing: -0.06em;
+  flex: none;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 0.1rem rgba(244, 236, 216, 0.6), inset 0 0 0 0.2rem var(--ink);
+}
+.jp-jail__title {
+  font-family: var(--f-title);
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+.jp-jail__term {
+  font-size: 0.88rem;
+  display: flex;
+  gap: 0.45rem;
+  align-items: baseline;
+}
+.jp-jail__hours {
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+.jp-jail__guard {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.45rem;
+  margin-bottom: 0.4rem;
+  font-family: var(--f-title);
+  font-size: 0.95rem;
+  border-radius: 0.12rem;
+  background: rgba(31, 28, 24, 0.06);
+}
+.jp-jail__dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--moss);
+  flex: none;
+}
+.jp-jail__guard.is-away {
+  color: var(--moss);
+}
+.jp-jail__guard.is-watching {
+  color: var(--hanji);
+  background: var(--seal);
+  font-weight: 700;
+}
+.jp-jail__guard.is-watching .jp-jail__dot {
+  background: var(--hanji);
+  animation: jp-blink 0.8s ease-in-out infinite;
+}
+.jp-jail__guard.is-coming {
+  color: #a3561f;
+}
+.jp-jail__guard.is-coming .jp-jail__dot {
+  background: #c0632a;
+  animation: jp-blink 0.6s ease-in-out infinite;
+}
+.jp-jail__guard.is-at_door {
+  color: var(--seal);
+  background: rgba(184, 50, 39, 0.15);
+  font-weight: 700;
+}
+.jp-jail__guard.is-at_door .jp-jail__dot {
+  background: var(--seal);
+  animation: jp-blink 0.4s steps(2) infinite;
+}
+.jp-jail__bar {
+  display: grid;
+  grid-template-columns: 2.7rem 1fr 2.6rem;
+  align-items: center;
+  gap: 0.35rem;
+}
+.jp-jail__barl {
+  font-family: var(--f-title);
+  font-size: 0.92rem;
+}
+.jp-jail__track {
+  position: relative;
+  height: 0.8rem;
+  background: repeating-linear-gradient(90deg, rgba(31, 28, 24, 0.22) 0 0.18rem, rgba(31, 28, 24, 0.1) 0.18rem 0.9rem);
+  overflow: hidden;
+  border-radius: 0.1rem;
+}
+.jp-jail__fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  background: linear-gradient(180deg, #9b6b3a 0%, #6e4a26 60%, #4a3017 100%);
+  will-change: transform;
+}
+.jp-jail__pct {
+  font-size: 0.72rem;
+  text-align: right;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.jp-jail__help {
+  margin-top: 0.4rem;
+  padding-top: 0.3rem;
+  border-top: 1px dashed rgba(31, 28, 24, 0.25);
+  font-size: 0.76rem;
+  color: var(--ink-2);
+}
+.jp-hud.is-jailed .jp-weapon,
+.jp-hud.is-jailed .jp-slots,
+.jp-hud.is-jailed .jp-reload,
+.jp-hud.is-jailed .jp-veh,
+.jp-hud.is-jailed .jp-cross {
+  display: none;
+}
+
+/* ───────── M2: 소지품 표 ───────── */
+.jp-tagw,
+.jp-tagc {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.3rem;
+  font-size: 0.66rem;
+  line-height: 1.45;
+  border-radius: 0.1rem;
+  vertical-align: 0.08rem;
+  white-space: nowrap;
+}
+.jp-tagw {
+  background: var(--ink);
+  color: var(--hanji);
+}
+.jp-tagc {
+  border: 0.08rem solid var(--seal);
+  color: var(--seal);
+  font-weight: 700;
+}
+.jp-table tr.is-worn td {
+  font-weight: 700;
+}
+.jp-table tr.is-contra td {
+  color: var(--seal-d);
+}
+.jp-item__detail {
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+.jp-table tr.is-contra .jp-item__detail {
+  color: rgba(139, 34, 25, 0.75);
+}
+
+/* ───────── M2 창 공통 ───────── */
+.jp-win {
+  position: absolute;
+  inset: 0;
+  z-index: 66;
+  display: none;
+  place-items: center;
+  background: radial-gradient(ellipse at center, rgba(14, 12, 10, 0.3), rgba(14, 12, 10, 0.68));
+  pointer-events: auto;
+}
+.jp-win.is-open {
+  display: grid;
+}
+.jp-win__card {
+  position: relative;
+  width: min(34rem, 88vw);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 1.5rem 1.9rem 1.1rem;
+  box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.6);
+}
+.jp-win.is-open .jp-win__card {
+  animation: jp-rise 0.2s ease-out;
+}
+.jp-win__head {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.45rem;
+}
+.jp-win__title {
+  margin: 0;
+  font-family: var(--f-title);
+  font-weight: 400;
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+.jp-win__seal {
+  width: 2.3rem;
+  min-height: 2.3rem;
+  padding: 0.25rem 0;
+  font-size: 0.9rem;
+  writing-mode: vertical-rl;
+  letter-spacing: -0.04em;
+  transform: rotate(3deg);
+  margin-left: auto;
+  flex: none;
+}
+.jp-win__body {
+  margin: 0 0 0.7rem;
+  font-size: 0.95rem;
+  color: var(--ink-2);
+  white-space: pre-line;
+}
+.jp-win__money {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-family: var(--f-title);
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+.jp-win__money-l {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+.jp-win__money b {
+  font-weight: 400;
+}
+.jp-win__foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+.jp-win__flash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  padding: 0.2rem 1.4rem 0.35rem;
+  font-family: var(--f-title);
+  font-size: 3.4rem;
+  white-space: nowrap;
+  color: var(--hanji);
+  background: var(--seal);
+  -webkit-mask-image: var(--mask-brush-wide);
+  mask-image: var(--mask-brush-wide);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-6deg);
+  animation: jp-winstamp 0.32s ease-out;
+}
+.jp-win__flash.is-good {
+  background: var(--ink);
+}
+.jp-cancel.is-risky {
+  color: var(--seal-d);
+}
+
+/* 눈금자 (판돈·뇌물) */
+.jp-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1.4rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.jp-range:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.jp-range::-webkit-slider-runnable-track {
+  height: 0.42rem;
+  background: rgba(31, 28, 24, 0.22);
+  border-radius: 0.2rem;
+}
+.jp-range::-moz-range-track {
+  height: 0.42rem;
+  background: rgba(31, 28, 24, 0.22);
+  border-radius: 0.2rem;
+}
+.jp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: -0.34rem;
+  border-radius: 0.15rem;
+  background: var(--seal);
+  box-shadow: inset 0 0 0 0.1rem rgba(244, 236, 216, 0.65), 0 0.08rem 0.2rem rgba(0, 0, 0, 0.4);
+}
+.jp-range::-moz-range-thumb {
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 0;
+  border-radius: 0.15rem;
+  background: var(--seal);
+  box-shadow: inset 0 0 0 0.1rem rgba(244, 236, 216, 0.65), 0 0.08rem 0.2rem rgba(0, 0, 0, 0.4);
+}
+.jp-range:focus-visible {
+  outline: 0.1rem dotted var(--seal);
+  outline-offset: 0.15rem;
+}
+
+/* 수량 조절 */
+.jp-step {
+  display: inline-flex;
+  align-items: center;
+  border: 0.08rem solid var(--ink);
+  border-radius: 0.12rem;
+  background: rgba(255, 252, 242, 0.55);
+}
+.jp-step__b {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 1.5rem;
+  height: 1.55rem;
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+.jp-step__b:hover:not(:disabled) {
+  background: rgba(184, 50, 39, 0.12);
+}
+.jp-step__b:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.jp-step__v {
+  min-width: 1.7rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  border-left: 1px solid rgba(31, 28, 24, 0.3);
+  border-right: 1px solid rgba(31, 28, 24, 0.3);
+}
+
+/* ───────── M2: 상점 ───────── */
+.jp-shop {
+  width: min(42rem, 92vw);
+}
+.jp-shop__bar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  border-bottom: 0.1rem solid var(--ink);
+}
+.jp-shop__tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+.jp-shop__tab {
+  appearance: none;
+  border: 0.09rem solid var(--ink);
+  border-bottom: 0;
+  background: rgba(31, 28, 24, 0.08);
+  padding: 0.25rem 1.2rem 0.3rem;
+  font-family: var(--f-title);
+  font-size: 1rem;
+  cursor: pointer;
+  border-radius: 0.15rem 0.15rem 0 0;
+}
+.jp-shop__tab.is-on {
+  background: var(--ink);
+  color: var(--hanji) !important;
+}
+.jp-shop__tabs.is-single .jp-shop__tab {
+  cursor: default;
+}
+.jp-shop__bar .jp-win__money {
+  padding-bottom: 0.25rem;
+}
+.jp-shop__list {
+  max-height: min(52vh, 26rem);
+  overflow: auto;
+  margin-top: 0.2rem;
+}
+.jp-shop__row {
+  display: grid;
+  grid-template-columns: 2.3rem minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.3rem;
+  border-bottom: 1px dashed rgba(31, 28, 24, 0.3);
+}
+.jp-shop__row:hover {
+  background: rgba(184, 50, 39, 0.05);
+}
+.jp-shop__row.is-off .jp-shop__hj,
+.jp-shop__row.is-off .jp-shop__info,
+.jp-shop__row.is-off .jp-shop__meta {
+  opacity: 0.45;
+}
+.jp-shop__hj {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  font-family: var(--f-hanja);
+  font-weight: 700;
+  font-size: 0.9rem;
+  border: 0.09rem solid var(--ink);
+  border-radius: 50%;
+  background: rgba(255, 252, 242, 0.6);
+  letter-spacing: -0.08em;
+  overflow: hidden;
+}
+.jp-shop__row.is-contra .jp-shop__hj {
+  border-color: var(--seal);
+  color: var(--seal);
+}
+.jp-shop__name {
+  font-family: var(--f-title);
+  font-size: 1.02rem;
+}
+.jp-shop__row.is-contra .jp-shop__name {
+  color: var(--seal-d);
+}
+.jp-shop__detail {
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jp-shop__meta {
+  text-align: right;
+  white-space: nowrap;
+}
+.jp-shop__price {
+  font-family: var(--f-title);
+  font-size: 0.95rem;
+}
+.jp-shop__count {
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+}
+.jp-shop__act {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 5.2rem;
+  padding: 0.2rem 0.5rem;
+  font-family: var(--f-title);
+  font-size: 0.9rem;
+}
+.jp-shop__act small {
+  font-family: var(--f-body);
+  font-size: 0.66rem;
+  opacity: 0.8;
+}
+.jp-shop__act:not(:disabled) {
+  background: var(--ink);
+  color: var(--hanji) !important;
+}
+.jp-shop__act:not(:disabled):hover {
+  background: var(--seal);
+}
+.jp-shop__empty {
+  padding: 1.2rem 0.4rem;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+/* ───────── M2: 뇌물 ───────── */
+.jp-bribe__say {
+  padding: 0.5rem 0.8rem;
+  border-left: 0.22rem solid var(--indigo);
+  background: rgba(37, 64, 92, 0.07);
+  color: var(--indigo);
+}
+.jp-bribe__money {
+  justify-content: flex-end;
+  margin-bottom: 0.3rem;
+}
+.jp-bribe__box {
+  padding: 0.6rem 0.8rem 0.5rem;
+  margin-bottom: 0.7rem;
+  border: 0.09rem solid rgba(31, 28, 24, 0.5);
+  background: rgba(255, 252, 242, 0.45);
+}
+.jp-bribe__top {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+}
+.jp-bribe__amount {
+  font-family: var(--f-title);
+  font-size: 1.6rem;
+}
+.jp-bribe__judge {
+  margin-left: auto;
+  font-size: 0.82rem;
+}
+.jp-bribe__judge.is-good {
+  color: var(--moss);
+}
+.jp-bribe__judge.is-mid {
+  color: #a3561f;
+}
+.jp-bribe__judge.is-low {
+  color: var(--seal);
+}
+.jp-bribe__range {
+  position: relative;
+  padding-top: 1.1rem;
+}
+.jp-bribe__marker {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-size: 0.66rem;
+  color: var(--moss);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.jp-bribe__marker::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0.95rem;
+  width: 0.14rem;
+  height: 1.05rem;
+  margin-left: -0.07rem;
+  background: var(--moss);
+}
+.jp-bribe__marker.is-beyond {
+  color: var(--seal);
+}
+.jp-bribe__marker.is-beyond::after {
+  background: var(--seal);
+}
+.jp-bribe__ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+}
+.jp-bribe__short {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--seal);
+}
+
+/* ───────── M2: 타이밍 ───────── */
+.jp-timing__bar {
+  position: relative;
+  height: 2.6rem;
+  margin: 1rem 0.2rem 0.8rem;
+  background: linear-gradient(180deg, #5a4630, #3b2c1c);
+  border: 0.12rem solid var(--ink);
+  border-radius: 0.15rem;
+  box-shadow: inset 0 0.2rem 0.5rem rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+.jp-timing__zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(217, 88, 74, 0.55);
+  border-left: 0.12rem solid var(--seal-l);
+  border-right: 0.12rem solid var(--seal-l);
+  box-shadow: 0 0 0.8rem rgba(217, 88, 74, 0.6);
+}
+.jp-timing__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(244, 236, 216, 0.12);
+}
+.jp-timing__needle {
+  position: absolute;
+  top: -0.45rem;
+  bottom: -0.45rem;
+  width: 0.26rem;
+  margin-left: -0.13rem;
+  background: var(--hanji);
+  box-shadow: 0 0 0 0.08rem var(--ink), 0 0 0.4rem rgba(255, 251, 238, 0.8);
+  border-radius: 0.1rem;
+}
+.jp-timing.is-ok .jp-timing__bar {
+  animation: jp-okflash 0.3s ease-out;
+}
+.jp-timing.is-bad .jp-timing__bar {
+  animation: jp-shake 0.3s ease-out;
+}
+.jp-timing.is-caught .jp-timing__bar,
+.jp-timing.is-caught .jp-timing__row {
+  opacity: 0.35;
+}
+.jp-timing__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.jp-timing__press {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+.jp-timing__pips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.jp-timing__pipline {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.jp-timing__pipl {
+  width: 2rem;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  text-align: right;
+}
+.jp-pips {
+  display: flex;
+  gap: 0.25rem;
+}
+.jp-pips i {
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 0.09rem solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+  transition: background 0.15s;
+}
+.jp-pips i.is-on {
+  background: var(--ink);
+}
+.jp-pips--fail i {
+  border-radius: 0.1rem;
+  border-color: rgba(184, 50, 39, 0.7);
+}
+.jp-pips--fail i.is-fatal {
+  border-style: dashed;
+}
+.jp-pips--fail i.is-on {
+  background: var(--seal);
+}
+.jp-timing__status {
+  min-height: 1.3rem;
+  margin-top: 0.45rem;
+  font-size: 0.85rem;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+/* ───────── M2: 도박판 공통 ───────── */
+.jp-gamble {
+  width: min(46rem, 94vw);
+}
+.jp-gm__titles {
+  min-width: 0;
+}
+.jp-gm__opp {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.jp-gm__say {
+  position: relative;
+  min-height: 2.1rem;
+  margin: 0 0 0.6rem;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.92rem;
+  background: rgba(255, 252, 242, 0.75);
+  border: 0.09rem solid rgba(31, 28, 24, 0.75);
+  border-radius: 0.8rem 0.8rem 0.8rem 0.15rem;
+}
+.jp-gm__say::before {
+  content: "“";
+  font-family: var(--f-title);
+  color: var(--seal);
+  margin-right: 0.2rem;
+}
+.jp-gm__table {
+  position: relative;
+  min-height: 15rem;
+  padding: 0.8rem;
+  border: 0.12rem solid #5a4630;
+  border-radius: 0.2rem;
+  background-color: #c9a86a;
+  background-image: repeating-linear-gradient(90deg, rgba(90, 60, 20, 0.14) 0 0.12rem, transparent 0.12rem 0.55rem),
+    repeating-linear-gradient(0deg, rgba(90, 60, 20, 0.1) 0 0.1rem, transparent 0.1rem 1.1rem);
+  box-shadow: inset 0 0 1.4rem rgba(60, 36, 10, 0.45);
+}
+.jp-gm__outcome {
+  min-height: 1.6rem;
+  margin: 0.45rem 0 0.2rem;
+  text-align: center;
+  font-family: var(--f-title);
+  font-size: 1.15rem;
+}
+.jp-gm__outcome.is-win {
+  color: var(--moss);
+  animation: jp-rise 0.25s ease-out;
+}
+.jp-gm__outcome.is-lose {
+  color: var(--seal);
+  animation: jp-rise 0.25s ease-out;
+}
+.jp-gm__outcome.is-push {
+  color: var(--ink-soft);
+}
+.jp-gm__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid rgba(31, 28, 24, 0.35);
+}
+.jp-gm__bet {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 1;
+  min-width: 0;
+}
+.jp-gm__bet .jp-range {
+  flex: 1;
+  min-width: 5rem;
+}
+.jp-gm__bet .jp-step__b {
+  border: 0.08rem solid var(--ink);
+  border-radius: 0.12rem;
+  background: rgba(255, 252, 242, 0.55);
+}
+.jp-gm__betl {
+  font-family: var(--f-title);
+  font-size: 0.95rem;
+}
+.jp-gm__betv {
+  min-width: 6.5rem;
+  text-align: right;
+  font-family: var(--f-title);
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+.jp-gm__bet.is-locked .jp-gm__betv {
+  color: var(--seal);
+}
+.jp-gm__bet.is-locked .jp-gm__betv::before {
+  content: "건 돈 ";
+  font-size: 0.7rem;
+}
+.jp-gm__note {
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+.jp-gm__note.is-short {
+  color: var(--seal);
+}
+.jp-gm__actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 2.9rem;
+  margin-top: 0.5rem;
+  flex-wrap: wrap;
+}
+.jp-gm__act {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 1rem;
+  font-family: var(--f-title);
+  font-size: 1rem;
+}
+.jp-gm__act.is-main:not(:disabled) {
+  background: var(--ink);
+  color: var(--hanji) !important;
+}
+.jp-gm__act.is-main:not(:disabled):hover {
+  background: var(--seal);
+}
+.jp-gm__act.is-risky {
+  border-color: var(--seal);
+  color: var(--seal-d);
+  border-style: dashed;
+}
+.jp-gm__go {
+  min-width: 14rem;
+}
+.jp-gamble.is-caught .jp-gm__table {
+  filter: saturate(0.4) brightness(0.85);
+}
+
+/* 투전 */
+.jp-tj {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.jp-tj__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+.jp-tj__who {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-family: var(--f-title);
+  font-size: 0.95rem;
+}
+.jp-tj__score {
+  font-size: 1.05rem;
+  color: var(--ink);
+  min-width: 2rem;
+}
+.jp-tj__score.is-strong {
+  color: var(--seal);
+  font-weight: 700;
+}
+.jp-tj__cards {
+  display: flex;
+  gap: 0.45rem;
+  min-height: 6.6rem;
+  align-items: flex-end;
+}
+.jp-tj__mat {
+  align-self: center;
+  font-family: var(--f-hanja);
+  font-size: 0.8rem;
+  letter-spacing: 0.6em;
+  color: rgba(60, 36, 10, 0.45);
+}
+.jp-tj-card {
+  position: relative;
+  width: 2.3rem;
+  height: 6.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.75rem 0 0.3rem;
+  background: var(--hanji);
+  background-image: var(--tex-grain);
+  border: 0.09rem solid var(--ink);
+  border-radius: 0.25rem;
+  box-shadow: 0 0.2rem 0.4rem rgba(40, 24, 6, 0.45);
+  animation: jp-deal 0.28s ease-out backwards;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.jp-tj-card__band {
+  position: absolute;
+  left: 0.2rem;
+  right: 0.2rem;
+  top: 0.2rem;
+  height: 0.35rem;
+  background: var(--seal);
+  border-radius: 0.1rem;
+}
+.jp-tj-card__num {
+  font-family: var(--f-hanja);
+  font-weight: 900;
+  font-size: 1.35rem;
+  line-height: 1;
+  writing-mode: vertical-rl;
+}
+.jp-tj-card__suit {
+  margin-top: auto;
+  font-family: var(--f-hanja);
+  font-size: 0.85rem;
+  color: var(--seal-d);
+}
+.jp-tj-card__n {
+  position: absolute;
+  right: 0.18rem;
+  bottom: 0.1rem;
+  font-size: 0.55rem;
+  color: var(--ink-soft);
+}
+.jp-tj-card.is-back {
+  background: repeating-linear-gradient(45deg, #2b1812 0 0.3rem, #45261b 0.3rem 0.6rem);
+  border-color: #1a0e0a;
+}
+.jp-tj-card.is-back::after {
+  content: "";
+  position: absolute;
+  inset: 0.3rem;
+  border: 0.08rem solid rgba(176, 138, 62, 0.7);
+  border-radius: 0.15rem;
+}
+.jp-tj-card.is-dim {
+  opacity: 0.42;
+  transform: translateY(0.4rem);
+}
+
+/* 윷놀이 */
+.jp-yut {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+.jp-yut__svg {
+  display: block;
+  width: 15rem;
+  height: 15rem;
+}
+.jp-yut__ring {
+  fill: rgba(244, 236, 216, 0.25);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+.jp-yut__diag {
+  stroke: rgba(31, 28, 24, 0.35);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.jp-yut__st {
+  fill: var(--hanji);
+  stroke: var(--ink);
+  stroke-width: 1.3;
+}
+.jp-yut__st.is-corner {
+  fill: var(--hanji-2);
+  stroke-width: 1.8;
+}
+.jp-yut__start {
+  font-family: var(--f-title);
+  font-size: 8px;
+  fill: var(--seal-d);
+}
+.jp-yut__center {
+  font-family: var(--f-hanja);
+  font-size: 28px;
+  font-weight: 700;
+  fill: rgba(60, 36, 10, 0.25);
+}
+.jp-yut__tok circle {
+  stroke: var(--hanji);
+  stroke-width: 1.6;
+}
+.jp-yut__tok.is-me circle {
+  fill: var(--seal);
+}
+.jp-yut__tok.is-opp circle {
+  fill: var(--ink);
+}
+.jp-yut__tok text {
+  font-family: var(--f-title);
+  font-size: 9px;
+  fill: var(--hanji);
+}
+.jp-yut__side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.jp-yut__legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.jp-yut__lg {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.88rem;
+}
+.jp-yut__lg i {
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  font-style: normal;
+  font-family: var(--f-title);
+  font-size: 0.7rem;
+  color: var(--hanji);
+  background: var(--ink);
+}
+.jp-yut__lg.is-me i {
+  background: var(--seal);
+}
+.jp-yut__pos {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+}
+.jp-yut__turn {
+  min-height: 1.3rem;
+  font-family: var(--f-title);
+  font-size: 1rem;
+  color: var(--ink-2);
+}
+.jp-yut__turn.is-me {
+  color: var(--seal);
+}
+.jp-yut__sticks {
+  display: flex;
+  justify-content: center;
+  gap: 0.7rem;
+  min-height: 7rem;
+  align-items: center;
+}
+.jp-yut-stick {
+  position: relative;
+  width: 1.15rem;
+  height: 6rem;
+  border-radius: 0.58rem;
+  background: linear-gradient(90deg, #8a6a3a, #c9a86a 45%, #8a6a3a);
+  border: 0.08rem solid #3b2914;
+  box-shadow: 0 0.18rem 0.3rem rgba(40, 24, 6, 0.45);
+}
+.jp-yut-stick.is-round {
+  background: linear-gradient(90deg, #4a3017, #7a5a34 40%, #3b2914);
+}
+.jp-yut-stick.is-flat {
+  background: linear-gradient(90deg, #e6cf9c, #f4e6c0 50%, #e6cf9c);
+}
+.jp-yut-stick.is-flat::before {
+  content: "";
+  position: absolute;
+  left: 0.2rem;
+  right: 0.2rem;
+  top: 1.1rem;
+  bottom: 1.1rem;
+  background: repeating-linear-gradient(180deg, transparent 0 0.55rem, rgba(59, 41, 20, 0.55) 0.55rem 0.65rem);
+}
+.jp-yut-stick__x {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-style: normal;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  background: var(--seal);
+  box-shadow: 0 0 0 0.08rem var(--hanji);
+}
+.jp-yut-stick.is-marked.is-flat .jp-yut-stick__x {
+  display: block;
+}
+.jp-yut-stick.is-tossing {
+  animation: jp-toss 0.7s cubic-bezier(0.3, 0.6, 0.4, 1);
+}
+.jp-yut__result {
+  min-height: 1.8rem;
+  text-align: center;
+  font-family: var(--f-title);
+  font-size: 1.35rem;
+}
+.jp-yut__result.is-big {
+  color: var(--seal);
+  font-size: 1.6rem;
+}
+.jp-yut__result.is-back {
+  color: var(--indigo);
+}
+.jp-yut__rule {
+  font-size: 0.68rem;
+  color: rgba(40, 24, 6, 0.7);
+  line-height: 1.4;
+}
+
+@keyframes jp-blown {
+  0%, 100% { box-shadow: 0 0 0 0.16rem var(--seal), 0 0.2rem 0.9rem rgba(140, 18, 10, 0.6); }
+  50% { box-shadow: 0 0 0 0.26rem var(--seal-l), 0 0.2rem 1.4rem rgba(200, 30, 18, 0.85); }
+}
+@keyframes jp-winstamp {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.2) rotate(-14deg); }
+  70% { opacity: 1; transform: translate(-50%, -50%) scale(0.95) rotate(-5deg); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-6deg); }
+}
+@keyframes jp-okflash {
+  0% { box-shadow: inset 0 0.2rem 0.5rem rgba(0, 0, 0, 0.5), 0 0 0 0.25rem rgba(77, 94, 60, 0.9); }
+  100% { box-shadow: inset 0 0.2rem 0.5rem rgba(0, 0, 0, 0.5), 0 0 0 0 rgba(77, 94, 60, 0); }
+}
+@keyframes jp-shake {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-0.35rem); }
+  50% { transform: translateX(0.3rem); }
+  75% { transform: translateX(-0.15rem); }
+}
+@keyframes jp-deal {
+  from { opacity: 0; transform: translateY(-1.6rem) rotate(-8deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes jp-toss {
+  0% { transform: none; }
+  45% { transform: translateY(calc(var(--hop, 2rem) * -1)) rotate(calc(var(--spin, 720deg) * 0.5)); }
+  100% { transform: rotate(var(--spin, 720deg)); }
 }
 
 /* ───────── 움직임 ───────── */

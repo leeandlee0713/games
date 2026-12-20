@@ -199,6 +199,10 @@ function lerpKey(out: Float32Array, a: Float32Array, b: Float32Array, t: number)
 
 const NEUTRAL = K({});
 const REINS = K({ r: [-0.08, -0.22, 0.33], l: [0.08, -0.22, 0.33], rd: [0.3, 0, 1], ld: [-0.3, 0, 1] });
+// 달구지 몰기: 두 손을 가슴 앞으로 내밀어 고삐를 쥠
+const DRIVE_REINS = K({ r: [-0.1, -0.1, 0.36], l: [0.1, -0.1, 0.36], rd: [0.35, -0.2, 1], ld: [-0.35, -0.2, 1], rp: [-0.7, -1, -0.2], lp: [0.7, -1, -0.2] });
+// 가마꾼: 채를 오른 어깨에 얹고 오른손은 어깨 앞, 왼손은 가슴 앞을 가로질러 채를 잡음 (아래팔이 위로 섬)
+const CARRY_POLE = K({ r: [-0.16, 0.25, 0.15], rd: [0, 0, 1], l: [-0.11, 0.24, 0.33], ld: [0, 0, 1], rp: [-0.4, -1, 0.1], lp: [0.5, -1, 0.3] });
 // 주먹
 const FIST_GUARD = K({ r: [-0.09, 0.2, 0.26], rd: [0, 0.35, 1], l: [0.11, 0.24, 0.33], ld: [0, 0.35, 1], yaw: -0.25, pitch: 0.05, rp: [-0.6, -1, -0.1], lp: [0.6, -1, -0.1] });
 const FIST_BLOCK = K({ r: [-0.07, 0.34, 0.21], rd: [0.2, 1, 0.2], l: [0.07, 0.36, 0.22], ld: [-0.2, 1, 0.2], pitch: 0.1, rp: [-0.3, -1, 0], lp: [0.3, -1, 0] });
@@ -266,6 +270,28 @@ const PUSH_I = K({ r: [-0.15, 0.15, 0.58], l: [0.15, 0.15, 0.58], pitch: 0.2 }, 
 const SK_GRAB = K({ l: [0.04, 0.32, 0.45], ld: [0, 0, 1], r: [-0.18, 0.0, -0.05], rd: [0, 0, 1], yaw: -0.2, lp: [1, -0.5, 0] });
 const SK_STAB = K({ r: [-0.02, 0.15, 0.5], rd: [0, 0, 1], yaw: 0.2, pitch: 0.12, rp: [-0.8, -1, 0] }, SK_GRAB);
 
+// ───────────────────────── 노 젓기 (나룻배와 공유) ─────────────────────────
+
+/**
+ * 나룻배 노(櫓) 손잡이 궤적. 좌표 = 노 젓는 사람 루트(= 배 saddle) 기준 m, +Z = 뱃머리.
+ * 노좆(축 핀)은 ROW_PIVOT, 손잡이는 사람 앞 허리~가슴 높이에서 좌우로 8자를 그림.
+ * VehicleFactory 의 veh_boat 와 ProceduralRig 의 'row' 가 같은 함수를 써서 손과 노가 맞물립니다.
+ */
+export const ROW_PIVOT: Readonly<V3> = [0.95, 0.3, -0.8];
+/** 노 젓기 주기 (Hz) — 속도 ∝, 정지 시 느린 흔들기 */
+export function rowRate(speed: number): number {
+  return 0.28 + 0.26 * clamp(Math.abs(speed), 0, 3.2);
+}
+/** 노 젓기 진폭 0.3(정지)~1 */
+export function rowAmp(speed: number): number {
+  return 0.3 + 0.7 * clamp(Math.abs(speed) / 2.4, 0, 1);
+}
+/** 손잡이 위치 (phase 라디안) */
+export function rowHandle(phase: number, amp: number, out: THREE.Vector3): THREE.Vector3 {
+  const sn = Math.sin(phase);
+  return out.set(0.02 + 0.16 * amp * sn, 1.06 + 0.04 * amp * Math.sin(phase * 2), 0.4 + 0.05 * amp * Math.cos(phase));
+}
+
 // ───────────────────────── 동작 표 ─────────────────────────
 
 const FULL_BODY: ReadonlySet<RigAction> = new Set<RigAction>([
@@ -280,8 +306,10 @@ const DEFAULT_DUR: Record<RigAction, number> = {
 };
 
 const UPRIGHT: ReadonlySet<RigLocomotion> = new Set<RigLocomotion>(['idle', 'walk', 'run', 'sprint', 'crouch', 'crouch_walk', 'jump', 'fall', 'mounted']);
-const CYCLE: Partial<Record<RigLocomotion, number>> = { walk: 1.3, run: 1.8, sprint: 2.2, crouch_walk: 0.9, hang_move: 0.7, swim: 1.2, mounted: 2.6 };
-const LOCO_LIST: readonly RigLocomotion[] = ['idle', 'walk', 'run', 'sprint', 'crouch', 'crouch_walk', 'jump', 'fall', 'hang', 'hang_move', 'swim', 'downed', 'dead', 'sit', 'mounted', 'bound', 'cower'];
+const CYCLE: Partial<Record<RigLocomotion, number>> = { walk: 1.3, run: 1.8, sprint: 2.2, crouch_walk: 0.9, hang_move: 0.7, swim: 1.2, mounted: 2.6, carry: 1.2 };
+const LOCO_LIST: readonly RigLocomotion[] = ['idle', 'walk', 'run', 'sprint', 'crouch', 'crouch_walk', 'jump', 'fall', 'hang', 'hang_move', 'swim', 'downed', 'dead', 'sit', 'mounted', 'bound', 'cower', 'drive', 'row', 'carry'];
+/** 탈것 자세: 손이 고삐·노·가마채에 묶여 있으므로 자세(stance)·상체 동작 오버레이·조준 피치를 억제 */
+const VEHICLE_LOCO: ReadonlySet<RigLocomotion> = new Set<RigLocomotion>(['drive', 'row', 'carry']);
 const STANCE_LIST: readonly RigStance[] = ['none', 'fist', 'blunt', 'blade', 'polearm', 'bow', 'gun', 'throw', 'lantern'];
 
 interface BowStringRef {
@@ -336,6 +364,9 @@ export class ProceduralRig implements CharacterRig {
   private fadeDur = 0.15;
   private loco: RigLocomotion = 'idle';
   private stanceOn = false;
+  private rowPhase = 0;
+  private rowA = 0.3;
+  private readonly driveKey = new Float32Array(KLEN);
 
   // 1회성 동작
   private act: RigAction | null = null;
@@ -435,6 +466,14 @@ export class ProceduralRig implements CharacterRig {
     if (cyc) {
       const sp = loco === 'hang_move' ? Math.max(0.5, st.speed) : st.speed;
       this.phase = (this.phase + (sp * d * TAU) / cyc) % (TAU * 1000);
+    }
+    if (loco === 'row') {
+      this.rowPhase = (this.rowPhase + d * TAU * rowRate(st.speed)) % (TAU * 1000);
+      this.rowA += (rowAmp(st.speed) - this.rowA) * (1 - Math.exp(-3 * d));
+      // 배(veh_boat)가 노를 같은 위상으로 움직이도록 공개
+      const ud = this.root.userData;
+      ud.rowPhase = this.rowPhase;
+      ud.rowAmp = this.rowA;
     }
     const drawTarget = st.stance === 'bow' && st.aiming ? clamp(st.drawProgress, 0, 1) : 0;
     this.draw += (drawTarget - this.draw) * (1 - Math.exp(-18 * d));
@@ -672,6 +711,10 @@ export class ProceduralRig implements CharacterRig {
   }
 
   private computeStanceKey(st: RigState, out: Float32Array): boolean {
+    if (VEHICLE_LOCO.has(st.locomotion)) {
+      out.set(NEUTRAL);
+      return false;
+    }
     const upright = UPRIGHT.has(st.locomotion);
     let src: Float32Array | null = null;
     switch (st.stance) {
@@ -716,6 +759,9 @@ export class ProceduralRig implements CharacterRig {
       case 'mounted': this.genMounted(p, speed); break;
       case 'bound': this.genBound(p); break;
       case 'cower': this.genCower(p); break;
+      case 'drive': this.genDrive(p, speed); break;
+      case 'row': this.genRow(p); break;
+      case 'carry': this.genCarry(p, speed); break;
       default: this.genIdle(p); break;
     }
   }
@@ -966,6 +1012,99 @@ export class ProceduralRig implements CharacterRig {
     this.relaxedArms(p, 0.1, 0.9, -0.3);
   }
 
+  /**
+   * 달구지 몰기: 루트 = 발판(발바닥 높이), 골반 본 = 루트+0.45, 의자면 ≈ 루트+0.30.
+   * 발목은 앞 0.38 m 에 내려놓고, 두 손은 가슴 앞에서 고삐를 쥠. 속도에 비례해 덜컹임.
+   */
+  private genDrive(p: Pose, speed: number): void {
+    p.identity();
+    const s = this.s;
+    const t = this.time;
+    const g = clamp(Math.abs(speed) / 2.5, 0, 1.3);
+    const bob = (Math.sin(t * 7.3) * 0.009 + Math.sin(t * 3.1 + 1) * 0.006) * g + Math.sin(t * 1.4) * 0.002;
+    p.hp[1] = 0.45 - this.hipsRest.y + bob;
+    p.hp[2] = -0.02 * s;
+    p.setE(BI.hips, -0.04, 0, Math.sin(t * 2.3) * 0.015 * g);
+    p.setE(BI.spine, 0.1 + bob * 2, 0, 0);
+    p.setE(BI.chest, 0.03, 0, 0);
+    p.setE(BI.neck, -0.12 - bob * 1.5, 0, 0);
+    p.setE(BI.head, 0, Math.sin(t * 0.31) * 0.12, 0);
+    this.legIK(p, 1, 0.13 * s * this.w, 0.085 * s, 0.38 * s, 0.15, 0.4, 1, 0);
+    this.legIK(p, -1, -0.13 * s * this.w, 0.085 * s, 0.38 * s, -0.15, 0.4, 1, 0);
+    const k = this.driveKey;
+    k.set(DRIVE_REINS);
+    const rb = Math.sin(t * 7.3 + 0.6) * 0.012 * g;
+    k[KR + 1] += rb;
+    k[KL + 1] += rb;
+    this.applyKey(p, k);
+  }
+
+  /**
+   * 나룻배 노 젓기: 선미에 서서 두 손으로 노 손잡이(rowHandle)를 잡고 8자로 밀고 당김.
+   * 루트 = 배 saddle (발바닥). 오른손 = 손잡이 끝, 왼손 = 노좆 쪽으로 0.22 m.
+   */
+  private genRow(p: Pose): void {
+    p.identity();
+    const s = this.s;
+    const ph = this.rowPhase;
+    const a = this.rowA;
+    const sn = Math.sin(ph), cs = Math.cos(ph), s2 = Math.sin(ph * 2);
+    p.hp[0] = 0.035 * a * sn * s;
+    p.hp[1] = (-0.04 - 0.015 * a * (1 - cs * cs)) * s;
+    p.setE(BI.hips, 0.04, 0.12 * a * sn, -0.03 * a * sn);
+    p.setE(BI.spine, 0.14 + 0.05 * a * s2, 0.14 * a * sn, -0.04 * a * sn);
+    p.setE(BI.chest, 0.04, 0.1 * a * sn, -0.03 * a * sn);
+    p.setE(BI.neck, -0.16, -0.18 * a * sn, 0.03 * a * sn);
+    p.setE(BI.head, 0, -0.06 * a * sn, 0);
+    // 다리: 왼발 앞·오른발 뒤로 벌려 딛고 무릎을 살짝 굽힘
+    this.legIK(p, 1, 0.16 * s * this.w, 0.085 * s, 0.2 * s, 0.3, 0.2, 1, 0);
+    this.legIK(p, -1, -0.15 * s * this.w, 0.085 * s, -0.22 * s, -0.3, 0.2, 1, 0);
+    // 손: 노 손잡이 + 노좆 방향
+    rowHandle(ph, a, _pos);
+    const hx = _pos.x, hy = _pos.y, hz = _pos.z;
+    _d.set(ROW_PIVOT[0] - hx, ROW_PIVOT[1] - hy, ROW_PIVOT[2] - hz).normalize();
+    const ux = _d.x, uy = _d.y, uz = _d.z;
+    this.rootToChest(p, hx, hy, hz, _t);
+    const rx = _t.x, ry = _t.y, rz = _t.z;
+    this.rootToChest(p, hx + ux * 0.22, hy + uy * 0.22, hz + uz * 0.22, _t);
+    const lx = _t.x, ly = _t.y, lz = _t.z;
+    // 손 방향(무기 축) = 노 축 (손잡이 → 노좆), 가슴 좌표로
+    p.get(BI.hips, _qS).multiply(p.get(BI.spine, _qa)).multiply(p.get(BI.chest, _qa)).invert();
+    _v.set(ux, uy, uz).applyQuaternion(_qS);
+    const dx = _v.x, dy = _v.y, dz = _v.z;
+    this.armIK(p, -1, rx, ry, rz, dx, dy, dz, 0, -0.6, -1, -0.3);
+    this.armIK(p, 1, lx, ly, lz, dx, dy, dz, 0, 0.8, -1, -0.2);
+  }
+
+  /**
+   * 가마꾼: 오른 어깨에 가마채, 무릎을 굽혀 걷기(속도 ∝, 0이면 버티고 선 자세).
+   * 몸통 비틀기와 상하 흔들림을 줄여 채가 어깨에서 덜 뜨게 함.
+   */
+  private genCarry(p: Pose, speed: number): void {
+    const mv = sstep(0.05, 0.45, Math.abs(speed));
+    if (mv <= 0) this.genIdle(p);
+    else if (mv >= 1) this.genGait(p, 0, speed);
+    else {
+      this.genIdle(this.pT1);
+      this.genGait(this.pT2, 0, Math.max(0.5, speed));
+      blendPose(p, this.pT1, this.pT2, mv);
+    }
+    const s = this.s;
+    p.hp[0] *= 0.5;
+    p.hp[1] = p.hp[1] * 0.5 - 0.025 * s;
+    p.mulE(BI.legL_up, -0.25, 0, 0.03);
+    p.mulE(BI.legR_up, -0.25, 0, -0.03);
+    p.mulE(BI.legL_lo, 0.5, 0, 0);
+    p.mulE(BI.legR_lo, 0.5, 0, 0);
+    p.mulE(BI.footL, -0.25, 0, 0);
+    p.mulE(BI.footR, -0.25, 0, 0);
+    p.setE(BI.spine, 0.05, 0, -0.03);
+    p.setE(BI.chest, 0.02, 0, -0.02);
+    p.setE(BI.neck, -0.06, 0, 0.06);
+    p.setE(BI.head, -0.03, 0.05, 0.05);
+    this.applyKey(p, CARRY_POLE);
+  }
+
   /** 포박: 무릎 꿇고 손목은 등 뒤 */
   private genBound(p: Pose): void {
     p.identity();
@@ -1199,6 +1338,8 @@ export class ProceduralRig implements CharacterRig {
       this.act = null;
       return;
     }
+    // 탈것 자세: 상체 동작(공격·상호작용 등)과 발차기는 손을 고삐·노·채에서 떼므로 시간만 흘려 보냄
+    if (VEHICLE_LOCO.has(st.locomotion) && (!this.actFull || this.actKick)) return;
     const tt = Math.min(this.actT, this.actDur);
     const u = tt / this.actDur;
     if (this.actFull) this.fullBody(act, tt, u);
@@ -1531,7 +1672,7 @@ export class ProceduralRig implements CharacterRig {
     // 조준 피치
     const pitch = clamp(st.aimPitch, -1.2, 1.2);
     if (pitch !== 0 && !lying && !fullAct && loco !== 'hang' && loco !== 'hang_move') {
-      const ranged = st.aiming && (st.stance === 'bow' || st.stance === 'gun' || st.stance === 'throw');
+      const ranged = st.aiming && !VEHICLE_LOCO.has(loco) && (st.stance === 'bow' || st.stance === 'gun' || st.stance === 'throw');
       if (ranged) {
         p.mulE(BI.spine, -pitch * 0.4, 0, 0);
         p.mulE(BI.chest, -pitch * 0.4, 0, 0);

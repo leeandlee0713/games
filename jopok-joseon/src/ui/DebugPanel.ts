@@ -53,6 +53,8 @@ export class DebugPanel {
   private weatherBtns: { v: Weather; b: HTMLButtonElement }[] = [];
   private godBtn: HTMLButtonElement | null = null;
   private marketBtn: HTMLButtonElement | null = null;
+  private fiveDayBtn: HTMLButtonElement | null = null;
+  private m2Status: HTMLDivElement | null = null;
   private navBtn: HTMLButtonElement | null = null;
   private navOn = false;
   private assetBtn: HTMLButtonElement | null = null;
@@ -261,6 +263,56 @@ export class DebugPanel {
     });
     rG.append(this.godBtn, this.marketBtn, this.navBtn);
 
+    // ── M2: 장날 · 복색 · 탈것 · 옥사
+    const sM2 = sec();
+    const rMarket = row(sM2, '5일장');
+    this.fiveDayBtn = btn('5일장 강제 개장', () => {
+      const open = a.toggleFiveDayMarket();
+      this.setM2(open ? '5일장을 열었소.' : '5일장을 거두었소.');
+      this.refreshStates();
+    });
+    rMarket.appendChild(this.fiveDayBtn);
+    const rOutfit = row(sM2, '복색');
+    const outfitSel = make('select');
+    const plain = make('option', undefined, '평복');
+    plain.value = '';
+    outfitSel.appendChild(plain);
+    for (const o of this.safe(() => a.outfitIds(), [])) {
+      const op = make('option', undefined, o.name);
+      op.value = o.id;
+      outfitSel.appendChild(op);
+    }
+    rOutfit.append(
+      outfitSel,
+      btn('입기', () => {
+        a.wearOutfit(outfitSel.value === '' ? null : outfitSel.value);
+        this.setM2(`${outfitSel.selectedOptions[0]?.textContent ?? '평복'} 차림으로 갈아입었소.`);
+      }),
+      btn('복색 모두 얻기', () => {
+        a.giveAllOutfits();
+        this.setM2('모든 복색을 얻었소.');
+      }),
+    );
+    const rVeh = row(sM2, '탈것');
+    const vehSel = make('select');
+    for (const v of this.safe(() => a.vehicleTypes(), [])) {
+      const op = make('option', undefined, v.name);
+      op.value = v.id;
+      vehSel.appendChild(op);
+    }
+    rVeh.append(vehSel, btn('부르기', () => {
+      if (!vehSel.value) return;
+      a.spawnVehicle(vehSel.value);
+      this.setM2(`${vehSel.selectedOptions[0]?.textContent ?? '탈것'}을(를) 불렀소.`);
+    }));
+    const rJail = row(sM2, '옥사');
+    rJail.appendChild(btn('옥사로 보내기', () => {
+      a.sendToJail();
+      this.setM2('옥사에 갇혔소.');
+    }, 'jp-btn is-red'));
+    this.m2Status = make('div', 'jp-debug__status');
+    sM2.appendChild(this.m2Status);
+
     // ── 순간이동
     const sTp = sec();
     const rTp = row(sTp, '순간이동');
@@ -313,6 +365,10 @@ export class DebugPanel {
     sStats.appendChild(dl);
   }
 
+  private setM2(msg: string): void {
+    if (this.m2Status) this.m2Status.textContent = msg;
+  }
+
   private setSave(msg: string): void {
     if (this.saveStatus) this.saveStatus.textContent = msg;
   }
@@ -335,6 +391,12 @@ export class DebugPanel {
     if (this.marketBtn) {
       this.marketBtn.classList.toggle('is-on', market);
       this.marketBtn.textContent = market ? '난전 철수' : '난전 개장';
+    }
+    const five = this.safe(() => a.isFiveDayMarketOpen(), false);
+    if (this.fiveDayBtn) {
+      this.fiveDayBtn.classList.toggle('is-on', five);
+      const t = five ? '5일장 철수 (열림)' : '5일장 강제 개장';
+      if (this.fiveDayBtn.textContent !== t) this.fiveDayBtn.textContent = t;
     }
     if (this.navBtn) this.navBtn.classList.toggle('is-on', this.navOn);
     const mode = this.safe(() => a.getAssetMode(), 'procedural-lowpoly');

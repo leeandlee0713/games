@@ -14,6 +14,14 @@ import { handleInteract, interactPrompt } from './Interaction';
 
 type Mode = 'normal' | 'hang' | 'traverse' | 'swim' | 'hidden';
 
+/** M2: 시스템이 제공하는 동적 상호작용 (쓰러진 NPC 옷 벗기기, 뇌물 등) */
+export interface InteractOffer {
+  dist: number;
+  prompt: { key: string; text: string; detail?: string; disabled?: boolean };
+  run(): void;
+}
+export type InteractProvider = (pos: THREE.Vector3) => InteractOffer | null;
+
 interface Traverse {
   kind: 'vault' | 'climb' | 'mantle';
   from: THREE.Vector3;
@@ -91,6 +99,11 @@ export class PlayerController {
   private damageDirT = 0;
   drunk = 0;
   busy = false;
+  /** M2: 동적 상호작용 제공자 */
+  readonly providers: InteractProvider[] = [];
+  private nearOffer: InteractOffer | null = null;
+  /** M2: 현재 캐릭터 에셋 (변장 시 교체) */
+  rigAsset = 'chr_player';
 
   constructor(private ctx: GameContext) {
     this.actor = new Actor(ctx.actors.newId(), 'player', 'player', null);
@@ -310,35 +323,91 @@ export class PlayerController {
     const a = this.actor;
     a.bound = false;
     ctx.bus.emit('player:arrested', {});
+    if (ctx.vehicles.active) ctx.vehicles.exit(true);
     const fine = Math.floor(this.money * cfg.confiscateRatio);
     const lost: string[] = [];
     for (const id of cfg.confiscateWeapons) {
       if (this.owned.has(id)) {
-        this.owned.delete(id);
-        lost.push(this.weapon(id)?.name ?? id);
-        const w = this.weapon(id);
-        if (w && this.slotSel[w.slot] === id) {
-          const alt = [...this.owned].find((o) => this.weapon(o)?.slot === w.slot);
-          if (alt) this.slotSel[w.slot] = alt;
-          else delete this.slotSel[w.slot];
-        }
+        this.takeWeapon(id);
+        lost.push(id);
       }
     }
     this.addMoney(-fine);
     ctx.audio.stamp();
-    ctx.hud.showBigMessage('포박(捕縛)', '捕縛', `${cfg.beating}을 맞고 ${cfg.releaseHours}시진 뒤 풀려났다 · 엽전 ${fine}푼${lost.length ? ` · ${lost.join('·')} 압수` : ''} 몰수`, 4.5);
+    const level = Math.max(1, ctx.wanted.level);
     ctx.wanted.clear(false);
-    ctx.time.jumpToHour((ctx.time.hour + cfg.releaseHours * 2) % 24);
-    const r = ctx.data.map.spawns.release;
     a.hp = Math.max(30, a.hpMax * 0.5);
     a.downedUntil = 0;
     a.dead = false;
     this.selectSlot(this.slotSel[this.activeSlot] ? this.activeSlot : 1, true);
-    this.teleport(r[0], r[1]);
-    a.yaw = r[2] ?? 0;
     ctx.npcs.releaseChase(true);
     ctx.stats.arrests = (ctx.stats.arrests ?? 0) + 1;
-    ctx.bus.emit('player:respawn', { reason: 'arrest' });
+    ctx.prison.imprison({ fine, weapons: lost, level });
+  }
+
+  /** 무기 하나를 빼앗음 (압수·도난) */
+  takeWeapon(id: string): void {
+    if (!this.owned.has(id)) return;
+    this.owned.delete(id);
+    const w = this.weapon(id);
+    if (w && this.slotSel[w.slot] === id) {
+      const alt = [...this.owned].find((o) => this.weapon(o)?.slot === w.slot);
+      if (alt) this.slotSel[w.slot] = alt;
+      else delete this.slotSel[w.slot];
+    }
+  }
+
+  /** M2: 복색(캐릭터 에셋) 교체 */
+  setOutfitAsset(assetId: string): void {
+    const ctx = this.ctx;
+    const a = this.actor;
+    if (assetId === this.rigAsset && a.rig) return;
+    const wasVisible = a.rig ? a.rig.root.visible : true;
+    if (a.rig) {
+      a.rig.root.removeFromParent();
+      a.rig.dispose();
+    }
+    this.rigAsset = assetId;
+    a.rig = ctx.assets.createCharacter(assetId);
+    a.rig.root.position.copy(a.pos);
+    a.rig.root.rotation.y = a.yaw;
+    a.rig.root.visible = wasVisible;
+    ctx.scene.add(a.rig.root);
+    this.weaponObj = null;
+    this.weaponObjId = null;
+    this.selectSlot(this.activeSlot, true);
+  }
+
+  /** 다른 시스템이 리그를 직접 갱신할 때 (탈것·옥사) */
+  updateRigExternal(dt: number, loco: RigLocomotion, speed = 0, attached = false): void {
+    this.updateRig(dt, loco, speed, attached);
+  }
+
+  /** 옥사·탈것용: 캐릭터 컨트롤러 없이 위치 지정 */
+  placeAt(x: number, y: number, z: number): void {
+    this.actor.pos.set(x, y, z);
+    this.collider.setTranslation({ x, y: y + CAP_CENTER, z });
+    this.vy = 0;
+    this.hVel.set(0, 0, 0);
+    this.ctx.actors.refresh(this.actor);
+  }
+
+  get traversing(): 'vault' | 'climb' | 'mantle' | null {
+    return this.traverse?.kind ?? null;
+  }
+
+  get hanging(): boolean {
+    return this.mode === 'hang';
+  }
+
+  /** 지붕·담 위 (지면보다 1.6m 이상, 다리 위 제외) */
+  get onRoof(): boolean {
+    const p = this.actor.pos;
+    if (!this.grounded) return false;
+    const ground = this.ctx.terrain.heightAt(p.x, p.z);
+    if (p.y < ground + 1.6) return false;
+    for (const b of this.ctx.world.bridges) if (p.x >= b.x0 && p.x <= b.x1 && p.z >= b.z0 && p.z <= b.z1) return false;
+    return true;
   }
 
   private onDied(): void {
@@ -410,6 +479,16 @@ export class PlayerController {
     }
 
     this.handleUiKeys();
+
+    // M2: 옥사 수감·탈것 탑승 중에는 해당 시스템이 조종
+    if (ctx.prison.jailed) {
+      ctx.prison.updatePlayer(dt);
+      return;
+    }
+    if (ctx.vehicles.active) {
+      ctx.vehicles.updatePlayer(dt);
+      return;
+    }
 
     if (this.mode === 'hidden') {
       this.updateHidden();
@@ -956,7 +1035,6 @@ export class PlayerController {
       if (!this.heavyFired) this.meleeAttack(false);
       this.lmbDownT = -1;
     }
-    if (inp.pressed('KeyF') && canAct) this.meleeAttack(true);
   }
 
   private meleeAttack(heavy: boolean): void {
@@ -1132,7 +1210,31 @@ export class PlayerController {
   private updateInteract(): void {
     const ctx = this.ctx;
     const a = this.actor;
+    // F: 탈것 타기·탈취
+    if (ctx.input.pressed('KeyF') && !ctx.hud.modalOpen && !ctx.hud.minigameOpen && !this.busy && a.canAct(ctx.now)) {
+      if (ctx.vehicles.tryEnter()) return;
+    }
     this.nearInteract = ctx.world.nearestInteractable(a.pos, 2.4);
+    // 시스템 제공 상호작용 — 일반 상호작용보다 가까우면 우선
+    this.nearOffer = null;
+    let bestOffer: InteractOffer | null = null;
+    for (const pr of this.providers) {
+      const o = pr(a.pos);
+      if (o && (!bestOffer || o.dist < bestOffer.dist)) bestOffer = o;
+    }
+    if (bestOffer) {
+      const itD = this.nearInteract ? Math.hypot(this.nearInteract.x - a.pos.x, this.nearInteract.z - a.pos.z) : Infinity;
+      if (bestOffer.dist < itD) {
+        this.nearOffer = bestOffer;
+        this.nearInteract = null;
+      }
+    }
+    const vPrompt = ctx.vehicles.nearbyPrompt();
+    if (this.nearOffer) {
+      this.prompt = this.nearOffer.prompt;
+      if (ctx.input.pressed('KeyE') && !ctx.hud.modalOpen && !ctx.hud.minigameOpen && !this.busy) this.nearOffer.run();
+      return;
+    }
     let wrestle: Actor | null = null;
     if (!this.nearInteract && this.current.category === 'unarmed') {
       a.forward(_fwd);
@@ -1140,8 +1242,8 @@ export class PlayerController {
         if (b !== a && !b.dead && !b.isDowned(ctx.now) && b.kind === 'npc' && !wrestle) wrestle = b;
       });
     }
-    this.prompt = this.nearInteract ? interactPrompt(ctx, this.nearInteract) : wrestle ? { key: 'E', text: '씨름 메치기 (角抵)' } : null;
-    if (!ctx.input.pressed('KeyE') || ctx.hud.modalOpen || this.busy) return;
+    this.prompt = this.nearInteract ? interactPrompt(ctx, this.nearInteract) : vPrompt ? vPrompt : wrestle ? { key: 'E', text: '씨름 메치기 (角抵)' } : null;
+    if (!ctx.input.pressed('KeyE') || ctx.hud.modalOpen || ctx.hud.minigameOpen || this.busy) return;
     if (this.nearInteract) {
       handleInteract(ctx, this.nearInteract);
       return;
@@ -1182,7 +1284,7 @@ export class PlayerController {
 
   // ───────────────────────── 리그 ─────────────────────────
 
-  private updateRig(dt: number, forced?: RigLocomotion): void {
+  private updateRig(dt: number, forced?: RigLocomotion, speedOverride?: number, attached = false): void {
     const a = this.actor;
     const rig = a.rig;
     if (!rig) return;
@@ -1198,7 +1300,7 @@ export class PlayerController {
     const w = this.current;
     const st: RigState = {
       locomotion: loco,
-      speed: this.speedNow,
+      speed: speedOverride ?? this.speedNow,
       stance: stanceOf(w),
       aiming: (this.aiming || this.drawing) && !!w.ranged,
       aimPitch: this.ctx.camera.pitch * -1,
@@ -1207,8 +1309,10 @@ export class PlayerController {
       lean: this.lean,
       lookYaw: clamp(angleDiff(this.ctx.camera.yaw, a.yaw), -1, 1) * 0.6,
     };
-    rig.root.position.copy(a.pos);
-    rig.root.rotation.y = a.yaw;
+    if (!attached) {
+      rig.root.position.copy(a.pos);
+      rig.root.rotation.y = a.yaw;
+    }
     rig.update(dt, st);
   }
 

@@ -563,6 +563,7 @@ export class HanyangBuilder {
           this.place('bldg_gwana', gx, gz, l.rot, { w: 20, d: 10 }, { homes: false });
           const [ox, oz] = this.toWorld(hw - 10, -hd + 8, c);
           this.place('bldg_oksa', ox, oz, l.rot, { w: 11, d: 6 }, { homes: false });
+          this.world.oksa = { x: ox, z: oz, rot: l.rot, y: this.world.surfaceY(ox, oz, 30) };
           for (const s of [-1, 1]) {
             const [bx, bz] = this.toWorld(s * (hw - 6), 4, c);
             this.place('bldg_giwa', bx, bz, l.rot - s * (Math.PI / 2), { w: 14, d: 6, seed: 77 + s }, { homes: false });

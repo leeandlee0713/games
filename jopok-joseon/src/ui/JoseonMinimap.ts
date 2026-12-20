@@ -20,7 +20,23 @@ const F_BODY = '"Gowun Batang", "Noto Serif KR", "Batang", serif';
 /** 미니맵이 보여 주는 반경 (m) */
 export const MINI_RADIUS_M = 110;
 /** 미니맵 바깥에 있어도 테두리에 붙여 보여 줄 블립 */
-const RIM_KINDS = new Set<BlipKind>(['law', 'damo', 'army', 'cavalry', 'bounty', 'podocheong', 'hyeminseo', 'jumak']);
+const RIM_KINDS = new Set<BlipKind>(['law', 'damo', 'army', 'cavalry', 'bounty', 'podocheong', 'hyeminseo', 'jumak', 'market']);
+/** 지도에 덜 중요하게 (먼저, 흐리게) 그리는 블립 */
+const LOW_KINDS = new Set<BlipKind>(['stones', 'pickup', 'clothesline', 'vehicle']);
+
+/** M2 장소·탈것: 원(또는 네모) 안의 한자 한 글자 */
+const HANJA_BLIPS: Partial<Record<BlipKind, { ch: string; fill: string; ink: string; ring: string; square?: boolean; alpha?: number; r?: number }>> = {
+  market: { ch: '市', fill: SEAL, ink: HANJI, ring: HANJI, r: 5.4 },
+  shop: { ch: '店', fill: HANJI, ink: INK, ring: INK },
+  clothes: { ch: '衣', fill: INDIGO, ink: HANJI, ring: HANJI },
+  fence: { ch: '贓', fill: '#4a2a3c', ink: '#e8c9a0', ring: HANJI },
+  gambling: { ch: '賭', fill: '#2b1812', ink: '#d9a933', ring: '#d9a933' },
+  vehicle: { ch: '馬', fill: '#6b4a2b', ink: HANJI, ring: HANJI, r: 4.4 },
+  ferry: { ch: '渡', fill: '#3e6d8e', ink: HANJI, ring: HANJI },
+  gama: { ch: '轎', fill: '#b08a3e', ink: INK, ring: INK, r: 4.4 },
+  clothesline: { ch: '衣', fill: 'rgba(244, 236, 216, 0.85)', ink: 'rgba(37, 64, 92, 0.85)', ring: 'rgba(37, 64, 92, 0.6)', alpha: 0.8, r: 3.9 },
+  jail: { ch: '獄', fill: INK, ink: HANJI, ring: SEAL, square: true },
+};
 const FULLMAP_SKIP = new Set<BlipKind>(['citizen', 'merchant']);
 
 function mulberry32(seed: number): () => number {
@@ -219,6 +235,33 @@ export function drawBlipGlyph(
       ctx.fillStyle = HANJI;
       ctx.font = `700 ${7 * g}px ${F_HANJA}`;
       ctx.fillText('醫', 0, 0.4 * g);
+      break;
+    }
+    case 'market':
+    case 'shop':
+    case 'clothes':
+    case 'fence':
+    case 'gambling':
+    case 'vehicle':
+    case 'ferry':
+    case 'gama':
+    case 'clothesline':
+    case 'jail': {
+      const spec = HANJA_BLIPS[kind];
+      if (!spec) break;
+      const r = (spec.r ?? 4.9) * g;
+      if (spec.alpha !== undefined) ctx.globalAlpha *= spec.alpha;
+      ctx.beginPath();
+      if (spec.square) ctx.rect(-r, -r, r * 2, r * 2);
+      else ctx.arc(0, 0, r, 0, TAU);
+      ctx.fillStyle = alert && flash ? SEAL_L : spec.fill;
+      ctx.fill();
+      ctx.lineWidth = 0.9 * g;
+      ctx.strokeStyle = spec.ring;
+      ctx.stroke();
+      ctx.fillStyle = spec.ink;
+      ctx.font = `700 ${r * 1.32}px ${F_HANJA}`;
+      ctx.fillText(spec.ch, 0, 0.35 * g);
       break;
     }
     case 'podocheong': {
@@ -1120,7 +1163,7 @@ export class JoseonMinimap {
     }
 
     // 블립 (중요도 낮은 것 먼저)
-    const order = (bl: HudBlip): number => (bl.kind === 'citizen' || bl.kind === 'merchant' ? 0 : bl.kind === 'stones' || bl.kind === 'pickup' ? 1 : 2);
+    const order = (bl: HudBlip): number => (bl.kind === 'citizen' || bl.kind === 'merchant' ? 0 : LOW_KINDS.has(bl.kind) ? 1 : 2);
     const sorted = s.blips.slice().sort((p, q) => order(p) - order(q));
     const inner = R - 5 * g;
     for (const bl of sorted) {
@@ -1273,6 +1316,16 @@ export class JoseonMinimap {
       ['gang', '왈패·검계'],
       ['pickup', '줍는 병기'],
       ['stones', '돌무더기'],
+      ['market', '장터 (5일장)'],
+      ['shop', '가게'],
+      ['clothes', '옷전·포목점'],
+      ['clothesline', '빨랫줄 (옷 훔치기)'],
+      ['fence', '장물아비'],
+      ['gambling', '투전판·윷판'],
+      ['vehicle', '말·달구지'],
+      ['gama', '가마'],
+      ['ferry', '나루'],
+      ['jail', '옥사'],
     ];
     for (const [kind, label] of glyphItems) {
       const item = document.createElement('div');

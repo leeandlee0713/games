@@ -79,6 +79,8 @@ export interface CharSpec {
   gear: string[];
   /** 매니페스트가 accent 색을 직접 지정했는지 */
   accentDefined: boolean;
+  /** 수염: undefined = 쓰개·옷으로 자동 판단, false = 없음(변장한 주인공), true = 있음 */
+  beard?: boolean;
 }
 
 const DEFAULT_COLORS: Record<string, string> = {
@@ -117,6 +119,7 @@ export function resolveCharSpec(entry: AssetManifestEntry, variant = 0): CharSpe
     colors,
     gear: Array.isArray(p.gear) ? (p.gear as string[]) : [],
     accentDefined: typeof (p.colors as Record<string, string> | undefined)?.accent === 'string',
+    beard: typeof p.beard === 'boolean' ? p.beard : undefined,
   };
 }
 
@@ -270,7 +273,8 @@ function buildHead(cx: Ctx): void {
   mb.cylinder(0.042, 0.047, 0.13, 6, T(0, 1.47, 0), { color: skin, bone: BI.neck, noise: 0.02 });
 
   // 수염: 갓·초립·탕건 쓴 사내 (양반·별감·상인)
-  if (spec.body !== 'female' && (spec.hat === 'heuknip' || spec.hat === 'choirip' || spec.hat === 'tangeon' || spec.outfit === 'cheollik')) {
+  const autoBeard = spec.hat === 'heuknip' || spec.hat === 'choirip' || spec.hat === 'tangeon' || spec.outfit === 'cheollik';
+  if (spec.body !== 'female' && (spec.beard ?? autoBeard)) {
     mb.cone(0.032, 0.075, 4, T(0, HC - 0.115, 0.07, Math.PI, 0, 0), { color: c.hair, bone: BI.head, noise: 0 });
   }
 
@@ -342,6 +346,16 @@ function buildHat(cx: Ctx): void {
     case 'satgat': {
       // 삿갓: 큰 원뿔
       mb.cone(0.3, 0.2, 10, T(0, HC + 0.14, 0), { color: hc, bone: H, noise: 0.07, shadeBottom: 0.25 });
+      break;
+    }
+    case 'satgat_deep': {
+      // 깊게 눌러쓴 큰 삿갓: 테가 눈 아래(코끝)까지 내려와 얼굴을 가림. 속면은 어두운 안감(뒤집힌 원뿔)
+      const rim = HC - 0.048;
+      mb.cone(0.34, 0.26, 12, T(0, rim + 0.13, 0), { color: hc, bone: H, noise: 0.07, shadeBottom: 0.3 }, true);
+      mb.cone(0.336, 0.255, 12, T(0, rim + 0.13, 0, 0, 0, 0, -1, 1, 1), { color: shade(hc, 0.42), bone: H, noise: 0.03 }, true);
+      // 꼭지 + 턱끈
+      mb.cylinder(0.02, 0.03, 0.035, 5, T(0, rim + 0.27, 0), { color: shade(hc, 0.7), bone: H, noise: 0 });
+      for (const sx of [-1, 1]) mb.box(0.008, 0.15, 0.008, T(sx * 0.075, HC - 0.1, 0.03, 0.15, 0, sx * 0.25), { color: '#2a2218', bone: H, noise: 0 });
       break;
     }
     case 'paraengi':
@@ -501,6 +515,17 @@ function buildOutfit(cx: Ctx): void {
       });
       buildArms(cx, 'wide', c.top);
       buildLegs(cx, 'robe', '#e8e4da');
+      break;
+    }
+    case 'durumagi': {
+      // 두루마기: 도포보다 좁은 소매, 종아리까지 오는 겉옷 + 고름
+      jacketTorso(cx, c.top, 1.0, 0.172);
+      collarV(cx);
+      goreum(cx, spec.accentDefined ? c.accent : shade(c.top, 0.78), 0.2, 1.2);
+      garment(cx, 0.55, () => tube(cx, 0.178, 0.285, 0.2, 1.06, 8, c.bottom, BI.hips, { open: true, sz: 0.8, shadeBottom: 0.14 }));
+      if (!hasSash && !hasJeondae) beltRing(cx, c.belt, 1.0, 0.178, 0.03);
+      buildArms(cx, 'narrow', c.top);
+      buildLegs(cx, 'robe', '#d9d4c8');
       break;
     }
     case 'jeogori_chima': {
@@ -728,11 +753,11 @@ function buildImpostorGeometry(spec: CharSpec): THREE.BufferGeometry {
   const mb = new MeshBuilder({ seed: 5 });
   const c = spec.colors;
   const o = (color: string) => ({ color, noise: 0.03 });
-  const robe = spec.outfit === 'dopo' || spec.outfit === 'jeogori_chima' || spec.outfit === 'cheollik';
+  const robe = spec.outfit === 'dopo' || spec.outfit === 'durumagi' || spec.outfit === 'jeogori_chima' || spec.outfit === 'cheollik';
   // 다리
   if (spec.outfit !== 'jeogori_chima') {
     const legC = spec.outfit === 'dujeonggap' || spec.outfit === 'cheollik' ? c.shoes : spec.gear.includes('haengjeon') ? c.legwrap : c.bottom;
-    const robeLeg = spec.outfit === 'dopo' || spec.outfit === 'cheollik';
+    const robeLeg = spec.outfit === 'dopo' || spec.outfit === 'durumagi' || spec.outfit === 'cheollik';
     for (const sx of [-1, 1]) {
       if (robeLeg) mb.box(0.11, 0.5, 0.12, T(sx * 0.095, 0.25, 0.01), o(legC));
       else mb.box(0.12, 0.88, 0.13, T(sx * 0.095, 0.44, 0.01), o(legC === c.bottom ? c.bottom : legC));
@@ -742,6 +767,7 @@ function buildImpostorGeometry(spec: CharSpec): THREE.BufferGeometry {
   // 하의 자락
   if (spec.outfit === 'jeogori_chima') mb.cylinder(0.14, 0.37, 1.25, 6, T(0, 0.64, 0, 0, 0, 0, 1, 1, 0.85), o(c.bottom), true);
   if (spec.outfit === 'dopo') mb.cylinder(0.18, 0.3, 0.92, 6, T(0, 0.6, 0, 0, 0, 0, 1, 1, 0.8), o(c.bottom), true);
+  if (spec.outfit === 'durumagi') mb.cylinder(0.178, 0.285, 0.86, 6, T(0, 0.63, 0, 0, 0, 0, 1, 1, 0.8), o(c.bottom), true);
   if (spec.outfit === 'cheollik') mb.cylinder(0.17, 0.33, 0.77, 6, T(0, 0.63, 0, 0, 0, 0, 1, 1, 0.8), o(c.bottom), true);
   if (spec.outfit === 'dujeonggap') mb.cylinder(0.2, 0.28, 0.5, 6, T(0, 0.72, 0, 0, 0, 0, 1, 1, 0.8), o(c.top), true);
   if (spec.outfit === 'jeonbok') {
@@ -785,6 +811,9 @@ function buildImpostorGeometry(spec: CharSpec): THREE.BufferGeometry {
       break;
     case 'satgat':
       mb.cone(0.3, 0.2, 8, T(0, HC + 0.14, 0), o(hc));
+      break;
+    case 'satgat_deep':
+      mb.cone(0.34, 0.26, 8, T(0, HC + 0.082, 0), o(hc));
       break;
     case 'paraengi':
     case 'paraengi_cotton':

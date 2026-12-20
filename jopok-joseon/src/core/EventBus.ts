@@ -20,7 +20,10 @@ export interface GameEvents {
   'player:downed': Record<string, never>;
   'player:arrested': Record<string, never>;
   'player:died': Record<string, never>;
-  'player:respawn': { reason: 'arrest' | 'death' | 'load' };
+  'player:respawn': { reason: 'arrest' | 'death' | 'load' | 'release' };
+  'player:disguise': { id: string | null };
+  'player:vehicle': { kind: string; on: boolean };
+  'market:fiveday': { open: boolean };
   'combat:parry': { x: number; y: number; z: number; byPlayer: boolean };
   'combat:hit': { attackerId: number; targetId: number; lethal: boolean; killed: boolean; ko: boolean };
   'assets:mode': { mode: string; glbCount: number; total: number };

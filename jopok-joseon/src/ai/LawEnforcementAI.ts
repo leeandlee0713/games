@@ -105,7 +105,9 @@ export class LawEnforcementAI implements Brain {
     if (this.seeCheckT <= 0) {
       this.seeCheckT = n.lod === 0 ? 0.18 : 0.45;
       const alertMul = w.level > 0 ? 1.25 : 1;
-      n.seesPlayer = !player.hidden && !player.dead && canSee(ctx, n, player, alertMul);
+      const raw = !player.hidden && !player.dead && !ctx.prison.jailed && canSee(ctx, n, player, alertMul);
+      // M2: 변장 — 보이더라도 알아보지 못할 수 있음 (의심 누적)
+      n.seesPlayer = raw && ctx.disguise.observe(n, this.seeCheckT);
       if (n.seesPlayer) {
         n.lastSeenPlayer = now;
         w.spotted(n);

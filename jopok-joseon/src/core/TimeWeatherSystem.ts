@@ -98,6 +98,22 @@ export class TimeWeatherSystem {
     const d = total % 30;
     return `정조 15년 신해년 ${month}월 ${DAY_NAMES[d]}`;
   }
+  /** 음력 날짜 (1~30) — 5일장 장날 계산용 */
+  get lunarDay(): number {
+    return ((this.startDay - 1 + this.day) % 30) + 1;
+  }
+  /** 5일장 장날인가 (끝자리 규칙: cycle[0] 이 1~5) */
+  isMarketDay(cycle: [number, number]): boolean {
+    return this.lunarDay % 5 === cycle[0] % 5;
+  }
+  /** 다음 장날까지 남은 날 수 (오늘이면 0) */
+  daysToMarket(cycle: [number, number]): number {
+    for (let i = 0; i < 6; i++) {
+      const d = ((this.startDay - 1 + this.day + i) % 30) + 1;
+      if (d % 5 === cycle[0] % 5) return i;
+    }
+    return 0;
+  }
   get curfew(): boolean {
     return this.curfewFlag;
   }

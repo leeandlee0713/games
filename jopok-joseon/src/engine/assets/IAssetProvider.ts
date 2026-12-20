@@ -98,7 +98,9 @@ export type RigLocomotion =
   | 'hang' | 'hang_move'
   | 'swim'
   | 'downed' | 'dead'
-  | 'sit' | 'mounted' | 'bound' | 'cower';
+  | 'sit' | 'mounted' | 'bound' | 'cower'
+  // M2: 달구지 몰기(앉아 고삐) · 나룻배 노 젓기(선미에 서서) · 가마꾼 메기(어깨에 채)
+  | 'drive' | 'row' | 'carry';
 
 export type RigStance = 'none' | 'fist' | 'blunt' | 'blade' | 'polearm' | 'bow' | 'gun' | 'throw' | 'lantern';
 
