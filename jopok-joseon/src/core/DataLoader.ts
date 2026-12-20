@@ -15,8 +15,22 @@ export async function loadGameData(onProgress?: (p: number, label: string) => vo
   let done = 0;
   await Promise.all(
     files.map(async ([key, path, label]) => {
-      const res = await fetch(base + path, { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`${path} 를 불러오지 못했습니다 (${res.status})`);
+      let res: Response | null = null;
+      let lastErr = '';
+      // 정적 호스팅의 일시적 5xx·네트워크 오류는 잠시 뒤 다시 시도
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          res = await fetch(base + path, { cache: attempt === 0 ? 'no-cache' : 'reload' });
+          if (res.ok) break;
+          lastErr = String(res.status);
+          if (res.status < 500 && res.status !== 429) break;
+        } catch (err) {
+          lastErr = (err as Error).message;
+          res = null;
+        }
+        await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+      }
+      if (!res || !res.ok) throw new Error(`${path} 를 불러오지 못했습니다 (${lastErr})`);
       out[key] = await res.json();
       done++;
       onProgress?.(done / files.length, label);
