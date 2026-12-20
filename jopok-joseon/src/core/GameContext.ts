@@ -1,3 +1,6 @@
+import type { FactionSystem } from '../gameplay/FactionSystem';
+import type { DynamicEventSystem } from '../gameplay/DynamicEventSystem';
+import type { SeasonSystem } from '../world/SeasonSystem';
 import type * as THREE from 'three';
 import type { EventBus } from './EventBus';
 import type { GameData } from './types';
@@ -58,6 +61,10 @@ export interface GameContext {
   prison: PrisonSystem;
   market: MarketSpawner;
   vehicles: VehicleSystem;
+  // M3
+  factions: FactionSystem;
+  events: DynamicEventSystem;
+  seasons: SeasonSystem;
   hud: IHud;
   /** 실시간 누적 (초) */
   now: number;

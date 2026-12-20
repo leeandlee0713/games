@@ -8,7 +8,7 @@ export interface SaveDataM2 {
 export interface SaveData {
   version: 1;
   savedAt: number;
-  time: { minutes: number; day: number; weather: 'clear' | 'rain' | 'fog' };
+  time: { minutes: number; day: number; weather: import('./EventBus').WeatherKind; startMonth?: number; snowCover?: number };
   player: {
     pos: [number, number, number];
     yaw: number;
@@ -22,6 +22,7 @@ export interface SaveData {
   stats: Record<string, number>;
   crimes: Record<string, number>;
   m2?: SaveDataM2;
+  m3?: { factions: import('../gameplay/FactionSystem').FactionSave };
 }
 
 const DB_NAME = 'jopok-joseon';

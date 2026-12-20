@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { RendererAdapter } from './RendererAdapter';
 import type { TimeWeatherSystem } from '../core/TimeWeatherSystem';
 import { clamp, lerp, smoothstep } from '../core/MathUtil';
-import { setNightGlow } from './assets/procedural/Materials';
+import { setNightGlow, setSeasonState } from './assets/procedural/Materials';
 
 const skyVert = /* glsl */ `
 varying vec3 vDir;
@@ -44,21 +44,44 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** 하늘 돔·해와 달·별·구름, 시간대별 조명/안개, 비 */
+/** 하늘 돔·해와 달·별·구름, 시간대별 조명/안개, 비·폭우·번개, 눈 */
 export class SkySystem {
   private sky: THREE.Mesh;
   private mat: THREE.ShaderMaterial;
   readonly sunDir = new THREE.Vector3(0.3, 0.8, 0.2);
   private rain: THREE.InstancedMesh;
   private rainData: Float32Array;
-  private readonly rainCount = 1600;
+  private readonly rainCount = 2600;
+  private snow: THREE.InstancedMesh;
+  /** 눈송이: [dx, y, dz, phase] (카메라 기준 상자 안에서 감김) */
+  private snowData: Float32Array;
+  private readonly snowCount = 1500;
   private m4 = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private v = new THREE.Vector3();
+  private sc = new THREE.Vector3(1, 1, 1);
+  private eul = new THREE.Euler();
   private t = 0;
   private cFogDay = new THREE.Color(0xc9c4b4);
   private cFogDusk = new THREE.Color(0xc79a74);
   private cFogNight = new THREE.Color(0x10141c);
   private cFogRain = new THREE.Color(0x8a9196);
+  private cFogStorm = new THREE.Color(0x4e565e);
+  private cFogSnow = new THREE.Color(0xdfe4ea);
+  private cFogSnowNight = new THREE.Color(0x2a3038);
   private tmpC = new THREE.Color();
+  /** 번개: 남은 섬광 시간(초) · 다음 번개까지 · 섬광 세기 */
+  private flashT = 0;
+  private flashDur = 0.35;
+  private flashK = 0;
+  private nextBolt = 6;
+  /**
+   * 번개가 칠 때 호출 (엔진이 천둥소리를 연결). delaySec = 섬광 뒤 천둥까지 권장 지연(거리), intensity01 = 세기.
+   * 예: sky.onLightning = (d, k) => setTimeout(() => audio.thunder(k), d * 1000)
+   */
+  onLightning?: (delaySec: number, intensity01: number) => void;
+  /** true 면 매 프레임 TimeWeatherSystem 의 season·snowCover·wetness 로 공유 머티리얼 계절을 맞춤 (AssetRegistry.setSeason 과 같은 효과, GLB 잎 숨김 제외) */
+  autoSeason = true;
 
   constructor(private r: RendererAdapter, private time: TimeWeatherSystem) {
     this.mat = new THREE.ShaderMaterial({
@@ -91,6 +114,7 @@ export class SkySystem {
     this.rain = new THREE.InstancedMesh(rg, rm, this.rainCount);
     this.rain.frustumCulled = false;
     this.rain.visible = false;
+    this.rain.count = 0;
     this.rainData = new Float32Array(this.rainCount * 3);
     for (let i = 0; i < this.rainCount; i++) {
       this.rainData[i * 3] = (Math.random() - 0.5) * 50;
@@ -98,12 +122,51 @@ export class SkySystem {
       this.rainData[i * 3 + 2] = (Math.random() - 0.5) * 50;
     }
     r.scene.add(this.rain);
+
+    // 눈송이: 작은 팔면체 (8 삼각형) — 1500개 = 1.2만 삼각형
+    const sg = new THREE.OctahedronGeometry(0.024, 0);
+    const sm = new THREE.MeshBasicMaterial({ color: 0xf4f7fb, transparent: true, opacity: 0.9, depthWrite: false, fog: true });
+    this.snow = new THREE.InstancedMesh(sg, sm, this.snowCount);
+    this.snow.frustumCulled = false;
+    this.snow.visible = false;
+    this.snow.count = 0;
+    this.snowData = new Float32Array(this.snowCount * 4);
+    for (let i = 0; i < this.snowCount; i++) {
+      this.snowData[i * 4] = (Math.random() - 0.5) * SNOW_BOX;
+      this.snowData[i * 4 + 1] = Math.random() * SNOW_H;
+      this.snowData[i * 4 + 2] = (Math.random() - 0.5) * SNOW_BOX;
+      this.snowData[i * 4 + 3] = Math.random() * Math.PI * 2;
+    }
+    r.scene.add(this.snow);
   }
+
+  /** 번개 섬광 강도 0~1 (HUD·후처리용) */
+  get lightning01(): number {
+    return this.flashK;
+  }
+
+  /** 즉시 번개 한 번 (디버그·연출) */
+  strike(intensity01 = 1): void {
+    const k = clamp(intensity01, 0.2, 1);
+    this.flashDur = 0.28 + Math.random() * 0.22;
+    this.flashT = this.flashDur;
+    this.flashPeak = k;
+    this.onLightning?.(0.6 + (1 - k) * 4 + Math.random() * 1.5, k);
+  }
+  private flashPeak = 1;
 
   update(dt: number, camPos: THREE.Vector3, focus: THREE.Vector3): void {
     this.t += dt;
     const tw = this.time;
     const h = tw.hour;
+    const storm = clamp(tw.storm01 ?? 0, 0, 1);
+    const snowAmt = clamp(tw.snow01 ?? 0, 0, 1);
+    const cover = clamp(tw.snowCover ?? 0, 0, 1);
+    const season = tw.season ?? 'summer';
+    // 겨울빛: 계절 + 쌓인 눈 반사
+    const winter = Math.max(season === 'winter' ? 0.7 : 0, cover);
+    if (this.autoSeason) setSeasonState(season, cover, tw.wetness ?? tw.rain01);
+
     // 태양: 동쪽(+x)에서 떠서 남쪽(+z) 하늘을 지나 서쪽(-x)으로
     const dayT = (h - 6.1) / (18.9 - 6.1);
     const az = dayT * Math.PI;
@@ -113,17 +176,29 @@ export class SkySystem {
     const moonDir = this.mat.uniforms.uMoonDir.value as THREE.Vector3;
     moonDir.set(Math.cos(moonT * Math.PI), Math.max(0.1, Math.sin(moonT * Math.PI)), 0.5).normalize();
 
+    // 번개
+    this.updateLightning(dt, storm);
+    const flash = this.flashK;
+
     const night = tw.night01;
     const dusk = clamp(1 - Math.abs(elev - 0.06) / 0.28, 0, 1) * (1 - night * 0.6);
-    const cloud = clamp(tw.rain01 * 0.9 + tw.fog01 * 0.6, 0, 1);
+    const cloud = clamp(tw.rain01 * 0.9 + tw.fog01 * 0.6 + snowAmt * 0.75 + storm * 0.3, 0, 1);
     const u = this.mat.uniforms;
-    (u.uTop.value as THREE.Color).setRGB(lerp(0.28, 0.02, night), lerp(0.48, 0.03, night), lerp(0.78, 0.07, night)).lerp(this.tmpC.setRGB(0.42, 0.45, 0.5), cloud * (1 - night));
+    (u.uTop.value as THREE.Color)
+      .setRGB(lerp(0.28, 0.02, night), lerp(0.48, 0.03, night), lerp(0.78, 0.07, night))
+      .lerp(this.tmpC.setRGB(0.42, 0.45, 0.5), cloud * (1 - night))
+      .lerp(this.tmpC.setRGB(0.66, 0.69, 0.74), snowAmt * (1 - night) * 0.5)
+      .lerp(this.tmpC.setRGB(0.17, 0.19, 0.22), storm * (1 - night) * 0.75)
+      .lerp(this.tmpC.setRGB(0.75, 0.78, 0.95), flash * 0.8);
     (u.uHorizon.value as THREE.Color)
       .setRGB(lerp(0.78, 0.06, night), lerp(0.8, 0.07, night), lerp(0.82, 0.11, night))
-      .lerp(this.tmpC.setRGB(0.95, 0.55, 0.32), dusk * 0.75)
-      .lerp(this.tmpC.setRGB(0.62, 0.64, 0.66), cloud * (1 - night) * 0.8);
+      .lerp(this.tmpC.setRGB(0.95, 0.55, 0.32), dusk * 0.75 * (1 - storm))
+      .lerp(this.tmpC.setRGB(0.62, 0.64, 0.66), cloud * (1 - night) * 0.8)
+      .lerp(this.tmpC.setRGB(0.86, 0.88, 0.91), snowAmt * (1 - night) * 0.6)
+      .lerp(this.tmpC.setRGB(0.3, 0.33, 0.36), storm * (1 - night) * 0.7)
+      .lerp(this.tmpC.setRGB(0.85, 0.87, 1.0), flash * 0.7);
     (u.uSunColor.value as THREE.Color).setRGB(1, lerp(0.92, 0.55, dusk), lerp(0.78, 0.3, dusk)).multiplyScalar((1 - cloud * 0.8) * (elev > -0.05 ? 1 : 0));
-    u.uNight.value = night * (1 - cloud * 0.85);
+    u.uNight.value = night * (1 - cloud * 0.85) * (1 - flash);
     u.uTime.value = this.t;
     u.uCloud.value = cloud;
     this.sky.position.copy(camPos);
@@ -132,43 +207,131 @@ export class SkySystem {
     const sunUp = smoothstep(-0.05, 0.25, elev);
     const sun = this.r.sun;
     sun.color.setRGB(1, lerp(0.94, 0.62, dusk), lerp(0.84, 0.42, dusk));
-    sun.intensity = 2.6 * sunUp * (1 - cloud * 0.65);
+    // 겨울: 낮은 해의 차고 흰 빛
+    sun.color.lerp(this.tmpC.setRGB(0.92, 0.95, 1.0), winter * 0.6 * (1 - dusk));
+    sun.intensity = 2.6 * sunUp * (1 - cloud * 0.65) * (1 - storm * 0.45);
     const lightDir = elev > -0.02 ? this.sunDir : moonDir;
     if (elev <= -0.02) {
       sun.color.setRGB(0.55, 0.62, 0.85);
-      sun.intensity = 0.32 * (1 - cloud * 0.7);
+      sun.intensity = 0.32 * (1 - cloud * 0.7) * (1 + winter * 0.35);
     }
     this.r.updateSun(focus, lightDir);
     const hemi = this.r.hemi;
-    hemi.intensity = lerp(0.95, 0.38, night) * (1 - cloud * 0.15);
+    hemi.intensity = lerp(0.95, 0.38, night) * (1 - cloud * 0.15) * (1 - storm * 0.3) * (1 + winter * 0.18) + flash * 2.6;
     hemi.color.setRGB(lerp(0.85, 0.32, night), lerp(0.88, 0.38, night), lerp(0.9, 0.6, night));
+    hemi.color.lerp(this.tmpC.setRGB(0.82, 0.88, 1.0), winter * 0.45);
+    hemi.color.lerp(this.tmpC.setRGB(0.86, 0.9, 1.0), flash);
     hemi.groundColor.setRGB(lerp(0.42, 0.1, night), lerp(0.36, 0.09, night), lerp(0.28, 0.1, night));
-    this.r.renderer.toneMappingExposure = lerp(1.0, 1.25, night);
+    // 눈 쌓인 땅의 반사광
+    hemi.groundColor.lerp(this.tmpC.setRGB(lerp(0.75, 0.2, night), lerp(0.78, 0.22, night), lerp(0.84, 0.28, night)), cover * 0.7);
+    this.r.renderer.toneMappingExposure = lerp(1.0, 1.25, night) * (1 + winter * 0.05) + flash * 0.35;
 
     // 안개
     const fog = this.r.fog;
-    fog.color.copy(this.cFogDay).lerp(this.cFogDusk, dusk * 0.7).lerp(this.cFogNight, night).lerp(this.cFogRain, tw.rain01 * (1 - night) * 0.6);
-    fog.density = lerp(0.0028, 0.0042, night) + tw.rain01 * 0.006 + tw.fog01 * 0.016;
+    fog.color.copy(this.cFogDay).lerp(this.cFogDusk, dusk * 0.7 * (1 - storm)).lerp(this.cFogNight, night)
+      .lerp(this.cFogRain, tw.rain01 * (1 - night) * 0.6)
+      .lerp(this.cFogStorm, storm * (1 - night) * 0.7)
+      .lerp(night > 0.5 ? this.cFogSnowNight : this.cFogSnow, snowAmt * 0.6)
+      .lerp(this.tmpC.setRGB(0.8, 0.83, 0.95), flash * 0.6);
+    fog.density = lerp(0.0028, 0.0042, night) + tw.rain01 * 0.006 + storm * 0.006 + snowAmt * 0.0045 + tw.fog01 * 0.016;
 
     setNightGlow(night);
 
-    // 비
+    this.updateRain(dt, camPos, storm);
+    this.updateSnow(dt, camPos, snowAmt);
+  }
+
+  private updateLightning(dt: number, storm: number): void {
+    if (storm > 0.35) {
+      this.nextBolt -= dt * storm;
+      if (this.nextBolt <= 0) {
+        this.nextBolt = 4 + Math.random() * 12;
+        this.strike(0.35 + Math.random() * 0.65);
+      }
+    } else if (this.nextBolt < 3) this.nextBolt = 3 + Math.random() * 6;
+    if (this.flashT > 0) {
+      this.flashT = Math.max(0, this.flashT - dt);
+      const p = 1 - this.flashT / this.flashDur;
+      // 두 번 번쩍임 (주 섬광 → 잠깐 어둡 → 약한 재섬광)
+      const env = p < 0.18 ? 1 : p < 0.32 ? 0.25 : p < 0.45 ? 0.75 : Math.max(0, 1 - (p - 0.45) / 0.55) * 0.5;
+      this.flashK = env * this.flashPeak;
+    } else this.flashK = 0;
+  }
+
+  private updateRain(dt: number, camPos: THREE.Vector3, storm: number): void {
+    const tw = this.time;
     const rainAmt = tw.rain01;
     this.rain.visible = rainAmt > 0.05;
-    if (this.rain.visible) {
-      const n = Math.floor(this.rainCount * rainAmt);
-      this.rain.count = n;
-      const fall = 18 * dt;
-      for (let i = 0; i < n; i++) {
-        let y = this.rainData[i * 3 + 1] - fall;
-        if (y < 0) y += 22;
-        this.rainData[i * 3 + 1] = y;
-        const x = camPos.x + this.rainData[i * 3];
-        const z = camPos.z + this.rainData[i * 3 + 2];
-        this.m4.makeTranslation(x + tw.wind * (y - 11) * 0.08, camPos.y - 8 + y, z);
-        this.rain.setMatrixAt(i, this.m4);
-      }
-      this.rain.instanceMatrix.needsUpdate = true;
+    if (!this.rain.visible) {
+      this.rain.count = 0;
+      return;
     }
+    const n = Math.min(this.rainCount, Math.floor(this.rainCount * rainAmt * (0.6 + 0.4 * storm)));
+    this.rain.count = n;
+    const speed = 18 + storm * 12;
+    const fall = speed * dt;
+    // 폭우: 바람에 비스듬히 (모든 빗줄기 같은 기울기)
+    const windX = tw.wind * (1 + storm * 4);
+    const tilt = Math.atan2(windX, speed);
+    this.q.setFromEuler(this.eul.set(0, 0, -tilt));
+    const len = 1 + storm * 0.6;
+    this.sc.set(1, len, 1);
+    const drift = Math.tan(tilt);
+    const mat = this.rain.material as THREE.MeshBasicMaterial;
+    mat.opacity = 0.38 + storm * 0.14;
+    for (let i = 0; i < n; i++) {
+      let y = this.rainData[i * 3 + 1] - fall;
+      if (y < 0) y += 22;
+      this.rainData[i * 3 + 1] = y;
+      const x = camPos.x + this.rainData[i * 3];
+      const z = camPos.z + this.rainData[i * 3 + 2];
+      this.v.set(x + drift * (y - 11), camPos.y - 8 + y, z);
+      this.m4.compose(this.v, this.q, this.sc);
+      this.rain.setMatrixAt(i, this.m4);
+    }
+    this.rain.instanceMatrix.needsUpdate = true;
+  }
+
+  private updateSnow(dt: number, camPos: THREE.Vector3, snowAmt: number): void {
+    this.snow.visible = snowAmt > 0.05;
+    if (!this.snow.visible) {
+      this.snow.count = 0;
+      return;
+    }
+    const n = Math.min(this.snowCount, Math.floor(this.snowCount * clamp((snowAmt - 0.05) / 0.75, 0, 1)));
+    this.snow.count = n;
+    const wind = this.time.wind;
+    const t = this.t;
+    const D = this.snowData;
+    const half = SNOW_BOX / 2;
+    // 카메라 기준으로 감싸 돌림 (카메라가 움직여도 눈송이는 세계 공간에 남는 느낌)
+    const cx = camPos.x, cz = camPos.z;
+    for (let i = 0; i < n; i++) {
+      const o = i * 4;
+      const ph = D[o + 3];
+      let y = D[o + 1] - (0.9 + (ph % 1) * 0.6) * dt;
+      if (y < 0) y += SNOW_H;
+      D[o + 1] = y;
+      // 바람에 날림 + 흔들림
+      D[o] += (wind * 1.2 + Math.sin(t * 0.7 + ph) * 0.35) * dt;
+      D[o + 2] += Math.cos(t * 0.53 + ph * 1.7) * 0.3 * dt;
+      // 세계 좌표 → 카메라 둘레 상자로 감기
+      let wx = D[o] - cx;
+      let wz = D[o + 2] - cz;
+      wx -= Math.floor((wx + half) / SNOW_BOX) * SNOW_BOX;
+      wz -= Math.floor((wz + half) / SNOW_BOX) * SNOW_BOX;
+      D[o] = cx + wx;
+      D[o + 2] = cz + wz;
+      this.v.set(D[o], camPos.y - 6 + y, D[o + 2]);
+      const s = 0.7 + (ph % 0.6);
+      this.m4.makeRotationY(ph + t * 0.8);
+      this.m4.scale(this.sc.set(s, s, s));
+      this.m4.setPosition(this.v);
+      this.snow.setMatrixAt(i, this.m4);
+    }
+    this.snow.instanceMatrix.needsUpdate = true;
   }
 }
+
+const SNOW_BOX = 44;
+const SNOW_H = 18;

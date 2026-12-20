@@ -188,6 +188,22 @@ export class MeshBuilder {
     return this.tris([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z], m, o);
   }
 
+  /** 이미 추가한 정점 범위 [start, end) 를 행렬로 다시 변환 (예: 갓을 통째로 비스듬히) */
+  transformRange(start: number, end: number, m: THREE.Matrix4): this {
+    nMat.getNormalMatrix(m);
+    for (let i = start; i < end; i++) {
+      tmpV.set(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]).applyMatrix4(m);
+      this.pos[i * 3] = tmpV.x;
+      this.pos[i * 3 + 1] = tmpV.y;
+      this.pos[i * 3 + 2] = tmpV.z;
+      tmpN.set(this.nor[i * 3], this.nor[i * 3 + 1], this.nor[i * 3 + 2]).applyMatrix3(nMat).normalize();
+      this.nor[i * 3] = tmpN.x;
+      this.nor[i * 3 + 1] = tmpN.y;
+      this.nor[i * 3 + 2] = tmpN.z;
+    }
+    return this;
+  }
+
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));

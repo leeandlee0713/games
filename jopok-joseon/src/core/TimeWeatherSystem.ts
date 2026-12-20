@@ -51,9 +51,15 @@ export class TimeWeatherSystem {
   /** 시각 효과용 부드러운 값 */
   rain01 = 0;
   fog01 = 0;
+  /** M3: 눈 (0~1) · 장마 폭우 (0~1, rain01 과 함께 오름) · 쌓인 눈 (0~1, 천천히) */
+  snow01 = 0;
+  storm01 = 0;
+  snowCover = 0;
   wetness = 0;
   wind = 0.3;
   private weatherTimer = 0;
+  /** M3: 계절별 날씨 고르기 (SeasonSystem 이 넣음) */
+  weatherPicker: (() => WeatherKind) | null = null;
   private lastSijin = -1;
   private bell: BellSeq | null = null;
   private curfewFlag = false;
@@ -94,9 +100,30 @@ export class TimeWeatherSystem {
   }
   get dateLabel(): string {
     const total = this.startDay - 1 + this.day;
-    const month = this.startMonth + Math.floor(total / 30);
     const d = total % 30;
-    return `정조 15년 신해년 ${month}월 ${DAY_NAMES[d]}`;
+    return `정조 15년 신해년 ${this.month}월 ${DAY_NAMES[d]}`;
+  }
+  /** M3: 음력 달 (1~12) */
+  get month(): number {
+    const total = this.startDay - 1 + this.day;
+    return ((((this.startMonth - 1 + Math.floor(total / 30)) % 12) + 12) % 12) + 1;
+  }
+  /** M3: 계절 (1~2·12월 겨울, 3~5 봄, 6~8 여름, 9~11 가을) */
+  get season(): 'spring' | 'summer' | 'autumn' | 'winter' {
+    const m = this.month;
+    return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
+  }
+  /** M3: 지금 날짜는 두고 달만 바꿈 (디버그 계절 전환·저장 복원) */
+  setMonth(m: number): void {
+    const diff = (((m - this.month) % 12) + 12) % 12;
+    this.startMonth += diff;
+    this.weatherTimer = 0;
+  }
+  get startMonthValue(): number {
+    return this.startMonth;
+  }
+  set startMonthValue(v: number) {
+    this.startMonth = v;
   }
   /** 음력 날짜 (1~30) — 5일장 장날 계산용 */
   get lunarDay(): number {
@@ -183,11 +210,15 @@ export class TimeWeatherSystem {
     this.weatherTimer -= realDt * Math.max(1, this.timeScale * 0.25);
     if (this.weatherTimer <= 0) {
       const r = rng.next();
-      this.setWeather(r < 0.62 ? 'clear' : r < 0.84 ? 'rain' : 'fog');
+      this.setWeather(this.weatherPicker ? this.weatherPicker() : r < 0.62 ? 'clear' : r < 0.84 ? 'rain' : 'fog');
     }
     const k = 1 - Math.exp(-realDt * 0.35);
-    this.rain01 += ((this.weather === 'rain' ? 1 : 0) - this.rain01) * k;
+    this.rain01 += ((this.weather === 'rain' || this.weather === 'storm' ? 1 : 0) - this.rain01) * k;
+    this.storm01 += ((this.weather === 'storm' ? 1 : 0) - this.storm01) * k;
+    this.snow01 += ((this.weather === 'snow' ? 1 : 0) - this.snow01) * k;
     this.fog01 += ((this.weather === 'fog' ? 1 : 0) - this.fog01) * k;
+    const snowing = this.snow01 > 0.4;
+    this.snowCover = clamp(this.snowCover + (snowing ? realDt * 0.012 * Math.max(1, this.timeScale * 0.25) : -realDt * (this.season === 'winter' ? 0.0008 : 0.01) * Math.max(1, this.timeScale * 0.25)), 0, 1);
     this.wetness = clamp(this.wetness + (this.rain01 > 0.3 ? realDt * 0.05 : -realDt * 0.01), 0, 1);
     this.wind += (0.3 + this.rain01 * 0.5 - this.wind) * k;
   }
@@ -231,14 +262,18 @@ export class TimeWeatherSystem {
     else this.bus.emit('time:paru', {});
   }
 
-  serialize(): { minutes: number; day: number; weather: WeatherKind } {
-    return { minutes: this.minutes, day: this.day, weather: this.weather };
+  serialize(): { minutes: number; day: number; weather: WeatherKind; startMonth?: number; snowCover?: number } {
+    return { minutes: this.minutes, day: this.day, weather: this.weather, startMonth: this.startMonth, snowCover: this.snowCover };
   }
-  restore(s: { minutes: number; day: number; weather: WeatherKind }): void {
+  restore(s: { minutes: number; day: number; weather: WeatherKind; startMonth?: number; snowCover?: number }): void {
     this.minutes = s.minutes;
     this.day = s.day;
     this.weather = s.weather;
-    this.rain01 = s.weather === 'rain' ? 1 : 0;
+    if (typeof s.startMonth === 'number') this.startMonth = s.startMonth;
+    this.snowCover = s.snowCover ?? 0;
+    this.rain01 = s.weather === 'rain' || s.weather === 'storm' ? 1 : 0;
+    this.storm01 = s.weather === 'storm' ? 1 : 0;
+    this.snow01 = s.weather === 'snow' ? 1 : 0;
     this.fog01 = s.weather === 'fog' ? 1 : 0;
     this.curfewFlag = this.computeCurfew();
     this.marketFlag = this.computeMarket();

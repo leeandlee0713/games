@@ -46,6 +46,12 @@ export class Vehicle {
   procession = false;
   stand = false;
   law = false;
+  /** M3: 경로를 스스로 따라가는 탈것 (세곡 행렬 수레) */
+  scripted = false;
+  scriptSpeed = 1.3;
+  /** M3: 세곡 수레 — 몰면 세곡 약탈 */
+  convoy = false;
+  onSeized: (() => void) | null = null;
   label: string;
   visible = true;
   bob = rng.next() * 10;
@@ -166,6 +172,13 @@ export class VehicleSystem {
     ctx.player.providers.push((p) => this.gamaOffer(p));
   }
 
+  remove(v: Vehicle): void {
+    if (this.active === v) this.exit(true);
+    const i = this.list.indexOf(v);
+    if (i >= 0) this.list.splice(i, 1);
+    v.dispose();
+  }
+
   add(kind: VehicleKind, x: number, z: number, yaw: number, label?: string): Vehicle {
     const v = new Vehicle(this.ctx, kind, x, z, yaw, label);
     this.list.push(v);
@@ -214,7 +227,7 @@ export class VehicleSystem {
     const v = n.v;
     if (v.kind === 'boat' && !ctx.terrain.waterAt(v.pos.x, v.pos.z)) return null;
     const verb = v.kind === 'horse' ? '말에 오르기' : v.kind === 'oxcart' ? '달구지 몰기' : '나룻배 젓기';
-    return { key: 'F', text: verb, detail: v.owned ? '내 탈것' : v.driverNpc ? '몰던 사람을 끌어내린다 — 탈취' : v.law ? '포도청 군마 — 훔치면 큰 죄' : `${v.label} — 남의 것 (들키면 죄)` };
+    return { key: 'F', text: verb, detail: v.convoy ? '세곡 수레 — 빼앗으면 곧바로 4성' : v.owned ? '내 탈것' : v.driverNpc ? '몰던 사람을 끌어내린다 — 탈취' : v.law ? '포도청 군마 — 훔치면 큰 죄' : `${v.label} — 남의 것 (들키면 죄)` };
   }
 
   /** F 키 */
@@ -223,7 +236,7 @@ export class VehicleSystem {
     if (this.active) return false;
     const p = ctx.player;
     if (p.actor.hidden || p.actor.bound || p.hanging || p.traversing) return false;
-    const n = this.nearest(p.actor.pos, 2.6, (v) => v.kind !== 'gama');
+    const n = this.nearest(p.actor.pos, 2.6, (v) => v.kind !== 'gama' && !(v.kind === 'boat' && ctx.terrain.frozen));
     if (!n) return false;
     const v = n.v;
     if (v.kind === 'boat' && !ctx.terrain.waterAt(v.pos.x, v.pos.z)) return false;
@@ -236,7 +249,15 @@ export class VehicleSystem {
     const p = ctx.player;
     const a = p.actor;
     // 탈취
-    if (v.driverNpc) {
+    if (v.convoy) {
+      v.scripted = false;
+      v.route = null;
+      const cb = v.onSeized;
+      v.onSeized = null;
+      v.convoy = false;
+      v.owned = true;
+      cb?.();
+    } else if (v.driverNpc) {
       const d = v.driverNpc;
       this.dismountNpc(v);
       ctx.wanted.reportCrime(THEFT[v.kind], a.pos.clone(), { victim: d });
@@ -608,7 +629,7 @@ export class VehicleSystem {
     for (const v of this.list) {
       if (v === this.active) continue;
       const d = Math.hypot(v.pos.x - pp.x, v.pos.z - pp.z);
-      const vis = d < 260;
+      const vis = d < 260 && !(v.kind === 'boat' && ctx.terrain.frozen);
       if (vis !== v.visible) {
         v.visible = vis;
         v.rig.root.visible = vis;
@@ -616,6 +637,8 @@ export class VehicleSystem {
       // 가마 행차 이동
       if (v.procession && v.route && v.bearers) {
         this.followRoute(v, dt, 1.6);
+      } else if (v.scripted && v.route && v.routeI < v.route.length) {
+        this.followRoute(v, dt, v.scriptSpeed);
       } else if (v.kind === 'boat' && Math.abs(v.speed) > 0.01) {
         v.speed = damp(v.speed, 0, 1.2, dt);
         this.move(v, dt);

@@ -136,7 +136,7 @@ export class HanyangWorld {
     for (const b of this.bridges) {
       if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && yHint > b.y - 1.6) return b.y;
     }
-    return this.terrain.heightAt(x, z);
+    return this.terrain.floorAt(x, z);
   }
 
   addInteractable(i: Omit<Interactable, 'id'>): Interactable {

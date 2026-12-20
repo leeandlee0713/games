@@ -63,10 +63,13 @@ const Y_CHEST = 1.25;
 const HC = 1.585;
 const HR = 0.098;
 
-export type BodyType = 'male' | 'female' | 'male_stout';
+/** male_burly: 장정(경강 무뢰배) · male_big: 두목급 · male_huge: 거구 두목(마포패) */
+export type BodyType = 'male' | 'female' | 'male_stout' | 'male_burly' | 'male_big' | 'male_huge';
+const BODY_TYPES: readonly BodyType[] = ['male', 'female', 'male_stout', 'male_burly', 'male_big', 'male_huge'];
 
-export const BODY_HEIGHT: Record<BodyType, number> = { male: 1.68, female: 1.58, male_stout: 1.72 };
-const BODY_WIDTH: Record<BodyType, number> = { male: 1, female: 0.9, male_stout: 1.13 };
+export const BODY_HEIGHT: Record<BodyType, number> = { male: 1.68, female: 1.58, male_stout: 1.72, male_burly: 1.74, male_big: 1.83, male_huge: 1.85 };
+const BODY_WIDTH: Record<BodyType, number> = { male: 1, female: 0.9, male_stout: 1.13, male_burly: 1.12, male_big: 1.1, male_huge: 1.2 };
+const BODY_DEPTH: Record<BodyType, number> = { male: 1, female: 0.95, male_stout: 1.08, male_burly: 1.1, male_big: 1.08, male_huge: 1.16 };
 
 // ───────────────────────── 사양 해석 ─────────────────────────
 
@@ -86,6 +89,7 @@ export interface CharSpec {
 const DEFAULT_COLORS: Record<string, string> = {
   top: '#d8cfb8', bottom: '#cfc5ae', belt: '#6d5a40', legwrap: '#e8e2d2', shoes: '#8a6a3e',
   skin: '#d6a57c', hair: '#15120e', hat: '#1b1b1d', accent: '#b83227', stud: '#c9a54a', flag: '#c9a227',
+  band: '#f4f2ea', trim: '#d9b44a',
 };
 
 export function characterVariantCount(entry: AssetManifestEntry | undefined): number {
@@ -96,7 +100,7 @@ export function characterVariantCount(entry: AssetManifestEntry | undefined): nu
 
 export function resolveCharSpec(entry: AssetManifestEntry, variant = 0): CharSpec {
   const p = entry.procedural as Record<string, unknown>;
-  const body = (['male', 'female', 'male_stout'].includes(String(p.body)) ? p.body : 'male') as BodyType;
+  const body = (BODY_TYPES.includes(String(p.body) as BodyType) ? p.body : 'male') as BodyType;
   const colors: Record<string, string> = { ...DEFAULT_COLORS, ...((p.colors as Record<string, string>) ?? {}) };
   if (!(p.colors as Record<string, string> | undefined)?.sleeve) colors.sleeve = colors.top;
   let hat = typeof p.hat === 'string' ? p.hat : 'none';
@@ -273,9 +277,15 @@ function buildHead(cx: Ctx): void {
   mb.cylinder(0.042, 0.047, 0.13, 6, T(0, 1.47, 0), { color: skin, bone: BI.neck, noise: 0.02 });
 
   // 수염: 갓·초립·탕건 쓴 사내 (양반·별감·상인)
-  const autoBeard = spec.hat === 'heuknip' || spec.hat === 'choirip' || spec.hat === 'tangeon' || spec.outfit === 'cheollik';
+  const autoBeard = spec.hat === 'heuknip' || spec.hat === 'heuknip_worn' || spec.hat === 'choirip' || spec.hat === 'choirip_grand' || spec.hat === 'tangeon' || spec.outfit === 'cheollik';
   if (spec.body !== 'female' && (spec.beard ?? autoBeard)) {
     mb.cone(0.032, 0.075, 4, T(0, HC - 0.115, 0.07, Math.PI, 0, 0), { color: c.hair, bone: BI.head, noise: 0 });
+  }
+
+  if (spec.gear.includes('scar')) {
+    // 칼자국: 왼눈썹에서 뺨까지 비스듬한 흉터
+    mb.box(0.007, 0.085, 0.006, T(0.036, HC - 0.005, 0.093, -0.12, 0, 0.42), { color: '#b4685a', bone: BI.head, noise: 0 });
+    mb.box(0.005, 0.03, 0.005, T(0.05, HC - 0.012, 0.09, -0.12, 0, -0.9), { color: '#b4685a', bone: BI.head, noise: 0 });
   }
 
   // 머리카락
@@ -284,7 +294,7 @@ function buildHead(cx: Ctx): void {
   if (!coverAll) {
     mb.dome(HR + 0.01, 7, 3, T(0, HC - 0.004, -0.008, -0.28, 0, 0, 0.97, 1.1, 1.03), { color: c.hair, bone: BI.head, noise: 0.03 });
   }
-  if (spec.hair === 'sangtu' && (hat === 'none' || hat === 'suggeon' || hat === 'durumi')) {
+  if (spec.hair === 'sangtu' && (hat === 'none' || hat === 'suggeon' || hat === 'durumi' || hat === 'headband' || hat === 'headcloth')) {
     mb.cylinder(0.022, 0.03, 0.065, 6, T(0, HC + 0.12, -0.01), { color: c.hair, bone: BI.head, noise: 0 });
   }
   if (spec.hair === 'jjok' && hat !== 'jangot') {
@@ -302,14 +312,82 @@ function buildHat(cx: Ctx): void {
   const { mb, c, spec } = cx;
   const hc = c.hat;
   const H = BI.head;
+  const v0 = mb.vertexCount;
   switch (spec.hat) {
-    case 'heuknip': {
-      // 흑립(갓): 얇고 넓은 양태 + 원통 대우
-      mb.cylinder(0.24, 0.24, 0.008, 14, T(0, HC + 0.075, 0), { color: hc, bone: H, noise: 0.02 });
-      mb.cylinder(0.07, 0.082, 0.13, 10, T(0, HC + 0.075 + 0.065, 0), { color: hc, bone: H, noise: 0.02 });
+    case 'heuknip':
+    case 'heuknip_tilt':
+    case 'heuknip_worn': {
+      // 흑립(갓): 얇고 넓은 양태 + 원통 대우. worn = 해진 갓(테가 이지러지고 대우가 눌림)
+      const worn = spec.hat === 'heuknip_worn';
+      if (worn) {
+        mb.cylinder(0.225, 0.225, 0.008, 9, T(0, HC + 0.072, 0, 0.05, 0.3, -0.03), { color: hc, bone: H, noise: 0.08 });
+        mb.cylinder(0.068, 0.08, 0.115, 7, T(0.004, HC + 0.072 + 0.057, 0, 0, 0, 0.09), { color: shade(hc, 0.92), bone: H, noise: 0.08 });
+        // 찢어진 테 조각 (처진 자락)
+        mb.box(0.07, 0.006, 0.05, T(0.17, HC + 0.055, 0.11, 0.35, 0.6, -0.3), { color: shade(hc, 0.85), bone: H, noise: 0 });
+      } else {
+        mb.cylinder(0.24, 0.24, 0.008, 14, T(0, HC + 0.075, 0), { color: hc, bone: H, noise: 0.02 });
+        mb.cylinder(0.07, 0.082, 0.13, 10, T(0, HC + 0.075 + 0.065, 0), { color: hc, bone: H, noise: 0.02 });
+      }
       // 갓끈 (구슬끈)
       mb.box(0.008, 0.14, 0.008, T(0.07, HC - 0.02, 0.05, 0.25, 0, 0.1), { color: shade(c.accent, 0.8), bone: H, noise: 0 });
       mb.box(0.008, 0.14, 0.008, T(-0.07, HC - 0.02, 0.05, 0.25, 0, -0.1), { color: shade(c.accent, 0.8), bone: H, noise: 0 });
+      if (spec.hat === 'heuknip_tilt') {
+        // 왈자: 가슴까지 늘어진 호박 구슬 갓끈
+        for (const sx of [-1, 1]) {
+          for (let i = 0; i < 3; i++) mb.sphere(0.013, 4, 3, T(sx * (0.06 - i * 0.012), HC - 0.11 - i * 0.05, 0.085 + i * 0.012), { color: c.accent, bone: BI.neck, noise: 0 });
+        }
+      }
+      break;
+    }
+    case 'headcloth': {
+      // 수건 두건: 이마에 질끈 동여맨 무명 수건 + 앞 왼쪽 매듭과 꽁지
+      mb.cylinder(0.106, 0.104, 0.055, 8, T(0, HC + 0.03, -0.004, -0.14, 0, 0), { color: hc, bone: H, noise: 0.05 }, true);
+      mb.dome(HR + 0.006, 7, 2, T(0, HC + 0.03, -0.012, -0.2, 0, 0, 1, 0.75, 1.02), { color: shade(hc, 0.94), bone: H, noise: 0.05 });
+      mb.box(0.045, 0.04, 0.035, T(0.07, HC + 0.04, 0.08), { color: shade(hc, 0.85), bone: H, noise: 0 });
+      mb.box(0.03, 0.09, 0.012, T(0.095, HC + 0.0, 0.085, 0.2, 0.4, -0.5), { color: hc, bone: H, noise: 0.03 });
+      mb.box(0.03, 0.07, 0.012, T(0.06, HC + 0.08, 0.095, -0.2, 0.3, 0.6), { color: hc, bone: H, noise: 0.03 });
+      break;
+    }
+    case 'headband': {
+      // 석전 머리띠: 굵은 띠 + 뒤로 길게 날리는 두 꽁지 (멀리서도 편 구분)
+      const bc = c.band;
+      mb.cylinder(0.105, 0.103, 0.042, 8, T(0, HC + 0.035, -0.004, -0.12, 0, 0), { color: bc, bone: H, noise: 0.02 }, true);
+      mb.box(0.05, 0.045, 0.035, T(0, HC + 0.02, -0.108), { color: shade(bc, 0.9), bone: H, noise: 0 });
+      mb.box(0.04, 0.28, 0.012, T(0.03, HC - 0.11, -0.13, 0.35, 0, 0.18), { color: bc, bone: H, noise: 0.02 });
+      mb.box(0.04, 0.24, 0.012, T(-0.03, HC - 0.1, -0.125, 0.3, 0, -0.22), { color: bc, bone: H, noise: 0.02 });
+      break;
+    }
+    case 'heukgeon': {
+      // 흑건: 머리를 덮어 뒤로 늘어뜨린 검은 천 (검계 두목)
+      mb.dome(HR + 0.016, 7, 3, T(0, HC - 0.004, -0.012, -0.3, 0, 0, 1.0, 1.18, 1.06), { color: hc, bone: H, noise: 0.04 });
+      mb.box(0.15, 0.03, 0.1, T(0, HC + 0.105, -0.015, -0.1, 0, 0), { color: shade(hc, 0.85), bone: H, noise: 0 });
+      mb.box(0.17, 0.26, 0.025, T(0, HC - 0.1, -0.11, 0.18, 0, 0), { color: hc, bone: H, noise: 0.04 });
+      mb.box(0.1, 0.022, 0.012, T(0, HC + 0.035, 0.103), { color: '#3a0e0e', bone: H, noise: 0 });
+      break;
+    }
+    case 'choirip_grand': {
+      // 별감 두목: 큰 초립 + 대모관자 + 공작깃 + 금빛 구슬 갓끈
+      mb.cylinder(0.215, 0.215, 0.01, 14, T(0, HC + 0.078, 0), { color: hc, bone: H, noise: 0.04 });
+      mb.cylinder(0.062, 0.076, 0.12, 9, T(0, HC + 0.138, 0), { color: hc, bone: H, noise: 0.04 });
+      mb.cylinder(0.08, 0.08, 0.018, 9, T(0, HC + 0.09, 0), { color: c.accent, bone: H, noise: 0 }, true);
+      for (const sx of [-1, 1]) {
+        mb.cylinder(0.022, 0.022, 0.012, 7, T(sx * 0.1, HC + 0.005, 0.0, 0, 0, Math.PI / 2), { color: c.stud, bone: H, noise: 0.05 });
+        for (let i = 0; i < 4; i++) mb.sphere(0.012, 4, 3, T(sx * (0.07 - i * 0.012), HC - 0.07 - i * 0.055, 0.06 + i * 0.018), { color: c.accent, bone: i < 1 ? H : BI.neck, noise: 0 });
+      }
+      // 공작깃 두 대
+      for (const k of [0, 1]) {
+        mb.box(0.012, 0.32, 0.006, T(0.06 + k * 0.03, HC + 0.28, -0.06 - k * 0.02, -0.4, 0, -0.3 - k * 0.15), { color: '#2d5e4e', bone: H, noise: 0 });
+        mb.cylinder(0.026, 0.026, 0.006, 6, T(0.115 + k * 0.05, HC + 0.42 - k * 0.02, -0.13 - k * 0.02, Math.PI / 2 - 0.4, 0, 0), { color: '#2a4aa0', bone: H, noise: 0 });
+      }
+      break;
+    }
+    case 'nambawi': {
+      // 남바위: 귀를 덮는 겨울 털모자 (정수리 트임) + 털 테
+      mb.dome(HR + 0.018, 7, 3, T(0, HC - 0.006, -0.01, -0.2, 0, 0, 1.02, 1.05, 1.06), { color: hc, bone: H, noise: 0.04 });
+      mb.torus(0.105, 0.018, 3, 10, T(0, HC + 0.03, 0.005, Math.PI / 2 - 0.15, 0, 0), { color: c.accent, bone: H, noise: 0.06 });
+      for (const sx of [-1, 1]) mb.box(0.03, 0.13, 0.1, T(sx * 0.1, HC - 0.05, -0.01, 0, 0, sx * 0.06), { color: hc, bone: H, noise: 0.04 });
+      mb.box(0.17, 0.12, 0.03, T(0, HC - 0.07, -0.1, 0.12, 0, 0), { color: hc, bone: H, noise: 0.04 });
+      mb.sphere(0.028, 5, 3, T(0, HC + 0.11, -0.01), { color: c.flag, bone: H, noise: 0 });
       break;
     }
     case 'jeonlip': {
@@ -359,12 +437,20 @@ function buildHat(cx: Ctx): void {
       break;
     }
     case 'paraengi':
-    case 'paraengi_cotton': {
+    case 'paraengi_cotton':
+    case 'paraengi_cotton_big': {
       // 패랭이: 둥근 대오리 갓
       mb.cylinder(0.19, 0.19, 0.012, 12, T(0, HC + 0.07, 0), { color: hc, bone: H, noise: 0.05 });
       mb.dome(0.088, 7, 3, T(0, HC + 0.07, 0, 0, 0, 0, 1, 0.95, 1), { color: hc, bone: H, noise: 0.05 });
       if (spec.hat === 'paraengi_cotton') {
         for (const sx of [-1, 1]) mb.sphere(0.045, 5, 4, T(sx * 0.105, HC + 0.115, 0), { color: c.accent, bone: H, noise: 0.03 });
+      } else if (spec.hat === 'paraengi_cotton_big') {
+        // 접장: 큼직한 목화송이 다섯 (양옆 둘씩 + 앞)
+        for (const sx of [-1, 1]) {
+          mb.sphere(0.066, 6, 4, T(sx * 0.11, HC + 0.125, 0.02), { color: c.accent, bone: H, noise: 0.04 });
+          mb.sphere(0.05, 5, 4, T(sx * 0.1, HC + 0.12, -0.075), { color: c.accent, bone: H, noise: 0.04 });
+        }
+        mb.sphere(0.045, 5, 4, T(0, HC + 0.17, 0.06), { color: c.accent, bone: H, noise: 0.04 });
       }
       break;
     }
@@ -409,9 +495,17 @@ function buildHat(cx: Ctx): void {
     default:
       break;
   }
+  if (spec.hat === 'heuknip_tilt') {
+    // 비스듬히 젖혀 쓴 갓 (오른쪽·뒤로)
+    const pivot = new THREE.Vector3(0, HC + 0.06, 0);
+    const m = new THREE.Matrix4().makeTranslation(pivot.x, pivot.y, pivot.z)
+      .multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-0.12, 0, -0.24)))
+      .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z));
+    mb.transformRange(v0, mb.vertexCount, m);
+  }
 }
 
-type SleeveStyle = 'narrow' | 'wide' | 'flare' | 'armor';
+type SleeveStyle = 'narrow' | 'wide' | 'flare' | 'armor' | 'rolled' | 'bare' | 'padded';
 
 function buildArms(cx: Ctx, style: SleeveStyle, sleeveColor: string, cuffColor?: string): void {
   const { mb, c } = cx;
@@ -421,11 +515,21 @@ function buildArms(cx: Ctx, style: SleeveStyle, sleeveColor: string, cuffColor?:
     const hand = side > 0 ? BI.handL : BI.handR;
     const x = 0.19 * side;
     const wide = style === 'wide';
+    const pad = style === 'padded';
+    const upperC = style === 'bare' ? c.skin : sleeveColor;
+    const foreC = style === 'bare' || style === 'rolled' ? c.skin : sleeveColor;
     // 어깨 + 위팔
-    mb.sphere(0.058, 6, 4, T(x, 1.41, 0), { color: sleeveColor, bone: up, noise: 0.03 });
-    mb.cylinder(wide ? 0.06 : 0.052, wide ? 0.066 : 0.047, 0.29, 6, T(x, 1.275, 0), { color: sleeveColor, bone: up, noise: 0.04 });
+    mb.sphere(pad ? 0.072 : style === 'bare' ? 0.062 : 0.058, 6, 4, T(x, 1.41, 0), { color: upperC, bone: up, noise: 0.03 });
+    mb.cylinder(pad ? 0.07 : wide ? 0.06 : style === 'bare' ? 0.056 : 0.052, pad ? 0.064 : wide ? 0.066 : 0.047, 0.29, 6, T(x, 1.275, 0), { color: upperC, bone: up, noise: 0.04 });
     // 아래팔
-    mb.cylinder(0.046, 0.04, 0.25, 6, T(x, 1.005, 0), { color: sleeveColor, bone: lo, noise: 0.04 });
+    mb.cylinder(pad ? 0.062 : 0.046, pad ? 0.054 : 0.04, 0.25, 6, T(x, 1.005, 0), { color: foreC, bone: lo, noise: 0.04 });
+    if (style === 'rolled') {
+      // 팔꿈치 위로 걷어붙인 소매 뭉치
+      mb.cylinder(0.062, 0.064, 0.06, 6, T(x, 1.15, 0), { color: shade(sleeveColor, 0.9), bone: up, noise: 0.05 });
+    } else if (pad) {
+      // 솜 누빔 줄
+      for (const yy of [1.33, 1.2, 1.05, 0.95]) mb.cylinder(0.07, 0.07, 0.012, 6, T(x, yy, 0), { color: shade(sleeveColor, 0.72), bone: yy > 1.13 ? up : lo, noise: 0 }, true);
+    }
     if (style === 'wide') {
       // 도포의 넓은 소매 (아래로 처진 배래)
       mb.box(0.1, 0.3, 0.25, T(x, 0.99, -0.03), { color: sleeveColor, bone: lo, noise: 0.04, shadeBottom: 0.15 });
@@ -609,6 +713,70 @@ function buildOutfit(cx: Ctx): void {
       buildLegs(cx, 'boots', c.bottom);
       break;
     }
+    case 'kwaeja': {
+      // 쾌자: 화려한 소매 없는 긴 겉옷(옆트임) + 금빛 테두리 — 왈자 협객
+      jacketTorso(cx, c.sleeve, 0.9);
+      garment(cx, 0, () => mb.box(0.42, 0.08, 0.16, T(0, 1.42, 0), { color: c.top, bone: BI.chest, noise: 0.03 }));
+      garment(cx, 0.45, () => {
+        panel(cx, 0.3, 0.38, 1.45, 0.42, 0.125, 0.21, 0.02, c.top);
+        panel(cx, 0.3, 0.38, 1.45, 0.42, -0.125, -0.2, 0.02, c.top);
+        // 테두리 (앞자락 아랫단 + 가운데 여밈선)
+        mb.box(0.39, 0.03, 0.028, T(0, 0.44, 0.215), { color: c.trim, bone: BI.hips, noise: 0 });
+        mb.box(0.39, 0.03, 0.028, T(0, 0.44, -0.205), { color: c.trim, bone: BI.hips, noise: 0 });
+      });
+      garment(cx, 0, () => mb.box(0.024, 0.5, 0.026, T(0, 1.18, 0.15), { color: c.trim, bone: BI.chest, noise: 0 }));
+      collarV(cx, WHITE_COLLAR, 1.37);
+      buildArms(cx, 'narrow', c.sleeve, c.trim);
+      buildLegs(cx, 'baji', c.bottom);
+      garment(cx, 0.3, () => tube(cx, 0.17, 0.175, 0.78, 0.97, 8, c.bottom, BI.hips, { open: true, noise: 0.03 }));
+      break;
+    }
+    case 'short_jacket': {
+      // 경강 무뢰배: 허리 위 짧은 저고리 + 걷어붙인 소매 + 드러난 아래팔
+      jacketTorso(cx, c.top, 1.0, 0.172);
+      collarV(cx, shade(c.top, 0.7));
+      garment(cx, 0.3, () => tube(cx, 0.172, 0.178, 0.78, 1.02, 8, c.bottom, BI.hips, { open: true, noise: 0.03 }));
+      if (!hasSash && !hasJeondae) beltRing(cx, c.belt, 0.99, 0.18, 0.05);
+      buildArms(cx, 'rolled', c.top);
+      buildLegs(cx, 'baji', c.bottom);
+      break;
+    }
+    case 'open_vest': {
+      // 마포패 두목: 맨가슴 + 앞섶을 풀어헤친 조끼 + 맨팔
+      const sk = c.skin;
+      garment(cx, 0, () => {
+        tube(cx, 0.152, 0.185, 0.95, 1.455, 8, sk, BI.chest, { shadeBottom: 0.06 });
+        // 가슴·배 근육 덩이
+        for (const sx of [-1, 1]) mb.box(0.12, 0.09, 0.05, T(sx * 0.065, 1.33, 0.115, -0.1, 0, 0), { color: shade(sk, 0.96), bone: BI.chest, noise: 0.03 });
+        mb.sphere(0.12, 6, 4, T(0, 1.07, 0.06, 0, 0, 0, 1.25, 0.85, 1), { color: shade(sk, 0.98), bone: BI.spine, noise: 0.03 });
+        // 조끼: 등판 + 양옆 앞자락 (가운데가 벌어짐)
+        mb.box(0.4, 0.5, 0.03, T(0, 1.2, -0.135), { color: c.top, bone: BI.chest, noise: 0.04 });
+        for (const sx of [-1, 1]) {
+          mb.box(0.1, 0.5, 0.03, T(sx * 0.15, 1.2, 0.13, 0, sx * -0.5, 0), { color: c.top, bone: BI.chest, noise: 0.04 });
+          mb.box(0.03, 0.5, 0.2, T(sx * 0.2, 1.2, 0, 0, 0, 0), { color: c.top, bone: BI.chest, noise: 0.04 });
+          mb.box(0.11, 0.06, 0.25, T(sx * 0.15, 1.43, 0), { color: c.top, bone: BI.chest, noise: 0.03 });
+        }
+      });
+      garment(cx, 0.3, () => tube(cx, 0.19, 0.19, 0.78, 1.0, 8, c.bottom, BI.hips, { open: true, noise: 0.03 }));
+      if (!hasSash && !hasJeondae) beltRing(cx, c.belt, 0.97, 0.195, 0.06);
+      buildArms(cx, 'bare', c.top);
+      buildLegs(cx, 'baji', c.bottom);
+      break;
+    }
+    case 'padded': {
+      // 솜옷: 두툼한 누비 저고리·바지 (채빙 인부)
+      garment(cx, 0, () => {
+        tube(cx, 0.168, 0.2, 0.86, 1.455, 8, c.top, BI.chest, { shadeBottom: 0.1 });
+        mb.box(0.47, 0.09, 0.18, T(0, 1.41, 0), { color: c.top, bone: BI.chest, noise: 0.03 });
+        for (const yy of [1.3, 1.16, 1.02]) tube(cx, 0.182 + (1.3 - yy) * 0.06, 0.182 + (1.3 - yy) * 0.06, yy - 0.006, yy + 0.006, 8, shade(c.top, 0.72), BI.chest, { open: true, noise: 0 });
+      });
+      collarV(cx, shade(c.top, 1.2));
+      garment(cx, 0.3, () => tube(cx, 0.2, 0.205, 0.74, 0.95, 8, c.bottom, BI.hips, { open: true, noise: 0.03 }));
+      if (!hasSash && !hasJeondae) beltRing(cx, c.belt, 0.92, 0.205, 0.05);
+      buildArms(cx, 'padded', c.top);
+      buildLegs(cx, 'baji', c.bottom);
+      break;
+    }
     case 'jeogori_baji':
     default: {
       jacketTorso(cx, c.top, 0.9);
@@ -677,6 +845,58 @@ function buildGear(cx: Ctx): void {
     mb.box(0.012, 0.42, 0.3, T(-0.06, 2.02, -0.36), { color: c.flag, bone: BI.chest, noise: 0.04 });
     mb.box(0.014, 0.05, 0.31, T(-0.06, 2.25, -0.36), { color: shade(c.flag, 0.7), bone: BI.chest, noise: 0 });
   }
+  if (g.has('cross_band')) {
+    // 석전 어깨띠: 오른어깨→왼허리 대각 띠 (앞뒤) — 멀리서 편 구분
+    const bc = c.band;
+    const zf = spec.outfit === 'padded' ? 0.15 : 0.13;
+    garment(cx, 0, () => {
+      mb.box(0.06, 0.56, 0.014, T(0.0, 1.2, zf, -0.05, 0, 0.62), { color: bc, bone: BI.chest, noise: 0.02 });
+      mb.box(0.06, 0.56, 0.014, T(0.0, 1.2, -zf, 0.05, 0, -0.62), { color: bc, bone: BI.chest, noise: 0.02 });
+      mb.box(0.03, 0.06, 0.24, T(-0.16, 1.4, 0), { color: bc, bone: BI.chest, noise: 0 });
+    });
+  }
+  if (g.has('bundle')) {
+    // 봇짐: 등에 멘 무명 보따리 + 앞가슴 매듭
+    mb.box(0.32, 0.26, 0.17, T(0, 1.2, -0.23, -0.06, 0, 0), { color: '#d9cfb4', bone: BI.chest, noise: 0.07, shadeBottom: 0.2 });
+    mb.box(0.08, 0.06, 0.06, T(0, 1.34, -0.14), { color: '#bfb393', bone: BI.chest, noise: 0 });
+    for (const sx of [-1, 1]) mb.box(0.025, 0.36, 0.012, T(sx * 0.09, 1.3, 0.13, -0.1, 0, sx * 0.35), { color: '#bfb393', bone: BI.chest, noise: 0 });
+  }
+  if (g.has('staff_back')) {
+    // 물미장: 등 뒤에 비스듬히 멘 긴 지팡이 (쇠물미)
+    mb.cylinder(0.018, 0.022, 1.55, 5, T(0.02, 1.15, -0.2, 0, 0, 0.42), { color: WOOD_DARK, bone: BI.chest, noise: 0.04 });
+    mb.cone(0.024, 0.09, 4, T(0.02 + Math.sin(0.42) * 0.82, 1.15 - Math.cos(0.42) * 0.82, -0.2, Math.PI, 0, 0.42), { color: '#6a6a66', bone: BI.chest, noise: 0 });
+    mb.sphere(0.035, 5, 3, T(0.02 - Math.sin(0.42) * 0.78, 1.15 + Math.cos(0.42) * 0.78, -0.2), { color: c.accent, bone: BI.chest, noise: 0.03 });
+  }
+  if (g.has('ice_pick')) {
+    // 얼음 끌(쇠꼬챙이 달린 자루) — 허리 오른쪽에 꽂음
+    mb.cylinder(0.016, 0.018, 0.62, 5, T(-0.2, 0.78, 0.05, 0.15, 0, -0.08), { color: WOOD, bone: BI.hips, noise: 0.04 });
+    mb.cone(0.022, 0.16, 4, T(-0.21, 0.42, 0.1, Math.PI + 0.15, 0, -0.08), { color: '#7a7a78', bone: BI.hips, noise: 0 });
+    mb.box(0.1, 0.02, 0.02, T(-0.19, 1.08, 0.0, 0, 0, 0.1), { color: '#7a7a78', bone: BI.hips, noise: 0 });
+  }
+  if (g.has('mapae')) {
+    // 마패: 허리춤의 둥근 구리 패 + 끈
+    garment(cx, 0.3, () => {
+      mb.cylinder(0.045, 0.045, 0.012, 8, T(0.15, 0.86, 0.15, Math.PI / 2, 0, 0.2), { color: '#a07a3a', bone: BI.hips, noise: 0.03 });
+      mb.box(0.008, 0.1, 0.008, T(0.14, 0.94, 0.15), { color: '#8a2a22', bone: BI.hips, noise: 0 });
+    });
+  }
+  if (g.has('patches')) {
+    // 해진 도포의 기운 자국
+    garment(cx, 0.5, () => {
+      mb.box(0.09, 0.08, 0.01, T(0.12, 0.62, 0.22, -0.15, 0.3, 0), { color: shade(c.bottom, 0.78), bone: BI.hips, noise: 0.02 });
+      mb.box(0.07, 0.1, 0.01, T(-0.16, 0.42, -0.2, 0.15, 2.7, 0), { color: shade(c.bottom, 0.85), bone: BI.hips, noise: 0.02 });
+    });
+    mb.box(0.06, 0.07, 0.01, T(0.19, 1.02, -0.13, 0, 0.6, 0), { color: shade(c.top, 0.8), bone: BI.armL_lo, noise: 0 });
+  }
+  if (g.has('gold_trim')) {
+    // 금빛 선단: 소맷부리·치맛단·허리·깃
+    for (const side of [1, -1]) mb.cylinder(0.088, 0.088, 0.03, 6, T(0.19 * side, 0.885, 0), { color: c.trim, bone: side > 0 ? BI.armL_lo : BI.armR_lo, noise: 0 }, true);
+    garment(cx, 0.5, () => pleatedSkirt(cx, 0.325, 0.335, 0.235, 0.27, 16, c.trim));
+    garment(cx, 0, () => mb.box(0.03, 0.2, 0.014, T(-0.03, 1.36, 0.126, -0.08, 0, -0.55), { color: c.trim, bone: BI.chest, noise: 0 }));
+    garment(cx, 0, () => {
+      for (const zs of [1, -1]) mb.cylinder(0.04, 0.04, 0.008, 8, T(0, 1.27, zs * 0.128, Math.PI / 2, 0, 0), { color: c.trim, bone: BI.chest, noise: 0 });
+    });
+  }
   if (g.has('pouch')) {
     // 약통·탄약 주머니
     mb.box(0.1, 0.09, 0.05, T(-0.17, 0.9, 0.08, 0, 0.5, 0), { color: '#5a4028', bone: BI.hips, noise: 0.04 });
@@ -704,7 +924,7 @@ function buildCharacterGeometry(spec: CharSpec): THREE.BufferGeometry {
   patchWeights(geo, cx.marks);
   const s = BODY_HEIGHT[spec.body] / 1.68;
   const w = BODY_WIDTH[spec.body];
-  geo.scale(s * w, s, s * (spec.body === 'male_stout' ? 1.08 : spec.body === 'female' ? 0.95 : 1));
+  geo.scale(s * w, s, s * BODY_DEPTH[spec.body]);
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   geo.userData.shared = true;
@@ -716,7 +936,7 @@ export function buildCharacterTemplate(entry: AssetManifestEntry, variant = 0): 
   const geo = buildCharacterGeometry(spec);
   const s = BODY_HEIGHT[spec.body] / 1.68;
   const w = BODY_WIDTH[spec.body];
-  const zs = spec.body === 'male_stout' ? 1.08 : spec.body === 'female' ? 0.95 : 1;
+  const zs = BODY_DEPTH[spec.body];
 
   const bones: THREE.Bone[] = BONE_NAMES.map((n) => {
     const b = new THREE.Bone();
@@ -730,7 +950,7 @@ export function buildCharacterTemplate(entry: AssetManifestEntry, variant = 0): 
     bones[i].position.set((r[0] - pr[0]) * s * w, (r[1] - pr[1]) * s, (r[2] - pr[2]) * s * zs);
     if (p >= 0) bones[p].add(bones[i]);
   }
-  const mesh = new THREE.SkinnedMesh(geo, MAT.standard);
+  const mesh = new THREE.SkinnedMesh(geo, MAT.character);
   mesh.name = 'body';
   mesh.castShadow = true;
   mesh.receiveShadow = false;
@@ -770,30 +990,70 @@ function buildImpostorGeometry(spec: CharSpec): THREE.BufferGeometry {
   if (spec.outfit === 'durumagi') mb.cylinder(0.178, 0.285, 0.86, 6, T(0, 0.63, 0, 0, 0, 0, 1, 1, 0.8), o(c.bottom), true);
   if (spec.outfit === 'cheollik') mb.cylinder(0.17, 0.33, 0.77, 6, T(0, 0.63, 0, 0, 0, 0, 1, 1, 0.8), o(c.bottom), true);
   if (spec.outfit === 'dujeonggap') mb.cylinder(0.2, 0.28, 0.5, 6, T(0, 0.72, 0, 0, 0, 0, 1, 1, 0.8), o(c.top), true);
-  if (spec.outfit === 'jeonbok') {
-    mb.box(0.32, 0.95, 0.03, T(0, 0.96, 0.15), o(c.top));
-    mb.box(0.32, 0.95, 0.03, T(0, 0.96, -0.15), o(c.top));
+  const vestLike = spec.outfit === 'jeonbok' || spec.outfit === 'kwaeja';
+  if (vestLike) {
+    const yb = spec.outfit === 'kwaeja' ? 0.92 : 0.96;
+    mb.box(0.32, 0.95 + (0.96 - yb) * 2, 0.03, T(0, yb, 0.15), o(c.top));
+    mb.box(0.32, 0.95 + (0.96 - yb) * 2, 0.03, T(0, yb, -0.15), o(c.top));
+    if (spec.outfit === 'kwaeja') mb.box(0.33, 0.04, 0.33, T(0, 0.45, 0), o(c.trim));
   }
   // 몸통
-  const torsoC = spec.outfit === 'jeonbok' ? c.sleeve : c.top;
-  const y0 = spec.outfit === 'jeogori_chima' ? 1.18 : 0.9;
-  mb.cylinder(0.15, 0.175, 1.455 - y0, 6, T(0, (1.455 + y0) / 2, 0, 0, 0, 0, 1, 1, 0.72), o(torsoC), true);
-  mb.box(0.42, 0.07, 0.15, T(0, 1.42, 0), o(torsoC));
-  if (!robe && spec.outfit !== 'dujeonggap') mb.box(0.37, 0.05, 0.27, T(0, 0.95, 0), o(spec.gear.includes('jeondae') || spec.gear.includes('sash') ? c.belt : c.belt));
+  const pad = spec.outfit === 'padded';
+  const torsoC = vestLike ? c.sleeve : spec.outfit === 'open_vest' ? c.skin : c.top;
+  const y0 = spec.outfit === 'jeogori_chima' ? 1.18 : spec.outfit === 'short_jacket' || spec.outfit === 'open_vest' ? 0.98 : 0.9;
+  mb.cylinder(pad ? 0.17 : 0.15, pad ? 0.2 : 0.175, 1.455 - y0, 6, T(0, (1.455 + y0) / 2, 0, 0, 0, 0, 1, 1, 0.72), o(torsoC), true);
+  mb.box(pad ? 0.47 : 0.42, 0.07, pad ? 0.18 : 0.15, T(0, 1.42, 0), o(spec.outfit === 'open_vest' ? c.top : torsoC));
+  if (spec.outfit === 'open_vest') {
+    mb.box(0.4, 0.5, 0.03, T(0, 1.2, -0.135), o(c.top));
+    for (const sx of [-1, 1]) mb.box(0.1, 0.5, 0.03, T(sx * 0.15, 1.2, 0.13), o(c.top));
+  }
+  if (!robe && spec.outfit !== 'dujeonggap') mb.box(0.37, 0.05, 0.27, T(0, 0.95, 0), o(c.belt));
   // 팔
-  const sleeveC = spec.outfit === 'jeonbok' ? c.sleeve : c.top;
-  const sw = spec.outfit === 'dopo' ? 0.13 : 0.09;
-  for (const sx of [-1, 1]) mb.box(sw, 0.62, spec.outfit === 'dopo' ? 0.2 : 0.1, T(sx * 0.2, 1.11, 0), o(sleeveC));
+  const sleeveC = vestLike ? c.sleeve : spec.outfit === 'open_vest' ? c.skin : c.top;
+  const sw = spec.outfit === 'dopo' ? 0.13 : pad ? 0.12 : 0.09;
+  for (const sx of [-1, 1]) {
+    if (spec.outfit === 'short_jacket') {
+      mb.box(sw, 0.3, 0.1, T(sx * 0.2, 1.27, 0), o(sleeveC));
+      mb.box(0.08, 0.32, 0.08, T(sx * 0.2, 0.96, 0), o(c.skin));
+    } else mb.box(sw, 0.62, spec.outfit === 'dopo' ? 0.2 : pad ? 0.12 : 0.1, T(sx * 0.2, 1.11, 0), o(sleeveC));
+  }
   // 머리 (목까지 늘린 구)
   mb.sphere(HR, 5, 3, T(0, HC - 0.02, 0, 0, 0, 0, 0.94, 1.3, 1), o(c.skin));
-  if (spec.hat === 'none' || spec.hat === 'tangeon' || (spec.hat === 'suggeon' && spec.body !== 'female')) mb.dome(HR + 0.006, 5, 2, T(0, HC - 0.004, -0.008, -0.28, 0, 0), o(c.hair));
+  if (spec.hat === 'none' || spec.hat === 'tangeon' || spec.hat === 'headband' || spec.hat === 'headcloth' || (spec.hat === 'suggeon' && spec.body !== 'female')) mb.dome(HR + 0.006, 5, 2, T(0, HC - 0.004, -0.008, -0.28, 0, 0), o(c.hair));
   if (spec.hair === 'teure') mb.cylinder(0.13, 0.13, 0.08, 6, T(0, HC + 0.09, -0.01), o(c.hair));
   // 쓰개
   const hc = c.hat;
   switch (spec.hat) {
     case 'heuknip':
+    case 'heuknip_worn':
       mb.cylinder(0.24, 0.24, 0.01, 8, T(0, HC + 0.075, 0), o(hc));
       mb.cylinder(0.07, 0.082, 0.13, 5, T(0, HC + 0.14, 0), o(hc));
+      break;
+    case 'heuknip_tilt':
+      mb.cylinder(0.24, 0.24, 0.01, 8, T(0.012, HC + 0.072, 0, -0.12, 0, -0.24), o(hc));
+      mb.cylinder(0.07, 0.082, 0.13, 5, T(0.045, HC + 0.135, -0.008, -0.12, 0, -0.24), o(hc));
+      break;
+    case 'headcloth':
+      mb.cylinder(0.108, 0.108, 0.06, 6, T(0, HC + 0.03, 0), o(hc), true);
+      mb.box(0.05, 0.05, 0.04, T(0.07, HC + 0.04, 0.08), o(hc));
+      break;
+    case 'headband':
+      mb.cylinder(0.108, 0.108, 0.045, 6, T(0, HC + 0.035, 0), o(c.band), true);
+      mb.box(0.06, 0.26, 0.02, T(0, HC - 0.1, -0.13, 0.32, 0, 0), o(c.band));
+      break;
+    case 'heukgeon':
+      mb.dome(HR + 0.016, 5, 2, T(0, HC - 0.004, -0.012, -0.3, 0, 0, 1, 1.18, 1.06), o(hc));
+      mb.box(0.17, 0.26, 0.03, T(0, HC - 0.1, -0.11, 0.18, 0, 0), o(hc));
+      break;
+    case 'choirip_grand':
+      mb.cylinder(0.215, 0.215, 0.012, 8, T(0, HC + 0.078, 0), o(hc));
+      mb.cylinder(0.062, 0.076, 0.12, 5, T(0, HC + 0.138, 0), o(hc));
+      mb.box(0.014, 0.32, 0.01, T(0.08, HC + 0.28, -0.07, -0.4, 0, -0.35), o('#2d5e4e'));
+      break;
+    case 'nambawi':
+      mb.dome(HR + 0.018, 5, 2, T(0, HC - 0.006, -0.01, -0.2, 0, 0, 1.02, 1.05, 1.06), o(hc));
+      mb.cylinder(0.12, 0.12, 0.035, 6, T(0, HC + 0.03, 0), o(c.accent), true);
+      mb.box(0.22, 0.13, 0.12, T(0, HC - 0.05, -0.03), o(hc));
       break;
     case 'jeonlip':
       mb.cylinder(0.21, 0.21, 0.014, 8, T(0, HC + 0.04, 0), o(hc));
@@ -817,9 +1077,14 @@ function buildImpostorGeometry(spec: CharSpec): THREE.BufferGeometry {
       break;
     case 'paraengi':
     case 'paraengi_cotton':
+    case 'paraengi_cotton_big':
       mb.cylinder(0.19, 0.19, 0.012, 8, T(0, HC + 0.07, 0), o(hc));
       mb.dome(0.088, 5, 2, T(0, HC + 0.07, 0), o(hc));
       if (spec.hat === 'paraengi_cotton') for (const sx of [-1, 1]) mb.sphere(0.05, 3, 2, T(sx * 0.105, HC + 0.115, 0), o(c.accent));
+      if (spec.hat === 'paraengi_cotton_big') {
+        for (const sx of [-1, 1]) mb.sphere(0.07, 4, 2, T(sx * 0.11, HC + 0.125, -0.02), o(c.accent));
+        mb.sphere(0.05, 3, 2, T(0, HC + 0.17, 0.06), o(c.accent));
+      }
       break;
     case 'suggeon':
       mb.box(0.2, 0.05, 0.2, T(0, HC + 0.03, 0), o(hc));
@@ -848,11 +1113,18 @@ function buildImpostorGeometry(spec: CharSpec): THREE.BufferGeometry {
     mb.box(0.012, 0.42, 0.3, T(-0.06, 2.02, -0.36), o(c.flag));
   }
   if (spec.gear.includes('quiver')) mb.box(0.09, 0.55, 0.09, T(0.06, 1.2, -0.18, 0, 0, -0.35), o('#5a3a22'));
+  if (spec.gear.includes('cross_band')) {
+    mb.box(0.07, 0.56, 0.02, T(0, 1.2, pad ? 0.155 : 0.135, 0, 0, 0.62), o(c.band));
+    mb.box(0.07, 0.56, 0.02, T(0, 1.2, pad ? -0.155 : -0.135, 0, 0, -0.62), o(c.band));
+  }
+  if (spec.gear.includes('bundle')) mb.box(0.32, 0.26, 0.17, T(0, 1.2, -0.23), o('#d9cfb4'));
+  if (spec.gear.includes('staff_back')) mb.box(0.04, 1.55, 0.04, T(0.02, 1.15, -0.2, 0, 0, 0.42), o(WOOD_DARK));
+  if (spec.gear.includes('gold_trim')) mb.cylinder(0.335, 0.335, 0.04, 6, T(0, 0.25, 0, 0, 0, 0, 1, 1, 0.8), o(c.trim), true);
   if (spec.gear.includes('patch')) mb.box(0.13, 0.13, 0.01, T(0, 1.27, spec.outfit === 'jeonbok' ? 0.17 : 0.125), o('#ece6d6'));
 
   const geo = mb.build();
   const s = BODY_HEIGHT[spec.body] / 1.68;
-  geo.scale(s * BODY_WIDTH[spec.body], s, s);
+  geo.scale(s * BODY_WIDTH[spec.body], s, s * BODY_DEPTH[spec.body]);
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   geo.userData.shared = true;
@@ -903,7 +1175,7 @@ export class CharacterFactory {
     let r = this.impostors.get(key);
     if (!r) {
       const spec = resolveCharSpec(entry, v);
-      r = { geometry: buildImpostorGeometry(spec), material: MAT.standard, height: BODY_HEIGHT[spec.body] };
+      r = { geometry: buildImpostorGeometry(spec), material: MAT.character, height: BODY_HEIGHT[spec.body] };
       this.impostors.set(key, r);
     }
     return r;

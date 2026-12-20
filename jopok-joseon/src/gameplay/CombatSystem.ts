@@ -129,7 +129,7 @@ export class CombatSystem {
       if (Math.abs(b.pos.y - a.pos.y) > 1.6) return;
       if (d - b.radius > reach) return;
       if (a.kind === 'npc' && b.kind === 'npc' && b.id !== a.targetId) return;
-      if (a.kind === 'npc' && b.kind === 'player' && a.faction === 'citizen' && a.targetId !== b.id) return;
+      if (a.kind === 'npc' && b.kind === 'player' && a.faction !== 'law' && a.targetId !== b.id) return;
       const ang = Math.abs(angleDiff(yawTo(a.pos.x, a.pos.z, b.pos.x, b.pos.z), fwdYaw));
       if (ang > halfArc && d > 0.9) return;
       // 쓰러진 대상은 강공격·찌르기만
@@ -345,6 +345,8 @@ export class CombatSystem {
     const def = b.def;
     if (!def) return;
     const ctx = this.ctx;
+    if (b.faction === 'player') return;
+    const lawless = ctx.events.lawless(b.pos.x, b.pos.z);
     const killed = result === 'killed';
     const ko = result === 'ko';
     let crime: string;
@@ -352,13 +354,15 @@ export class CombatSystem {
     if (def.faction === 'law') {
       if (army) crime = killed ? 'murder_soldier' : 'assault_soldier';
       else crime = killed ? 'murder_police' : ko ? 'knockout_police' : 'assault_police';
-    } else if (def.faction === 'byeolgam') {
+    } else if (b.faction === 'byeolgam') {
+      if (b.targetId >= 0 && !killed) return;
       crime = killed ? 'murder_citizen' : 'byeolgam_assault';
     } else if (def.social === 'yangban') {
       crime = killed ? 'murder_yangban' : ko ? 'knockout_citizen' : 'assault_yangban';
     } else {
       // 먼저 덤빈 왈패·검계에게 맞서는 것은 정당방위 (살인만 범죄)
-      const selfDefense = (def.faction === 'geomgye' || def.faction === 'bounty') && b.targetId >= 0;
+      const gangF = b.faction === 'geomgye' || b.faction === 'bounty' || b.faction === 'mapo' || b.faction === 'busang';
+      const selfDefense = (gangF && b.targetId >= 0) || (lawless && !killed);
       if (selfDefense && !killed) return;
       crime = killed ? 'murder_citizen' : ko ? 'knockout_citizen' : 'assault_citizen';
     }

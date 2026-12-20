@@ -1,5 +1,5 @@
 import type { HanyangMapData, Vec2T, BlockDef, LandmarkType } from '../core/types';
-import type { BlipKind, HudBlip, HudSnapshot } from './HudTypes';
+import type { BlipKind, HudBlip, HudSnapshot, HudTurf } from './HudTypes';
 
 /**
  * 고지도(古地圖) 풍 미니맵과 전체 지도.
@@ -14,13 +14,15 @@ const SEAL_L = '#e0412f';
 const INDIGO = '#25405c';
 const HANJI = '#f4ecd8';
 const PLUM = '#7a3a64';
+const JADE = '#3f6b4a';
+const GOLD = '#c9a046';
 const F_HANJA = '"Noto Serif KR", "Noto Serif CJK KR", "Source Han Serif K", "Batang", serif';
 const F_BODY = '"Gowun Batang", "Noto Serif KR", "Batang", serif';
 
 /** 미니맵이 보여 주는 반경 (m) */
 export const MINI_RADIUS_M = 110;
 /** 미니맵 바깥에 있어도 테두리에 붙여 보여 줄 블립 */
-const RIM_KINDS = new Set<BlipKind>(['law', 'damo', 'army', 'cavalry', 'bounty', 'podocheong', 'hyeminseo', 'jumak', 'market']);
+const RIM_KINDS = new Set<BlipKind>(['law', 'damo', 'army', 'cavalry', 'bounty', 'podocheong', 'hyeminseo', 'jumak', 'market', 'event', 'stronghold', 'hideout']);
 /** 지도에 덜 중요하게 (먼저, 흐리게) 그리는 블립 */
 const LOW_KINDS = new Set<BlipKind>(['stones', 'pickup', 'clothesline', 'vehicle']);
 
@@ -56,7 +58,14 @@ function ctx2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
   return ctx;
 }
 
-/** 블립 하나를 화면 좌표 (x, y)에 그림. g = 크기 배율 (200px 미니맵 기준 1) */
+/** M3: 지도 위 세력 구역 바탕 농도 (미니맵·사전 렌더 / 전체 지도에서 더 얹는 양) */
+const TURF_WASH_MINI = 0.18;
+const TURF_WASH_FULL_EXTRA = 0.09;
+
+/**
+ * 블립 하나를 화면 좌표 (x, y)에 그림. g = 크기 배율 (200px 미니맵 기준 1)
+ * color: 세력색 등 덧칠 색 (없으면 종류 기본색), pulse: 0~1 맥동 위상 (돌발 사건 고리)
+ */
 export function drawBlipGlyph(
   ctx: CanvasRenderingContext2D,
   kind: BlipKind,
@@ -65,10 +74,12 @@ export function drawBlipGlyph(
   g: number,
   alert: boolean,
   flash: boolean,
+  color?: string,
+  pulse = 0,
 ): void {
   ctx.save();
   ctx.translate(x, y);
-  const lawCol = alert ? (flash ? SEAL_L : SEAL) : INDIGO;
+  const lawCol = alert ? (flash ? SEAL_L : SEAL) : color ?? INDIGO;
   ctx.lineJoin = 'round';
   ctx.lineWidth = 1.1 * g;
   ctx.strokeStyle = HANJI;
@@ -126,14 +137,14 @@ export function drawBlipGlyph(
     case 'citizen': {
       ctx.beginPath();
       ctx.arc(0, 0, 1.9 * g, 0, TAU);
-      ctx.fillStyle = 'rgba(58, 50, 42, 0.72)';
+      ctx.fillStyle = color ?? 'rgba(58, 50, 42, 0.72)';
       ctx.fill();
       break;
     }
     case 'merchant': {
       ctx.beginPath();
       ctx.arc(0, 0, 2.4 * g, 0, TAU);
-      ctx.fillStyle = '#b08a3e';
+      ctx.fillStyle = color ?? '#b08a3e';
       ctx.fill();
       ctx.lineWidth = 0.8 * g;
       ctx.strokeStyle = INK;
@@ -152,7 +163,7 @@ export function drawBlipGlyph(
       ctx.lineTo(-r, r);
       ctx.stroke();
       ctx.lineWidth = 1.9 * g;
-      ctx.strokeStyle = alert && flash ? SEAL_L : '#5c1510';
+      ctx.strokeStyle = alert && flash ? SEAL_L : color ?? '#5c1510';
       ctx.stroke();
       break;
     }
@@ -254,7 +265,7 @@ export function drawBlipGlyph(
       ctx.beginPath();
       if (spec.square) ctx.rect(-r, -r, r * 2, r * 2);
       else ctx.arc(0, 0, r, 0, TAU);
-      ctx.fillStyle = alert && flash ? SEAL_L : spec.fill;
+      ctx.fillStyle = alert && flash ? SEAL_L : color ?? spec.fill;
       ctx.fill();
       ctx.lineWidth = 0.9 * g;
       ctx.strokeStyle = spec.ring;
@@ -262,6 +273,109 @@ export function drawBlipGlyph(
       ctx.fillStyle = spec.ink;
       ctx.font = `700 ${r * 1.32}px ${F_HANJA}`;
       ctx.fillText(spec.ch, 0, 0.35 * g);
+      break;
+    }
+    case 'stronghold': {
+      // 세력 깃발: 깃대 + 제비꼬리 기폭 (세력색)
+      const px0 = -2.6 * g;
+      const top = -6.4 * g;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(px0, 5.4 * g);
+      ctx.lineTo(px0, top);
+      ctx.lineWidth = 3 * g;
+      ctx.strokeStyle = HANJI;
+      ctx.stroke();
+      ctx.lineWidth = 1.3 * g;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px0, top);
+      ctx.lineTo(6 * g, top);
+      ctx.lineTo(3.6 * g, top + 2.9 * g);
+      ctx.lineTo(6 * g, top + 5.8 * g);
+      ctx.lineTo(px0, top + 5.8 * g);
+      ctx.closePath();
+      ctx.lineWidth = 2.4 * g;
+      ctx.strokeStyle = HANJI;
+      ctx.stroke();
+      ctx.fillStyle = alert && flash ? SEAL_L : color ?? SEAL;
+      ctx.fill();
+      ctx.lineWidth = 0.8 * g;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(px0, 5.4 * g, 1.6 * g, 0, TAU);
+      ctx.fillStyle = INK;
+      ctx.fill();
+      break;
+    }
+    case 'hideout': {
+      // 작은 초가 + 확인 표시
+      const r = 4.6 * g;
+      ctx.beginPath();
+      ctx.moveTo(-r, -0.05 * r);
+      ctx.lineTo(0, -r);
+      ctx.lineTo(r, -0.05 * r);
+      ctx.lineTo(r * 0.78, -0.05 * r);
+      ctx.lineTo(r * 0.78, r);
+      ctx.lineTo(-r * 0.78, r);
+      ctx.lineTo(-r * 0.78, -0.05 * r);
+      ctx.closePath();
+      ctx.lineWidth = 2.4 * g;
+      ctx.strokeStyle = HANJI;
+      ctx.stroke();
+      ctx.fillStyle = color ?? HANJI;
+      ctx.fill();
+      ctx.lineWidth = 0.95 * g;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-0.42 * r, 0.42 * r);
+      ctx.lineTo(-0.1 * r, 0.74 * r);
+      ctx.lineTo(0.46 * r, 0.1 * r);
+      ctx.lineWidth = 1.5 * g;
+      ctx.strokeStyle = JADE;
+      ctx.stroke();
+      break;
+    }
+    case 'event': {
+      // 맥동하는 붉은 고리 + 事
+      const r = 5.2 * g;
+      const p = pulse - Math.floor(pulse);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * (1.05 + p * 0.95), 0, TAU);
+      ctx.lineWidth = 1.6 * g * (1 - p * 0.6);
+      ctx.strokeStyle = `rgba(224, 65, 47, ${(0.9 * (1 - p)).toFixed(3)})`;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.fillStyle = color ?? SEAL;
+      ctx.fill();
+      ctx.lineWidth = 1.1 * g;
+      ctx.strokeStyle = HANJI;
+      ctx.stroke();
+      ctx.fillStyle = HANJI;
+      ctx.font = `700 ${r * 1.25}px ${F_HANJA}`;
+      ctx.fillText('事', 0, 0.35 * g);
+      break;
+    }
+    case 'ally': {
+      // 아군 조직원: 세력색 점 + 옥색 바깥 고리
+      const r = 3.1 * g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 1.5 * g, 0, TAU);
+      ctx.lineWidth = 1.2 * g;
+      ctx.strokeStyle = alert && flash ? SEAL_L : '#6fae7a';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.fillStyle = color ?? JADE;
+      ctx.fill();
+      ctx.lineWidth = 1 * g;
+      ctx.strokeStyle = HANJI;
+      ctx.stroke();
       break;
     }
     case 'podocheong': {
@@ -366,6 +480,10 @@ export class JoseonMinimap {
   private time = 0;
   private dpr = 1;
   private observers: ResizeObserver[] = [];
+  /** 지도 바탕 중 구역 색보다 아래층 (종이·산·구획) — 한 번만 그림 */
+  private under: HTMLCanvasElement | null = null;
+  private turfs: HudTurf[] = [];
+  private legendTurfs: HTMLDivElement | null = null;
 
   constructor(map: HanyangMapData) {
     this.map = map;
@@ -421,7 +539,8 @@ export class JoseonMinimap {
         const w = Math.max(1, Math.round(e.contentRect.width * this.dpr));
         const h = Math.max(1, Math.round(e.contentRect.height * this.dpr));
         if (w !== this.fullW || h !== this.fullH) {
-          const firstSize = this.fullW === 0;
+          // 숨겨진 동안 1px 로 잡혔던 크기에서 처음 제 크기를 얻으면 시점을 다시 맞춤
+          const firstSize = this.fullW <= 1 || this.fullH <= 1;
           this.fullW = w;
           this.fullH = h;
           this.fullCanvas.width = w;
@@ -447,7 +566,7 @@ export class JoseonMinimap {
     this.drag = null;
     this.fullCanvas.classList.remove('is-drag');
     if (open) {
-      if (this.fullW > 0) this.resetView();
+      if (this.fullW > 1 && this.fullH > 1) this.resetView();
       this.redrawFull();
     }
   }
@@ -506,15 +625,16 @@ export class JoseonMinimap {
     return c;
   }
 
-  private render(): void {
-    const m = this.map;
-    const b = m.bounds;
+  /** 종이·산·구획 (글자가 없어 글꼴과 무관) */
+  private renderUnder(): HTMLCanvasElement {
+    const b = this.map.bounds;
     const s = this.scale;
     const W = this.base.width;
     const H = this.base.height;
-    const ctx = ctx2d(this.base);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = ctx2d(c);
     ctx.fillStyle = '#eee2c4';
     ctx.fillRect(0, 0, W, H);
     const pat = ctx.createPattern(this.grainTile(), 'repeat');
@@ -532,6 +652,21 @@ export class JoseonMinimap {
     this.drawNorth(ctx);
     this.drawHills(ctx);
     this.drawBlocks(ctx);
+    return c;
+  }
+
+  private render(): void {
+    const b = this.map.bounds;
+    const s = this.scale;
+    const W = this.base.width;
+    const H = this.base.height;
+    if (!this.under) this.under = this.renderUnder();
+    const ctx = ctx2d(this.base);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(this.under, 0, 0);
+    ctx.setTransform(s, 0, 0, s, -b.minX * s, -b.minZ * s);
+    this.drawTurfWash(ctx);
     this.drawRoads(ctx);
     this.drawWater(ctx);
     this.drawWall(ctx);
@@ -548,6 +683,154 @@ export class JoseonMinimap {
     ctx.strokeRect(4, 4, W - 8, H - 8);
     ctx.lineWidth = 1.2;
     ctx.strokeRect(12, 12, W - 24, H - 24);
+  }
+
+  // ─────────────────────────────── M3: 세력 구역 ───────────────────────────────
+
+  /** 구역 목록 갱신 — 사전 렌더 지도를 다시 합성 (주인이 바뀔 때만 불림) */
+  setTurfs(turfs: HudTurf[]): void {
+    this.turfs = turfs.slice();
+    this.render();
+    this.buildTurfLegend();
+    if (this.fullOpen) this.redrawFull();
+  }
+
+  /** 길·물·글자 아래에 깔리는 옅은 세력색 (사전 렌더) */
+  private drawTurfWash(ctx: CanvasRenderingContext2D): void {
+    if (this.turfs.length === 0) return;
+    ctx.save();
+    for (const t of this.turfs) {
+      const [x0, z0, x1, z1] = t.rect;
+      const w = x1 - x0;
+      const h = z1 - z0;
+      if (w <= 0 || h <= 0) continue;
+      const mine = t.owner === 'player';
+      ctx.globalAlpha = TURF_WASH_MINI;
+      ctx.fillStyle = t.color;
+      ctx.fillRect(x0, z0, w, h);
+      ctx.globalAlpha = 1;
+      if (mine) {
+        this.hatch(ctx, t.rect, 6, 1, 'rgba(201, 160, 70, 0.42)', 1.1);
+        ctx.strokeStyle = 'rgba(176, 138, 62, 0.85)';
+        ctx.lineWidth = 1.6;
+      } else {
+        ctx.strokeStyle = t.color;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 1.1;
+      }
+      ctx.strokeRect(x0 + 0.8, z0 + 0.8, w - 1.6, h - 1.6);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  /** 전체 지도: 더 짙은 바탕 + 먹 점선 경계 + 이름 */
+  private drawTurfsFull(ctx: CanvasRenderingContext2D, toS: (x: number, z: number) => [number, number], z: number, g: number): void {
+    if (this.turfs.length === 0) return;
+    const W = this.fullW;
+    const H = this.fullH;
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.lineJoin = 'round';
+    for (const t of this.turfs) {
+      const [x0, y0] = toS(t.rect[0], t.rect[1]);
+      const [x1, y1] = toS(t.rect[2], t.rect[3]);
+      const w = x1 - x0;
+      const h = y1 - y0;
+      if (w <= 0 || h <= 0 || x1 < 0 || y1 < 0 || x0 > W || y0 > H) continue;
+      const mine = t.owner === 'player';
+      ctx.globalAlpha = TURF_WASH_FULL_EXTRA;
+      ctx.fillStyle = t.color;
+      ctx.fillRect(x0, y0, w, h);
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([7 * g, 4 * g]);
+      ctx.lineWidth = (mine ? 1.8 : 1.3) * g;
+      ctx.strokeStyle = mine ? 'rgba(150, 112, 40, 0.95)' : 'rgba(31, 28, 24, 0.72)';
+      ctx.strokeRect(x0, y0, w, h);
+      ctx.setLineDash([]);
+      if (mine) {
+        ctx.lineWidth = 0.8 * g;
+        ctx.strokeStyle = 'rgba(201, 160, 70, 0.9)';
+        ctx.strokeRect(x0 + 2.5 * g, y0 + 2.5 * g, w - 5 * g, h - 5 * g);
+      }
+      // 구역 이름 (왼쪽 위 안쪽)
+      if (w > 70 * g && h > 22 * g) {
+        const fs = Math.max(11, Math.min(16, z * 7)) * (this.dpr > 1 ? this.dpr * 0.75 : 1);
+        const label = `${t.name} · ${t.ownerName}`;
+        ctx.font = `700 ${fs}px ${F_BODY}`;
+        const tx = x0 + 4 * g;
+        const ty = y0 + 3.5 * g;
+        ctx.lineWidth = fs * 0.28;
+        ctx.strokeStyle = 'rgba(244, 236, 216, 0.9)';
+        ctx.strokeText(label, tx, ty);
+        ctx.fillStyle = mine ? '#7a5a1c' : t.color;
+        ctx.fillText(label, tx, ty);
+      }
+    }
+    ctx.restore();
+  }
+
+  /** 전체 지도: 거점 깃발과 이름 (블립 위에) */
+  private drawStrongholdsFull(ctx: CanvasRenderingContext2D, toS: (x: number, z: number) => [number, number], g: number, flash: boolean): void {
+    const W = this.fullW;
+    const H = this.fullH;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.lineJoin = 'round';
+    for (const t of this.turfs) {
+      const sh = t.stronghold;
+      if (!sh) continue;
+      const [sx, sy] = toS(sh.x, sh.z);
+      if (sx < -40 || sy < -40 || sx > W + 40 || sy > H + 40) continue;
+      const mine = t.owner === 'player';
+      if (mine) {
+        ctx.beginPath();
+        ctx.arc(sx, sy, 9 * g, 0, TAU);
+        ctx.fillStyle = 'rgba(201, 160, 70, 0.28)';
+        ctx.fill();
+        ctx.lineWidth = 1 * g;
+        ctx.strokeStyle = 'rgba(150, 112, 40, 0.9)';
+        ctx.stroke();
+      }
+      drawBlipGlyph(ctx, 'stronghold', sx, sy, g * 1.35, false, flash, mine ? GOLD : t.color);
+      const fs = 8.5 * g;
+      ctx.font = `700 ${fs}px ${F_BODY}`;
+      ctx.lineWidth = fs * 0.32;
+      ctx.strokeStyle = 'rgba(244, 236, 216, 0.92)';
+      ctx.strokeText(sh.name, sx, sy + 8.5 * g);
+      ctx.fillStyle = INK;
+      ctx.fillText(sh.name, sx, sy + 8.5 * g);
+    }
+    ctx.restore();
+  }
+
+  /** 범례의 세력 구역 칸 (주인별 하나) */
+  private buildTurfLegend(): void {
+    const box = this.legendTurfs;
+    if (!box) return;
+    box.replaceChildren();
+    const seen = new Map<string, HudTurf>();
+    for (const t of this.turfs) if (!seen.has(t.owner)) seen.set(t.owner, t);
+    box.classList.toggle('is-on', seen.size > 0);
+    if (seen.size === 0) return;
+    const hh = document.createElement('h4');
+    hh.textContent = '세력 구역 勢力';
+    box.appendChild(hh);
+    const owners = Array.from(seen.values()).sort((p, q) => (p.owner === 'player' ? -1 : q.owner === 'player' ? 1 : 0));
+    for (const t of owners) {
+      const item = document.createElement('div');
+      item.className = 'jp-lg';
+      const i = document.createElement('i');
+      i.className = t.owner === 'player' ? 'is-turf is-mine' : 'is-turf';
+      i.style.setProperty('--turf', t.color);
+      const n = this.turfs.filter((x) => x.owner === t.owner).length;
+      const tx = document.createElement('span');
+      tx.textContent = t.owner === 'player' ? `내 구역 (${n})` : `${t.ownerName} (${n})`;
+      item.append(i, tx);
+      box.appendChild(item);
+    }
   }
 
   private drawPeak(ctx: CanvasRenderingContext2D, x: number, z: number, w: number, h: number, rnd: () => number): void {
@@ -1096,6 +1379,7 @@ export class JoseonMinimap {
     const c = Math.cos(cy);
     const sn = Math.sin(cy);
     const flash = Math.sin(this.time * 12) > 0;
+    const pulse = this.time * 0.9;
     const b = this.map.bounds;
 
     const toScreen = (x: number, z: number): [number, number] => {
@@ -1179,7 +1463,7 @@ export class JoseonMinimap {
         gg = g * 0.75;
         ctx.globalAlpha = 0.75;
       }
-      drawBlipGlyph(ctx, bl.kind, sx, sy, gg, !!bl.alert, flash);
+      drawBlipGlyph(ctx, bl.kind, sx, sy, gg, !!bl.alert, flash, bl.color, pulse);
       ctx.globalAlpha = 1;
     }
 
@@ -1326,6 +1610,10 @@ export class JoseonMinimap {
       ['gama', '가마'],
       ['ferry', '나루'],
       ['jail', '옥사'],
+      ['stronghold', '세력 거점'],
+      ['hideout', '은신처'],
+      ['event', '돌발 사건'],
+      ['ally', '우리 편 조직원'],
     ];
     for (const [kind, label] of glyphItems) {
       const item = document.createElement('div');
@@ -1356,6 +1644,11 @@ export class JoseonMinimap {
       item.append(i, t);
       legend.appendChild(item);
     }
+
+    const lt = document.createElement('div');
+    lt.className = 'jp-map__lgturf';
+    legend.appendChild(lt);
+    this.legendTurfs = lt;
 
     const help = document.createElement('div');
     help.className = 'jp-map__help';
@@ -1484,6 +1777,7 @@ export class JoseonMinimap {
     ctx.imageSmoothingEnabled = true;
     const [ox, oy] = toS(b.minX, b.minZ);
     ctx.drawImage(this.base, ox, oy, (b.maxX - b.minX) * z, (b.maxZ - b.minZ) * z);
+    this.drawTurfsFull(ctx, toS, z, g);
 
     if (s.searchArea) {
       const [sx, sy] = toS(s.searchArea.x, s.searchArea.z);
@@ -1497,8 +1791,11 @@ export class JoseonMinimap {
       ctx.stroke();
       ctx.setLineDash([]);
     }
+    const pulse = this.time * 0.9;
     for (const bl of s.blips) {
       if (FULLMAP_SKIP.has(bl.kind)) continue;
+      // 구역 목록에 있는 거점은 아래에서 이름과 함께 그림
+      if (bl.kind === 'stronghold' && this.turfs.some((t) => t.stronghold && Math.abs(t.stronghold.x - bl.x) < 4 && Math.abs(t.stronghold.z - bl.z) < 4)) continue;
       const [sx, sy] = toS(bl.x, bl.z);
       if (sx < -20 || sy < -20 || sx > W + 20 || sy > H + 20) continue;
       if (bl.cone && bl.cone > 0 && bl.yaw !== undefined) {
@@ -1511,8 +1808,9 @@ export class JoseonMinimap {
         ctx.fillStyle = bl.alert ? 'rgba(184, 50, 39, 0.22)' : 'rgba(37, 64, 92, 0.18)';
         ctx.fill();
       }
-      drawBlipGlyph(ctx, bl.kind, sx, sy, g, !!bl.alert, flash);
+      drawBlipGlyph(ctx, bl.kind, sx, sy, g, !!bl.alert, flash, bl.color, pulse);
     }
+    this.drawStrongholdsFull(ctx, toS, g, flash);
     if (s.waypoint) {
       const [wx, wy] = toS(s.waypoint.x, s.waypoint.z);
       drawWaypointGlyph(ctx, wx, wy, g * 1.2);

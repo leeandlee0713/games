@@ -321,7 +321,7 @@ export class NPCScheduler {
   }
 
   private ambientTarget(phase: DayPhase): number {
-    return Math.round(this.ctx.data.npc.population.byPhase[phase] * POP_SCALE);
+    return Math.round(this.ctx.data.npc.population.byPhase[phase] * POP_SCALE * this.ctx.seasons.popMul);
   }
 
   private spawnAmbient(): void {

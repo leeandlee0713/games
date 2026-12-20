@@ -1,6 +1,6 @@
 // 모듈 간 느슨한 결합을 위한 타입 안전 Pub/Sub 이벤트 버스.
 export type WantedState = 'clear' | 'pursuit' | 'searching';
-export type WeatherKind = 'clear' | 'rain' | 'fog';
+export type WeatherKind = 'clear' | 'rain' | 'fog' | 'snow' | 'storm';
 export type NotifyKind = 'info' | 'warn' | 'danger' | 'seal' | 'quiet';
 
 export interface GameEvents {

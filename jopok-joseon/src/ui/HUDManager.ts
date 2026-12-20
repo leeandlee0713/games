@@ -9,6 +9,8 @@ import type {
   GambleHandlers,
   HudBark,
   HudSnapshot,
+  HudTurf,
+  HudTurfHere,
   HudWeaponSlot,
   IHud,
   MinigameResult,
@@ -75,7 +77,27 @@ const WEATHER_LABEL: Record<HudSnapshot['weather'], [string, string]> = {
   clear: ['晴', '맑음'],
   rain: ['雨', '비'],
   fog: ['霧', '안개'],
+  snow: ['雪', '눈'],
+  storm: ['霖', '장마 폭우'],
 };
+
+/** M3: 평판 단계 낱말 → 꾸밈 클래스 */
+const STANDING_CLS: Record<string, string> = {
+  적대: 'is-hostile',
+  경계: 'is-wary',
+  중립: 'is-neutral',
+  우호: 'is-friendly',
+  동맹: 'is-allied',
+  '내 구역': 'is-mine',
+};
+const STANDING_ALL = ['is-hostile', 'is-wary', 'is-neutral', 'is-friendly', 'is-allied', 'is-mine'];
+const SEASON_ALL = ['spring', 'summer', 'autumn', 'winter'] as const;
+/** 같은 구역 알림을 다시 띄우지 않는 간격 (ms) — 경계를 오가며 깜빡이지 않게 */
+const TURF_TOAST_COOLDOWN = 12000;
+
+function standingClass(t: { standing: string; hostile?: boolean }): string {
+  return STANDING_CLS[t.standing] ?? (t.hostile ? 'is-hostile' : 'is-neutral');
+}
 
 type NoteKind = 'info' | 'warn' | 'danger' | 'seal' | 'quiet';
 
@@ -188,6 +210,14 @@ interface Refs {
   jailPct: HTMLSpanElement;
   jailHelp: HTMLDivElement;
   zone: HTMLDivElement;
+  turf: HTMLDivElement;
+  turfSeal: HTMLSpanElement;
+  turfOwner: HTMLSpanElement;
+  turfSt: HTMLSpanElement;
+  turfToast: HTMLDivElement;
+  turfToastSub: HTMLDivElement;
+  turfToastMain: HTMLDivElement;
+  turfToastSt: HTMLDivElement;
   tagHidden: HTMLDivElement;
   tagCrouch: HTMLDivElement;
   // 우상단
@@ -201,6 +231,16 @@ interface Refs {
   date: HTMLDivElement;
   weatherCh: HTMLSpanElement;
   weatherTx: HTMLSpanElement;
+  season: HTMLDivElement;
+  seasonHanja: HTMLSpanElement;
+  seasonName: HTMLSpanElement;
+  seasonText: HTMLDivElement;
+  event: HTMLDivElement;
+  eventSeal: HTMLSpanElement;
+  eventTitle: HTMLDivElement;
+  eventText: HTMLDivElement;
+  eventTimer: HTMLDivElement;
+  eventTimerFill: HTMLDivElement;
   curfew: HTMLDivElement;
   market: HTMLDivElement;
   marketText: HTMLSpanElement;
@@ -298,6 +338,14 @@ export class HUDManager implements IHud {
   private debugChangeSrc: 'key' | 'api' = 'api';
   private lastBlown = false;
   private lastJailGuard = '';
+  // M3
+  private lastTurfKey: string | null = null;
+  private lastToastKey = '';
+  private lastToastAt = -1e9;
+  private turfToastTimer = 0;
+  private lastEventId = '';
+  private lastSeason = '';
+  private turfs: HudTurf[] = [];
 
   constructor(root?: HTMLElement) {
     this.wheel = new WeaponWheel();
@@ -353,6 +401,7 @@ export class HUDManager implements IHud {
     const mm = new JoseonMinimap(map);
     mm.onMapClick = (x, z, shift) => this.onMapClick?.(x, z, shift);
     mm.attachMini(r.mm);
+    if (this.turfs.length > 0) mm.setTurfs(this.turfs);
     // 고지도는 소지품 위, 대화 상자 아래
     mm.attachFull(ui, this.modal.el);
     this.minimap = mm;
@@ -397,7 +446,14 @@ export class HUDManager implements IHud {
     for (let i = 1; i < 3; i++) h('i', 'jp-disg__tick', undefined, disgTrack).style.left = `${(i * 100) / 3}%`;
     const disgPct = h('span', 'jp-disg__pct', '', disgRow);
     const disgWarn = h('div', 'jp-disg__warn', '', disg);
-    const zone = h('div', 'jp-zone', '', tl);
+    const zoneRow = h('div', 'jp-zonerow', undefined, tl);
+    const zone = h('div', 'jp-zone', '', zoneRow);
+    // M3: 지금 선 구역의 깃발 (주인 · 평판)
+    const turf = h('div', 'jp-turf', undefined, zoneRow);
+    h('i', 'jp-turf__flag', undefined, turf);
+    const turfSeal = h('span', 'jp-seal jp-turf__seal', '我', turf);
+    const turfOwner = h('span', 'jp-turf__owner', '', turf);
+    const turfSt = h('span', 'jp-turf__st', '', turf);
     const tags = h('div', 'jp-tags', undefined, tlcol);
     const tagHidden = h('div', 'jp-tag jp-tag--hidden', undefined, tags);
     h('span', 'jp-seal', '隱', tagHidden);
@@ -426,7 +482,8 @@ export class HUDManager implements IHud {
     const jailHelp = h('div', 'jp-jail__help', '', jail);
 
     // ── 우상단
-    const tr = h('div', 'jp-tr jp-paper jp-brush', undefined, hud);
+    const trcol = h('div', 'jp-trcol', undefined, hud);
+    const tr = h('div', 'jp-tr jp-paper jp-brush', undefined, trcol);
     const sijin = h('div', 'jp-sijin', undefined, tr);
     const dial = svg('svg', { class: 'jp-dial', viewBox: '0 0 60 60' }, sijin);
     svg('circle', { class: 'jp-dial__track', cx: 30, cy: 30, r: 24 }, dial);
@@ -455,6 +512,12 @@ export class HUDManager implements IHud {
     const weather = h('div', 'jp-weather', undefined, row);
     const weatherCh = h('span', 'jp-weather__ch', '', weather);
     const weatherTx = h('span', undefined, '', weather);
+    // M3: 계절
+    const season = h('div', 'jp-season', undefined, tr);
+    const schip = h('span', 'jp-season__chip', undefined, season);
+    const seasonHanja = h('span', 'jp-season__hanja', '', schip);
+    const seasonName = h('span', 'jp-season__name', '', schip);
+    const seasonText = h('div', 'jp-season__tx', '', season);
     const market = h('div', 'jp-market', undefined, tr);
     h('span', 'jp-market__ch', '市', market);
     const marketText = h('span', 'jp-market__tx', '', market);
@@ -465,6 +528,14 @@ export class HUDManager implements IHud {
     const search = h('div', 'jp-search', undefined, tr);
     const searchFill = h('div', 'jp-search__fill', undefined, search);
     const money = h('div', 'jp-money', undefined, tr);
+    // M3: 돌발 사건 (시계판 아래)
+    const event = h('div', 'jp-event jp-paper', undefined, trcol);
+    const eh = h('div', 'jp-event__head', undefined, event);
+    const eventSeal = h('span', 'jp-seal jp-event__seal', '', eh);
+    const eventTitle = h('div', 'jp-event__title', '', eh);
+    const eventText = h('div', 'jp-event__text', '', event);
+    const eventTimer = h('div', 'jp-event__timer', undefined, event);
+    const eventTimerFill = h('div', 'jp-event__fill', undefined, eventTimer);
 
     // ── 미니맵
     const mm = h('div', 'jp-mm', undefined, hud);
@@ -514,6 +585,11 @@ export class HUDManager implements IHud {
 
     // ── 알림
     const notes = h('div', 'jp-notes', undefined, hud);
+    // M3: 구역에 들어설 때 붓글씨 알림
+    const turfToast = h('div', 'jp-turftoast', undefined, hud);
+    const turfToastSub = h('div', 'jp-turftoast__sub', '', turfToast);
+    const turfToastMain = h('div', 'jp-turftoast__main', '', turfToast);
+    const turfToastSt = h('div', 'jp-turftoast__st', '', turfToast);
 
     // ── 조준·적중·피격
     const cross = h('div', 'jp-cross', undefined, hud);
@@ -562,8 +638,10 @@ export class HUDManager implements IHud {
       hpBar: hp.bar, hpFill: hp.fill, hpGhost: hp.ghost ?? hp.fill, hpNum: hp.num,
       stBar: st.bar, stFill: st.fill, stNum: st.num,
       tl, identTag, identSeal, identName, susp, suspFill, disg, disgLabel, disgFill, disgPct, disgWarn, zone, tagHidden, tagCrouch,
+      turf, turfSeal, turfOwner, turfSt, turfToast, turfToastSub, turfToastMain, turfToastSt,
       jail, jailTerm, jailHours, jailGuard, jailGuardText, jailFill, jailPct, jailHelp,
       dialArc, dialTicks, dialCh, sijinHanja, sijinLabel, gak, clock, date, weatherCh, weatherTx, curfew, market, marketText,
+      season, seasonHanja, seasonName, seasonText, event, eventSeal, eventTitle, eventText, eventTimer, eventTimerFill,
       wanted, wantedLabel, paes, search, searchFill, money,
       mm,
       bc, veh, vehSeal, vehName, vehPace, vehSpeedFill, vehSpeedNum, vehStRow, vehStLabel, vehStFill, vehStNum, vehCargo, vehHelp,
@@ -613,6 +691,7 @@ export class HUDManager implements IHud {
       setText(r.zone, s.zoneName);
       if (!first) r.zone.animate([{ opacity: 0, transform: 'translateX(-0.6rem)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
     }
+    this.updateTurfHere(r, s.turfHere ?? null);
     setClass(r.tagHidden, 'is-on', s.hidden);
     setClass(r.tagCrouch, 'is-on', s.crouching && !s.hidden);
 
@@ -640,6 +719,9 @@ export class HUDManager implements IHud {
       setClass(r.market, 'is-closed', !mk.open);
       r.market.title = mk.name;
     }
+
+    this.updateSeason(r, s);
+    this.updateEvent(r, s);
 
     // ── 수배
     const w = s.wanted;
@@ -786,6 +868,99 @@ export class HUDManager implements IHud {
       r.tl.animate([{ transform: 'translateX(-0.3rem)' }, { transform: 'translateX(0.3rem)' }, { transform: 'translateX(-0.2rem)' }, { transform: 'none' }], { duration: 360, easing: 'ease-out' });
     }
     this.lastBlown = d.blown;
+  }
+
+  // ─────────────────────────── M3: 계절 · 구역 · 사건 ───────────────────────────
+
+  private updateSeason(r: Refs, s: HudSnapshot): void {
+    const se = s.season;
+    if (!se) {
+      setClass(r.season, 'is-on', false);
+      return;
+    }
+    setClass(r.season, 'is-on', true);
+    if (se.id !== this.lastSeason) {
+      for (const id of SEASON_ALL) setClass(r.season, `is-${id}`, id === se.id);
+      if (this.lastSeason !== '') r.season.animate([{ opacity: 0, transform: 'translateY(-0.3rem)' }, { opacity: 1, transform: 'none' }], { duration: 600, easing: 'ease-out' });
+      this.lastSeason = se.id;
+    }
+    setText(r.seasonHanja, se.hanja);
+    setText(r.seasonName, se.name);
+    setText(r.seasonText, se.text);
+    setClass(r.seasonText, 'is-on', !!se.text);
+  }
+
+  private updateTurfHere(r: Refs, th: HudTurfHere | null): void {
+    setClass(r.turf, 'is-on', !!th);
+    if (th) {
+      const cls = standingClass(th);
+      for (const c of STANDING_ALL) setClass(r.turf, c, c === cls);
+      setStyle(r.turf, '--turf', th.color);
+      setText(r.turfOwner, cls === 'is-mine' ? th.name : th.ownerName);
+      setText(r.turfSt, th.standing);
+      const rep = Math.round(th.rep);
+      const tip = `${th.name} · ${th.ownerName} · 평판 ${rep > 0 ? '+' : ''}${rep}`;
+      if (r.turf.title !== tip) r.turf.title = tip;
+    }
+    const key = th ? `${th.name}\u0001${th.ownerName}` : '';
+    if (key === this.lastTurfKey) return;
+    const first = this.lastTurfKey === null;
+    this.lastTurfKey = key;
+    if (!th || first) return;
+    const now = performance.now();
+    if (key === this.lastToastKey && now - this.lastToastAt < TURF_TOAST_COOLDOWN) return;
+    this.lastToastKey = key;
+    this.lastToastAt = now;
+    this.showTurfToast(r, th);
+  }
+
+  private showTurfToast(r: Refs, th: HudTurfHere): void {
+    const el = r.turfToast;
+    const cls = standingClass(th);
+    const mine = cls === 'is-mine';
+    setText(r.turfToastSub, th.name);
+    setText(r.turfToastMain, mine ? '내 구역' : `${th.ownerName}의 구역`);
+    setText(r.turfToastSt, mine ? '깃발이 우리 것이다' : th.standing);
+    for (const c of STANDING_ALL) setClass(r.turfToastSt, c, c === cls);
+    setStyle(el, '--turf', th.color);
+    setClass(el, 'is-hostile', th.hostile && !mine);
+    setClass(el, 'is-mine', mine);
+    // 애니메이션 처음부터 다시
+    el.classList.remove('is-show');
+    void el.offsetWidth;
+    el.classList.add('is-show');
+    window.clearTimeout(this.turfToastTimer);
+    this.turfToastTimer = window.setTimeout(() => el.classList.remove('is-show'), 3400);
+  }
+
+  private updateEvent(r: Refs, s: HudSnapshot): void {
+    const ev = s.event ?? null;
+    setClass(r.event, 'is-on', !!ev);
+    if (!ev) {
+      // 내용은 남겨 두고 사라지는 애니메이션만
+      this.lastEventId = '';
+      return;
+    }
+    setText(r.eventSeal, ev.hanja);
+    setText(r.eventTitle, ev.title);
+    setText(r.eventText, ev.text);
+    setClass(r.event, 'is-danger', ev.tone === 'danger');
+    const hasTimer = ev.timer01 !== null && ev.timer01 !== undefined;
+    setClass(r.eventTimer, 'is-on', hasTimer);
+    if (hasTimer) {
+      const t = Math.max(0, Math.min(1, ev.timer01 ?? 0));
+      setStyle(r.eventTimerFill, 'transform', `scaleX(${q3(t)})`);
+      setClass(r.eventTimer, 'is-low', t < 0.25);
+    }
+    if (ev.id !== this.lastEventId) {
+      if (this.lastEventId !== '') r.event.animate([{ filter: 'brightness(1.5)', transform: 'translateX(-0.4rem)' }, { filter: 'none', transform: 'none' }], { duration: 450, easing: 'ease-out' });
+      this.lastEventId = ev.id;
+    }
+  }
+
+  setTurfs(turfs: HudTurf[]): void {
+    this.turfs = turfs.slice();
+    this.minimap?.setTurfs(this.turfs);
   }
 
   private updateVehicle(r: Refs, s: HudSnapshot): void {
@@ -1171,6 +1346,8 @@ export class HUDManager implements IHud {
       }
     }
 
+    this.buildFactions(body, info);
+
     const ss = section(right, '행적', '行跡');
     if (info.stats.length === 0) {
       h('div', 'jp-status__empty', '기록된 행적이 없소.', ss);
@@ -1181,6 +1358,63 @@ export class HUDManager implements IHud {
         h('td', undefined, st.label, tr);
         h('td', 'is-num', st.value, tr);
       }
+    }
+  }
+
+  /** M3: 세력 평판과 내 거점 */
+  private buildFactions(body: HTMLElement, info: StatusInfo): void {
+    const factions = info.factions ?? [];
+    const holdings = info.holdings ?? [];
+    const sec = h('div', 'jp-status__sec jp-status__wide', undefined, body);
+    const h3 = h('h3', undefined, '세력', sec);
+    h('small', undefined, '勢力', h3);
+    if (factions.length === 0) {
+      h('div', 'jp-status__empty', '아직 얽힌 세력이 없다.', sec);
+    } else {
+      const list = h('div', 'jp-fac', undefined, sec);
+      for (const f of factions) {
+        const row = h('div', `jp-fac__row ${standingClass(f)}`, undefined, list);
+        row.style.setProperty('--turf', f.color);
+        h('i', 'jp-fac__sw', undefined, row);
+        const nm = h('div', 'jp-fac__name', undefined, row);
+        if (f.hanja) h('span', 'jp-hj', f.hanja, nm);
+        nm.appendChild(document.createTextNode(f.name));
+        const bar = h('div', 'jp-fac__bar', undefined, row);
+        const rep = Math.max(-100, Math.min(100, Math.round(f.rep)));
+        const fill = h('div', `jp-fac__fill ${rep < 0 ? 'is-neg' : 'is-pos'}`, undefined, bar);
+        fill.style.width = `${Math.abs(rep) / 2}%`;
+        if (rep < 0) fill.style.right = '50%';
+        else fill.style.left = '50%';
+        for (const tk of [-30, 30]) h('i', 'jp-fac__tick', undefined, bar).style.left = `${50 + tk / 2}%`;
+        h('span', `jp-fac__num ${rep < 0 ? 'is-neg' : rep > 0 ? 'is-pos' : ''}`, `${rep > 0 ? '+' : ''}${rep}`, row);
+        h('span', 'jp-fac__st', f.standing, row);
+        h('span', 'jp-fac__turfs', f.turfs > 0 ? `구역 ${f.turfs}` : '구역 없음', row);
+        h('div', 'jp-fac__perk', f.perk || '혜택 없음', row);
+      }
+    }
+    const hs = h('div', 'jp-status__sub', undefined, sec);
+    const h4 = h('h4', undefined, '내 거점', hs);
+    h('small', undefined, '據點', h4);
+    if (holdings.length === 0) {
+      h('div', 'jp-status__empty', '아직 차지한 거점이 없다', hs);
+      return;
+    }
+    const th = h('table', 'jp-table jp-hold', undefined, hs);
+    let total = 0;
+    for (const hd of holdings) {
+      total += Math.max(0, hd.tribute);
+      const tr = h('tr', undefined, undefined, th);
+      const td = h('td', undefined, undefined, tr);
+      h('span', 'jp-hold__flag', undefined, td);
+      td.appendChild(document.createTextNode(hd.name));
+      h('td', 'jp-hold__note', hd.note, tr);
+      h('td', 'is-num', `상납 ${formatMoney(hd.tribute)}`, tr);
+    }
+    if (holdings.length > 1) {
+      const tr = h('tr', 'jp-hold__sum', undefined, th);
+      h('td', undefined, '합계', tr);
+      h('td', undefined, '', tr);
+      h('td', 'is-num', formatMoney(total), tr);
     }
   }
 

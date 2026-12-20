@@ -152,16 +152,16 @@ class HorseRig implements MountRig {
     this.body = new THREE.Group();
     this.body.name = 'body';
     this.root.add(this.body);
-    this.body.add(meshOf(geo.body, MAT.standard, 'torso'));
+    this.body.add(meshOf(geo.body, MAT.character, 'torso'));
     this.neck = new THREE.Group();
     this.neck.name = 'neck';
     this.neck.position.set(0, 1.35, 0.62 * HORSE_Z);
-    this.neck.add(meshOf(geo.neck, MAT.standard, 'head'));
+    this.neck.add(meshOf(geo.neck, MAT.character, 'head'));
     this.body.add(this.neck);
     this.tail = new THREE.Group();
     this.tail.name = 'tail';
     this.tail.position.set(0, 1.32, -0.92 * HORSE_Z);
-    this.tail.add(meshOf(geo.tail, MAT.standard, 'tail'));
+    this.tail.add(meshOf(geo.tail, MAT.character, 'tail'));
     this.body.add(this.tail);
     // 다리: LF, RF, LH, RH — 평보 4박 (LH 0, LF .25, RH .5, RF .75), 횡습보 (RH 0, LH .1, RF .5, LF .6)
     const defs: [number, number, boolean, number, number][] = [
@@ -173,10 +173,10 @@ class HorseRig implements MountRig {
     for (const [x, z, front, wo, go] of defs) {
       const upper = new THREE.Group();
       upper.position.set(x, LEG_TOP_Y, z * HORSE_Z);
-      upper.add(meshOf(front ? geo.upperF : geo.upperH, MAT.standard, 'legUpper'));
+      upper.add(meshOf(front ? geo.upperF : geo.upperH, MAT.character, 'legUpper'));
       const lower = new THREE.Group();
       lower.position.set(0, -UPPER_LEN, front ? 0 : -0.03);
-      lower.add(meshOf(front ? geo.lowerF : geo.lowerH, MAT.standard, 'legLower'));
+      lower.add(meshOf(front ? geo.lowerF : geo.lowerH, MAT.character, 'legLower'));
       upper.add(lower);
       this.body.add(upper);
       this.legs.push({ upper, lower, front, walkOff: wo, gallopOff: go });
@@ -525,14 +525,14 @@ class OxCartRig implements MountRig {
       this.wheels.push(wg);
     }
     this.ox = pivot(frame, 'ox', 0, 0, OX_Z);
-    this.oxBody = pivot(this.ox, 'oxBody', 0, 0, 0, geo.body);
-    this.head = pivot(this.oxBody, 'oxHead', 0, 1.15, 0.8, geo.head);
-    this.tail = pivot(this.oxBody, 'oxTail', 0, 1.18, -0.98, geo.tail);
+    this.oxBody = pivot(this.ox, 'oxBody', 0, 0, 0, geo.body, MAT.character);
+    this.head = pivot(this.oxBody, 'oxHead', 0, 1.15, 0.8, geo.head, MAT.character);
+    this.tail = pivot(this.oxBody, 'oxTail', 0, 1.18, -0.98, geo.tail, MAT.character);
     // 평보 4박: LH 0, LF .25, RH .5, RF .75
     const defs: [number, number, boolean, number][] = [[0.2, 0.55, true, 0.25], [-0.2, 0.55, true, 0.75], [0.2, -0.6, false, 0], [-0.2, -0.6, false, 0.5]];
     for (const [x, z, front, off] of defs) {
-      const upper = pivot(this.oxBody, 'legUpper', x, OX_LEG_TOP, z, front ? geo.upperF : geo.upperH);
-      const lower = pivot(upper, 'legLower', 0, -OX_UP, front ? 0 : -0.02, geo.lower);
+      const upper = pivot(this.oxBody, 'legUpper', x, OX_LEG_TOP, z, front ? geo.upperF : geo.upperH, MAT.character);
+      const lower = pivot(upper, 'legLower', 0, -OX_UP, front ? 0 : -0.02, geo.lower, MAT.character);
       this.legs.push({ upper, lower, front, off });
     }
     this.saddle = pivot(frame, 'saddle', OXCART_SADDLE[0], OXCART_SADDLE[1], OXCART_SADDLE[2]);

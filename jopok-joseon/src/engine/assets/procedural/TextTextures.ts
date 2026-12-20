@@ -171,3 +171,129 @@ export function bannerMaterial(text: string): THREE.MeshStandardMaterial {
   }
   return m;
 }
+
+// ───────────────────────── M3: 세력 깃발 · 조운 깃발 ─────────────────────────
+
+function lumOf(hex: string): number {
+  const c = new THREE.Color(hex);
+  return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+}
+
+function darker(hex: string, k: number): string {
+  const c = new THREE.Color(hex);
+  c.multiplyScalar(k);
+  return '#' + c.getHexString();
+}
+
+/**
+ * 세력 깃발 천 (가로 W:세로 H ≈ 1:1.35). 바탕 = 세력 색, 깃대 반대편 가장자리에 화염각(불꽃 톱니),
+ * 가운데 흰 원 + 먹 한자. 인스턴스마다 캔버스 하나 — redraw 로 제자리 교체.
+ */
+export interface TurfFlagTexture {
+  material: THREE.MeshStandardMaterial;
+  redraw(color: string, text: string): void;
+  dispose(): void;
+}
+
+export function createTurfFlag(color: string, text: string): TurfFlagTexture {
+  const W = 192, H = 256;
+  const { canvas, g } = makeCanvas(W, H);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const material = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.5 });
+  material.name = 'turf_flag';
+  let cur = { color, text };
+  const draw = (): void => {
+    if (!g) return;
+    const col = /^#[0-9a-fA-F]{6}$/.test(cur.color) ? cur.color : '#b83227';
+    const chars = Array.from(cur.text || ' ').slice(0, 2);
+    const flame = lumOf(col) > 0.35 ? darker(col, 0.45) : '#e8d9a8';
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    // 바탕 천
+    g.fillStyle = col;
+    g.fillRect(0, 0, W - 26, H);
+    // 화염각 (오른쪽 = 깃대 반대편 — 지오메트리가 +X 로 뻗음)
+    g.fillStyle = flame;
+    g.fillRect(W - 34, 0, 10, H);
+    const teeth = 7;
+    g.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const y0 = (i / teeth) * H, y1 = ((i + 1) / teeth) * H;
+      g.moveTo(W - 26, y0);
+      g.lineTo(W - 2, (y0 + y1) / 2);
+      g.lineTo(W - 26, y1);
+    }
+    g.closePath();
+    g.fill();
+    // 천 결
+    g.globalAlpha = 0.07;
+    g.fillStyle = '#000000';
+    for (let y = 0; y < H; y += 6) g.fillRect(0, y, W - 26, 2);
+    g.globalAlpha = 1;
+    // 흰 원 + 먹 글씨
+    const cx = (W - 30) / 2, cy = H / 2;
+    const R = chars.length > 1 ? 70 : 60;
+    g.fillStyle = '#f2ecdc';
+    g.beginPath();
+    g.arc(cx, cy, R, 0, Math.PI * 2);
+    g.fill();
+    g.lineWidth = 4;
+    g.strokeStyle = darker(col, 0.6);
+    g.stroke();
+    g.fillStyle = '#17130f';
+    g.strokeStyle = '#17130f';
+    g.lineWidth = 3;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    if (chars.length > 1) {
+      g.font = `900 52px ${FONT_STACK}`;
+      for (let i = 0; i < 2; i++) {
+        const y = cy + (i - 0.5) * 56 + 3;
+        g.strokeText(chars[i], cx, y);
+        g.fillText(chars[i], cx, y);
+      }
+    } else {
+      g.font = `900 84px ${FONT_STACK}`;
+      g.strokeText(chars[0], cx, cy + 5);
+      g.fillText(chars[0], cx, cy + 5);
+    }
+    tex.needsUpdate = true;
+  };
+  draw();
+  if (typeof document !== 'undefined' && document.fonts && document.fonts.status !== 'loaded') {
+    document.fonts.ready.then(draw).catch(() => undefined);
+  }
+  return {
+    material,
+    redraw(c: string, t: string): void {
+      if (c === cur.color && t === cur.text) return;
+      cur = { color: c, text: t };
+      draw();
+    },
+    dispose(): void {
+      tex.dispose();
+      material.dispose();
+    },
+  };
+}
+
+/** 조운(漕運) 깃발 — 누런 바탕 붉은 테, 먹 한자. 공유 캐시 */
+export function convoyFlagMaterial(text = '漕'): THREE.MeshStandardMaterial {
+  const key = `convoy|${text}`;
+  let m = matCache.get(key);
+  if (!m) {
+    const tKey = JSON.stringify(['convoy', text]);
+    let tex = texCache.get(tKey);
+    if (!tex) {
+      tex = buildTexture(text, { vertical: true, fg: '#1a120c', bg: '#e2b84a', border: '#a8322a', size: 128, tall: 1.5 });
+      texCache.set(tKey, tex);
+    }
+    m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+    m.name = `convoy_${text}`;
+    m.userData.aspect = tex.userData.aspect as number;
+    matCache.set(key, m);
+  }
+  return m;
+}

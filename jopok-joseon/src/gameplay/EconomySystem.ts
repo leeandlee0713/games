@@ -152,6 +152,7 @@ export class EconomySystem {
     const eco = ctx.data.economy;
     const p = ctx.player;
     const out: (ShopItem & { kind: string; ref: string; qty: number })[] = [];
+    const mul = ctx.factions.priceMul(s.id, 'buy');
     for (const line of s.stock) {
       const [kind, ref, a, b] = line.split(':');
       if (kind === 'outfit') {
@@ -178,6 +179,7 @@ export class EconomySystem {
         out.push({ id: line, kind, ref, qty, name: `${ref === 'bow' ? '화살' : ref === 'jochong' ? '탄환·화약' : '탄'} ${qty}개`, price, detail: `가진 것 ${have} / ${w.ranged.ammoMax}`, disabled: p.money < price || have >= w.ranged.ammoMax || !p.owned.has(ref) });
       }
     }
+    if (mul !== 1) for (const o of out) o.price = Math.max(1, Math.round(o.price * mul));
     return out;
   }
 
@@ -186,7 +188,7 @@ export class EconomySystem {
     const ctx = this.ctx;
     const eco = ctx.data.economy;
     const bonus = ctx.market.open ? 1 + eco.fence.marketDayBonus : 1;
-    const ratio = (s.buyRatio ?? 0.5) * bonus;
+    const ratio = (s.buyRatio ?? 0.5) * bonus * ctx.factions.priceMul(s.id, 'sell');
     const out: ShopItem[] = [];
     for (const [id, n] of Object.entries(this.items)) {
       const it = eco.items[id];

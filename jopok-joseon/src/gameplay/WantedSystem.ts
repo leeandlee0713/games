@@ -101,6 +101,8 @@ export class WantedSystem {
     const ctx = this.ctx;
     const def = ctx.data.wanted.crimes[type];
     if (!def) return;
+    if (ctx.events.lawless(pos.x, pos.z) && !type.startsWith('murder')) return;
+    const chaos = ctx.events.chaosAt(pos.x, pos.z);
     const w = ctx.data.wanted.witness;
     const range = def.witnessRange ?? w.range;
     const heard = def.heardRange ?? 0;
@@ -115,6 +117,7 @@ export class WantedSystem {
       const sees = (heard > 0 && d <= heard) || canSeePoint(ctx, a, pos, range, w.nearRange);
       if (!sees) return;
       if (a.faction === 'law') {
+        if (chaos && a.type !== 'yeokjol' && a.type !== 'amhaeng') return;
         if (!lawWitness) lawWitness = a;
       } else if (a.faction === 'citizen' && !citizenWitness) citizenWitness = a;
     });
@@ -185,7 +188,7 @@ export class WantedSystem {
       return;
     }
     // 수배 전: 관아 침입, 통금
-    if (this.trespassCooldown <= 0 && ctx.zones.gwanaAt(p.pos.x, p.pos.z) && !ctx.god && !ctx.disguise.gwanaAccess) {
+    if (this.trespassCooldown <= 0 && ctx.zones.gwanaAt(p.pos.x, p.pos.z) && !ctx.god && !ctx.disguise.gwanaAccess && !ctx.events.chaosAt(p.pos.x, p.pos.z)) {
       this.trespassCooldown = 20;
       ctx.bus.emit('bark', { actorId: by.id, text: '웬 놈이 관아에 함부로 드느냐!', duration: 2.2 });
       this.reportCrime('trespass_gwana', p.pos.clone());

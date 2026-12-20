@@ -53,11 +53,17 @@ export class Ctx {
   readonly paper: MeshBuilder;
   readonly lantern: MeshBuilder;
   readonly metal: MeshBuilder;
+  /** 활엽수 잎 (MAT.foliage — 계절 색) */
+  readonly foliage: MeshBuilder;
+  /** 얼음 (MAT.ice — 반투명) */
+  readonly ice: MeshBuilder;
   readonly extra: THREE.Object3D[] = [];
   readonly colliders: ColliderSpec[] = [];
   readonly doors: DoorSpec[] = [];
   readonly lights: LightSpec[] = [];
   readonly gateLeaves: THREE.Object3D[] = [];
+  /** finish() 후 루트에 적용할 후처리 (userData 함수 등) */
+  readonly post: ((root: THREE.Group) => void)[] = [];
   readonly rng: Rng;
 
   constructor(seed: number) {
@@ -66,6 +72,8 @@ export class Ctx {
     this.paper = new MeshBuilder({ seed: s + 2 });
     this.lantern = new MeshBuilder({ seed: s + 3 });
     this.metal = new MeshBuilder({ seed: s + 4 });
+    this.foliage = new MeshBuilder({ seed: s + 5 });
+    this.ice = new MeshBuilder({ seed: s + 6 });
     this.rng = new Rng((Math.imul(s, 7919) + 13) >>> 0);
   }
 
@@ -111,6 +119,8 @@ export class Ctx {
       [this.paper, MAT.paper, 'paper'],
       [this.lantern, MAT.lantern, 'lantern'],
       [this.metal, MAT.metal, 'metal'],
+      [this.foliage, MAT.foliage, 'foliage'],
+      [this.ice, MAT.ice, 'ice'],
     ];
     for (const [b, m, n] of parts) {
       if (b.isEmpty()) continue;

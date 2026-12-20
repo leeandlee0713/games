@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { BlockDef, HanyangMapData, TerrainDef } from '../core/types';
 import type { PhysicsWorld } from '../engine/PhysicsWorld';
+import { enableSeasonShading } from '../engine/assets/procedural/Materials';
 import { hash2 } from '../core/Random';
 import { clamp, hexToRgb, pointInRect, pointSegDist, smoothstep } from '../core/MathUtil';
 import { pal } from '../engine/assets/procedural/Materials';
@@ -24,6 +25,11 @@ export class Terrain {
   private roadMaterial: THREE.MeshStandardMaterial;
   private blocks: BlockDef[];
   private waterMeshes: THREE.Mesh[] = [];
+  /** M3: 한강 결빙 (얼음 위를 걷고, 배는 못 띄움) */
+  frozen = false;
+  private iceCollider: import('@dimforge/rapier3d-compat').Collider | null = null;
+  private riverColor = new THREE.Color();
+  private iceColor = new THREE.Color('#dfe9ef');
   private waterT = 0;
 
   constructor(private map: HanyangMapData) {
@@ -47,6 +53,8 @@ export class Terrain {
     }
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, metalness: 0 });
     this.roadMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    enableSeasonShading(this.material);
+    enableSeasonShading(this.roadMaterial);
     this.group.name = 'terrain';
   }
 
@@ -86,8 +94,52 @@ export class Terrain {
   /** 수면 높이 (물이 아니면 null) */
   waterAt(x: number, z: number): number | null {
     if (Math.abs(z - this.streamZ) < this.streamInner) return this.streamWaterY;
-    if (z > this.def.river.bankZ && this.heightAt(x, z) < this.riverWaterY) return this.riverWaterY;
+    if (z > this.def.river.bankZ && this.heightAt(x, z) < this.riverWaterY) return this.frozen ? null : this.riverWaterY;
     return null;
+  }
+
+  /** 얼음 위인가 */
+  onIce(x: number, z: number): boolean {
+    return this.frozen && z > this.def.river.bankZ && this.heightAt(x, z) < this.riverWaterY;
+  }
+
+  /** 걸을 수 있는 바닥 높이 (얼음 포함) */
+  floorAt(x: number, z: number): number {
+    const h = this.heightAt(x, z);
+    if (this.frozen && z > this.def.river.bankZ && h < this.riverWaterY) return this.riverWaterY;
+    return h;
+  }
+
+  /** M3: 결빙·해빙 — 얼음 충돌판과 강물 빛깔 */
+  setFrozen(f: boolean, physics: PhysicsWorld): void {
+    if (f === this.frozen) return;
+    this.frozen = f;
+    const river = this.waterMeshes[1];
+    const m = river?.material as THREE.MeshStandardMaterial | undefined;
+    if (m) {
+      if (f) {
+        this.riverColor.copy(m.color);
+        m.color.copy(this.iceColor);
+        m.roughness = 0.35;
+        m.opacity = 0.97;
+        const p = river.geometry.getAttribute('position') as THREE.BufferAttribute;
+        for (let i = 0; i < p.count; i++) p.setZ(i, 0);
+        p.needsUpdate = true;
+        river.geometry.computeVertexNormals();
+      } else {
+        m.color.copy(this.riverColor);
+        m.roughness = 0.18;
+        m.opacity = 0.9;
+      }
+    }
+    if (f) {
+      const z0 = this.def.river.bankZ + 0.5, z1 = this.half + 120;
+      const bottom = -this.def.river.maxDepth - 4;
+      this.iceCollider = physics.addBox({ x: 0, y: (this.riverWaterY + bottom) / 2, z: (z0 + z1) / 2 }, { x: this.def.size / 2 + 200, y: (this.riverWaterY - bottom) / 2, z: (z1 - z0) / 2 }, undefined, undefined, 'ice');
+    } else if (this.iceCollider) {
+      physics.removeCollider(this.iceCollider);
+      this.iceCollider = null;
+    }
   }
 
   inStreamChannel(x: number, z: number): boolean {
@@ -266,6 +318,7 @@ export class Terrain {
   update(dt: number, camX: number, camZ: number): void {
     this.waterT += dt;
     for (const w of this.waterMeshes) {
+      if (this.frozen && w.name === 'river_water') continue;
       const p = w.geometry.getAttribute('position') as THREE.BufferAttribute;
       // 카메라 근처만 가볍게: 전체를 흔들어도 정점 수가 적음
       for (let i = 0; i < p.count; i++) {

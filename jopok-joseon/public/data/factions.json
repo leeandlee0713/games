@@ -7,11 +7,41 @@
     "friendlyAbove": 30,
     "rules": {
       "tiers": [
-        { "id": "blood_feud", "name": "원수(怨讐)", "min": -100, "max": -61, "effect": "구역 진입 즉시 매복 습격, 두목급 자객 파견" },
-        { "id": "hostile", "name": "적대(敵對)", "min": -60, "max": -31, "effect": "구역 안에서 조직원이 알아보고 공격" },
-        { "id": "neutral", "name": "무관(無關)", "min": -30, "max": 30, "effect": "도발하지 않으면 간섭하지 않음" },
-        { "id": "friendly", "name": "우호(友好)", "min": 31, "max": 60, "effect": "암시장 할인, 은신처 이용, 추격 시 지원" },
-        { "id": "sworn", "name": "결의(結義)", "min": 61, "max": 100, "effect": "상납금 분배, 조직원 동행, 두목의 특별 부탁" }
+        {
+          "id": "blood_feud",
+          "name": "원수(怨讐)",
+          "min": -100,
+          "max": -61,
+          "effect": "구역 진입 즉시 매복 습격, 두목급 자객 파견"
+        },
+        {
+          "id": "hostile",
+          "name": "적대(敵對)",
+          "min": -60,
+          "max": -31,
+          "effect": "구역 안에서 조직원이 알아보고 공격"
+        },
+        {
+          "id": "neutral",
+          "name": "무관(無關)",
+          "min": -30,
+          "max": 30,
+          "effect": "도발하지 않으면 간섭하지 않음"
+        },
+        {
+          "id": "friendly",
+          "name": "우호(友好)",
+          "min": 31,
+          "max": 60,
+          "effect": "암시장 할인, 은신처 이용, 추격 시 지원"
+        },
+        {
+          "id": "sworn",
+          "name": "결의(結義)",
+          "min": 61,
+          "max": 100,
+          "effect": "상납금 분배, 조직원 동행, 두목의 특별 부탁"
+        }
       ],
       "changes": {
         "killMember": -15,
@@ -34,7 +64,10 @@
       },
       "hostileBehavior": {
         "ambushChancePerMinute": 0.25,
-        "ambushGroupSize": [2, 5],
+        "ambushGroupSize": [
+          2,
+          5
+        ],
         "recognitionRange": 25
       },
       "turfCapture": {
@@ -51,258 +84,1227 @@
       "id": "geomgye",
       "name": "검계",
       "hanja": "劍契",
-      "aliases": ["살주계(殺主契)"],
+      "aliases": [
+        "살주계(殺主契)"
+      ],
       "region": "한양 도성",
       "historicalBasis": "검계는 숙종 연간(17세기 말) 한양에서 적발된 무장 비밀결사로, 『숙종실록』과 『연려실기술』에 칼을 차고 다니며 살인·약탈을 일삼았다는 기록이 남아 있다. 노비·서얼·몰락 양반·군졸 출신이 섞였고, 상전을 죽이자고 맹약한 살주계(殺主契)도 같은 무렵 포도청에 잡혔다. 포도대장 장붕익이 대대적으로 소탕했으나 뒷골목에는 그 잔당이 계속 남았다고 전한다.",
       "turf": [
-        { "name": "피맛골 뒷골목", "regionId": "hanyang_jongno", "description": "종로 시전 행랑 뒤 좁은 골목. 말과 가마가 들어오지 못하는 검계의 앞마당" },
-        { "name": "남산 기슭 움막촌", "regionId": "hanyang_namsan", "description": "남산 아래 가난한 선비와 유민이 모여 사는 비탈 마을, 칼 수련터가 숨어 있음" },
-        { "name": "광통교 아래 다리밑", "regionId": "hanyang_jongno", "description": "청계천 광통교 밑 거지 움막과 장물 거래 자리" }
+        {
+          "name": "피맛골 뒷골목",
+          "regionId": "hanyang_jongno",
+          "description": "종로 시전 행랑 뒤 좁은 골목. 말과 가마가 들어오지 못하는 검계의 앞마당"
+        },
+        {
+          "name": "남산 기슭 움막촌",
+          "regionId": "hanyang_namsan",
+          "description": "남산 아래 가난한 선비와 유민이 모여 사는 비탈 마을, 칼 수련터가 숨어 있음"
+        },
+        {
+          "name": "광통교 아래 다리밑",
+          "regionId": "hanyang_jongno",
+          "description": "청계천 광통교 밑 거지 움막과 장물 거래 자리"
+        }
       ],
-      "activities": ["야간 청부 살인", "환도·비수 암거래", "도검 수련", "장물 처분", "포도청 포교 습격"],
+      "activities": [
+        "야간 청부 살인",
+        "환도·비수 암거래",
+        "도검 수련",
+        "장물 처분",
+        "포도청 포교 습격"
+      ],
       "specialRules": [
-        { "id": "night_strength", "description": "인정 이후 통금 시간에 조직원 수와 전투력이 늘어난다", "effect": { "nightSpawnMultiplier": 2.0, "nightDamageMultiplier": 1.15 } },
-        { "id": "podocheong_enemy", "description": "포도청과 상시 대립하므로, 우호 상태에서 포도청 포졸을 공격하면 평판이 오른다", "effect": { "reputationPerLawmanAssault": 3, "lawPatrolDensityInTurf": 1.3 } },
-        { "id": "body_mark", "description": "조직원은 몸에 칼자국과 문신을 새겨 서로 알아본다. 결의 단계에서는 플레이어도 표식을 받아 매복을 당하지 않는다", "effect": { "minReputationForMark": 61, "ambushImmunity": 1 } }
+        {
+          "id": "night_strength",
+          "description": "인정 이후 통금 시간에 조직원 수와 전투력이 늘어난다",
+          "effect": {
+            "nightSpawnMultiplier": 2.0,
+            "nightDamageMultiplier": 1.15
+          }
+        },
+        {
+          "id": "podocheong_enemy",
+          "description": "포도청과 상시 대립하므로, 우호 상태에서 포도청 포졸을 공격하면 평판이 오른다",
+          "effect": {
+            "reputationPerLawmanAssault": 3,
+            "lawPatrolDensityInTurf": 1.3
+          }
+        },
+        {
+          "id": "body_mark",
+          "description": "조직원은 몸에 칼자국과 문신을 새겨 서로 알아본다. 결의 단계에서는 플레이어도 표식을 받아 매복을 당하지 않는다",
+          "effect": {
+            "minReputationForMark": 61,
+            "ambushImmunity": 1
+          }
+        }
       ],
       "npcTypes": [
-        { "id": "geomgye_swordsman", "name": "검계 칼잡이", "look": "삿갓을 깊이 눌러 쓰고 먹색 무명 두루마기에 검은 행전, 허리에 환도", "weapon": "hwando", "hp": 120 },
-        { "id": "geomgye_knifeman", "name": "검계 비수꾼", "look": "검은 두건에 짧은 잿빛 저고리와 바지, 소매 속에 비수", "weapon": "bisu", "hp": 90 },
-        { "id": "geomgye_boss", "name": "검계 두목(계주)", "look": "흑립을 비스듬히 쓰고 짙은 쪽빛 도포 아래 철편을 숨긴 몸집 큰 사내", "weapon": "ssangsudo", "hp": 260 }
+        {
+          "id": "geomgye_swordsman",
+          "name": "검계 칼잡이",
+          "look": "삿갓을 깊이 눌러 쓰고 먹색 무명 두루마기에 검은 행전, 허리에 환도",
+          "weapon": "hwando",
+          "hp": 120
+        },
+        {
+          "id": "geomgye_knifeman",
+          "name": "검계 비수꾼",
+          "look": "검은 두건에 짧은 잿빛 저고리와 바지, 소매 속에 비수",
+          "weapon": "bisu",
+          "hp": 90
+        },
+        {
+          "id": "geomgye_boss",
+          "name": "검계 두목(계주)",
+          "look": "흑립을 비스듬히 쓰고 짙은 쪽빛 도포 아래 철편을 숨긴 몸집 큰 사내",
+          "weapon": "ssangsudo",
+          "hp": 260
+        }
       ],
-      "rewards": ["환도·비수·쌍수도 암시장 구매", "청부 살인 의뢰(엽전 보수)", "피맛골 은신처 무료 이용", "도검 수련으로 패링 판정 시간 증가"],
+      "rewards": [
+        "환도·비수·쌍수도 암시장 구매",
+        "청부 살인 의뢰(엽전 보수)",
+        "피맛골 은신처 무료 이용",
+        "도검 수련으로 패링 판정 시간 증가"
+      ],
       "hostility": "피맛골·남산 기슭에 들어서면 삿갓 쓴 칼잡이 2~4인이 골목 양쪽에서 협공하고, 원수 단계에서는 밤마다 자객이 숙소 근처에 나타난다.",
       "defaultReputation": -10,
-      "relations": { "byeolgam_walja": -40, "gyeonggang_mapo": 10, "chaengmun_smugglers": 0, "seobuk_miners": 0, "myeonghwajeok": 20, "seonamhae_sujeok": 0, "bobusang_tujeon": -20, "samchae_beomwol": 0 }
+      "relations": {
+        "byeolgam_walja": -40,
+        "gyeonggang_mapo": 10,
+        "chaengmun_smugglers": 0,
+        "seobuk_miners": 0,
+        "myeonghwajeok": 20,
+        "seonamhae_sujeok": 0,
+        "bobusang_tujeon": -20,
+        "samchae_beomwol": 0
+      }
     },
     {
       "id": "byeolgam_walja",
       "name": "별감 패거리와 왈자",
       "hanja": "別監·曰字",
-      "aliases": ["대전별감", "왈짜"],
+      "aliases": [
+        "대전별감",
+        "왈짜"
+      ],
       "region": "한양 도성",
       "historicalBasis": "별감은 궁궐 액정서(掖庭署)와 각 전에 딸린 하급 관원으로, 붉은 옷과 초립 차림으로 시정의 기방과 유흥을 쥐락펴락했다. 『한양가』와 신윤복의 『유곽쟁웅(遊廓爭雄)』에는 기방 앞에서 왈자들과 다투는 별감의 모습이 그려져 있다. 왈자는 시정의 건달·협객을 이르는 말로, 『게우사』 같은 판소리계 사설에 기방을 드나드는 무리로 등장한다.",
       "turf": [
-        { "name": "다방골 기방 거리", "regionId": "hanyang_jongno", "description": "청계천 남쪽 다방골의 기방들. 별감과 왈자가 기생 놀음을 벌이는 곳" },
-        { "name": "운종가 유흥 골목", "regionId": "hanyang_jongno", "description": "시전 뒤편 술청과 색주가" },
-        { "name": "창덕궁 돈화문 앞", "regionId": "hanyang_palace", "description": "별감들이 드나드는 궐문 앞 거리" }
+        {
+          "name": "다방골 기방 거리",
+          "regionId": "hanyang_jongno",
+          "description": "청계천 남쪽 다방골의 기방들. 별감과 왈자가 기생 놀음을 벌이는 곳"
+        },
+        {
+          "name": "운종가 유흥 골목",
+          "regionId": "hanyang_jongno",
+          "description": "시전 뒤편 술청과 색주가"
+        },
+        {
+          "name": "창덕궁 돈화문 앞",
+          "regionId": "hanyang_palace",
+          "description": "별감들이 드나드는 궐문 앞 거리"
+        }
       ],
-      "activities": ["기방 장악", "기생 놀음 주선", "시전 상인 뜯어내기", "포도청 단속 무마", "왈자 간 패싸움"],
+      "activities": [
+        "기방 장악",
+        "기생 놀음 주선",
+        "시전 상인 뜯어내기",
+        "포도청 단속 무마",
+        "왈자 간 패싸움"
+      ],
       "specialRules": [
-        { "id": "palace_backing", "description": "별감은 궁궐에 뒷배가 있어, 별감을 때리면 수배 단계가 즉시 한 단계 오른다", "effect": { "wantedLevelOnAssault": 1, "heatOnAssault": 30 } },
-        { "id": "quash_pursuit", "description": "우호 상태에서 엽전을 쥐여 주면 포도청 추격을 무마해 준다(한양 도성 한정, 3성 이하)", "effect": { "maxWantedLevel": 3, "costPunPerLevel": 500, "minReputation": 31, "cooldownMinutes": 10 } },
-        { "id": "gibang_brawl", "description": "기방 난투(유곽쟁웅) 이벤트에서 별감 쪽 편을 들면 평판이 오르고 검계 평판은 내려간다", "effect": { "reputationOnSide": 10, "rivalReputationPenalty": -6 } }
+        {
+          "id": "palace_backing",
+          "description": "별감은 궁궐에 뒷배가 있어, 별감을 때리면 수배 단계가 즉시 한 단계 오른다",
+          "effect": {
+            "wantedLevelOnAssault": 1,
+            "heatOnAssault": 30
+          }
+        },
+        {
+          "id": "quash_pursuit",
+          "description": "우호 상태에서 엽전을 쥐여 주면 포도청 추격을 무마해 준다(한양 도성 한정, 3성 이하)",
+          "effect": {
+            "maxWantedLevel": 3,
+            "costPunPerLevel": 500,
+            "minReputation": 31,
+            "cooldownMinutes": 10
+          }
+        },
+        {
+          "id": "gibang_brawl",
+          "description": "기방 난투(유곽쟁웅) 이벤트에서 별감 쪽 편을 들면 평판이 오르고 검계 평판은 내려간다",
+          "effect": {
+            "reputationOnSide": 10,
+            "rivalReputationPenalty": -6
+          }
+        }
       ],
       "npcTypes": [
-        { "id": "byeolgam", "name": "별감", "look": "누런 대나무 초립에 붉은 철릭, 허리에 남색 광대(廣帶), 대모관자를 단 망건", "weapon": "fist", "hp": 100 },
-        { "id": "walja", "name": "왈자", "look": "갓을 비스듬히 젖혀 쓰고 자주색 쾌자를 걸친 거만한 사내, 손에 장죽", "weapon": "yukmo_bangmangi", "hp": 110 },
-        { "id": "walja_boss", "name": "왈자 우두머리", "look": "옥색 도포에 흑립, 붉은 술띠를 늘어뜨리고 쇠도리깨를 소매에 숨김", "weapon": "iron_flail_2cheok", "hp": 220 }
+        {
+          "id": "byeolgam",
+          "name": "별감",
+          "look": "누런 대나무 초립에 붉은 철릭, 허리에 남색 광대(廣帶), 대모관자를 단 망건",
+          "weapon": "fist",
+          "hp": 100
+        },
+        {
+          "id": "walja",
+          "name": "왈자",
+          "look": "갓을 비스듬히 젖혀 쓰고 자주색 쾌자를 걸친 거만한 사내, 손에 장죽",
+          "weapon": "yukmo_bangmangi",
+          "hp": 110
+        },
+        {
+          "id": "walja_boss",
+          "name": "왈자 우두머리",
+          "look": "옥색 도포에 흑립, 붉은 술띠를 늘어뜨리고 쇠도리깨를 소매에 숨김",
+          "weapon": "iron_flail_2cheok",
+          "hp": 220
+        }
       ],
-      "rewards": ["포도청 추격 무마", "기방 안채 은신 허용", "별감 복장(초립·붉은 철릭) 변장 입수", "궐내 소문(관원 행차 정보)"],
+      "rewards": [
+        "포도청 추격 무마",
+        "기방 안채 은신 허용",
+        "별감 복장(초립·붉은 철릭) 변장 입수",
+        "궐내 소문(관원 행차 정보)"
+      ],
       "hostility": "기방 거리에서 왈자패가 몽둥이를 들고 덤비며, 별감은 포도청에 고발해 즉시 2성 수배가 붙는다.",
       "defaultReputation": 0,
-      "relations": { "geomgye": -40, "gyeonggang_mapo": 0, "chaengmun_smugglers": 10, "seobuk_miners": 0, "myeonghwajeok": -30, "seonamhae_sujeok": 0, "bobusang_tujeon": 10, "samchae_beomwol": 0 }
+      "relations": {
+        "geomgye": -40,
+        "gyeonggang_mapo": 0,
+        "chaengmun_smugglers": 10,
+        "seobuk_miners": 0,
+        "myeonghwajeok": -30,
+        "seonamhae_sujeok": 0,
+        "bobusang_tujeon": 10,
+        "samchae_beomwol": 0
+      }
     },
     {
       "id": "gyeonggang_mapo",
       "name": "경강 무뢰배(마포패)",
       "hanja": "京江無賴輩",
-      "aliases": ["마포패"],
+      "aliases": [
+        "마포패"
+      ],
       "region": "한양 경강",
       "historicalBasis": "경강(京江)은 한강 가운데 한양 도성 앞 뚝섬에서 양화진에 이르는 물길로, 조선 후기 세곡과 미곡·소금·어물이 모이는 전국 최대의 물류 거점이었다. 경강상인은 선운업과 미곡 도고(都賈)로 큰돈을 벌었고, 1833년(순조 33) 쌀값 폭등 때는 매점매석에 분노한 도시 빈민이 미전과 객주를 불태우는 쌀 폭동이 일어났다. 이들 상인 밑에서 짐꾼·뱃사공·무뢰배가 포구의 이권을 주먹으로 지켰다.",
       "turf": [
-        { "name": "마포나루", "regionId": "hanyang_mapo", "description": "젓갈·소금 배가 닿는 포구와 객주 창고" },
-        { "name": "용산 강변", "regionId": "hanyang_yongsan", "description": "세곡 창고와 선창" },
-        { "name": "서강 포구", "regionId": "hanyang_mapo", "description": "서해에서 올라온 곡물선이 정박하는 곳" },
-        { "name": "노량진 나루", "regionId": "hanyang_noryang", "description": "삼남대로로 건너가는 길목 나루터" }
+        {
+          "name": "마포나루",
+          "regionId": "hanyang_mapo",
+          "description": "젓갈·소금 배가 닿는 포구와 객주 창고"
+        },
+        {
+          "name": "용산 강변",
+          "regionId": "hanyang_yongsan",
+          "description": "세곡 창고와 선창"
+        },
+        {
+          "name": "서강 포구",
+          "regionId": "hanyang_mapo",
+          "description": "서해에서 올라온 곡물선이 정박하는 곳"
+        },
+        {
+          "name": "노량진 나루",
+          "regionId": "hanyang_noryang",
+          "description": "삼남대로로 건너가는 길목 나루터"
+        }
       ],
-      "activities": ["나룻배 밀수", "쌀·소금 매점매석", "강변 창고 약탈", "나룻삯 갈취", "객주 보호비 징수"],
+      "activities": [
+        "나룻배 밀수",
+        "쌀·소금 매점매석",
+        "강변 창고 약탈",
+        "나룻삯 갈취",
+        "객주 보호비 징수"
+      ],
       "specialRules": [
-        { "id": "ferry_control", "description": "우호 시 나룻배 무료 탑승과 강 건너 도주 지원, 적대 시 나루를 막아 배를 띄우지 않는다", "effect": { "ferryCostMultiplierFriendly": 0, "ferryBlockedHostile": 1 } },
-        { "id": "rice_hoarding", "description": "마포패와 손잡으면 도성 쌀 시세가 오르고 창고에서 쌀가마니를 빼낼 수 있다", "effect": { "ricePriceMultiplier": 1.25, "warehouseLootBonus": 1.5 } },
-        { "id": "winter_ice", "description": "한강이 얼면 배 대신 얼음 위 썰매 운반으로 활동이 바뀐다", "effect": { "winterActivityMultiplier": 0.6 } }
+        {
+          "id": "ferry_control",
+          "description": "우호 시 나룻배 무료 탑승과 강 건너 도주 지원, 적대 시 나루를 막아 배를 띄우지 않는다",
+          "effect": {
+            "ferryCostMultiplierFriendly": 0,
+            "ferryBlockedHostile": 1
+          }
+        },
+        {
+          "id": "rice_hoarding",
+          "description": "마포패와 손잡으면 도성 쌀 시세가 오르고 창고에서 쌀가마니를 빼낼 수 있다",
+          "effect": {
+            "ricePriceMultiplier": 1.25,
+            "warehouseLootBonus": 1.5
+          }
+        },
+        {
+          "id": "winter_ice",
+          "description": "한강이 얼면 배 대신 얼음 위 썰매 운반으로 활동이 바뀐다",
+          "effect": {
+            "winterActivityMultiplier": 0.6
+          }
+        }
       ],
       "npcTypes": [
-        { "id": "mapo_porter", "name": "마포 짐꾼패", "look": "수건을 머리에 동여매고 소매를 걷어붙인 흰 무명 저고리, 등에 지게", "weapon": "club", "hp": 110 },
-        { "id": "mapo_boatman", "name": "뱃사공 무뢰배", "look": "삿갓에 걷어 올린 바지, 맨발에 짚신, 손에 삿대", "weapon": "boat_pole", "hp": 100 },
-        { "id": "mapo_boss", "name": "객주 도고 행수", "look": "탕건 위에 흑립, 비단 배자를 걸친 살진 상인과 그 뒤의 장정", "weapon": "hwando", "hp": 200 }
+        {
+          "id": "mapo_porter",
+          "name": "마포 짐꾼패",
+          "look": "수건을 머리에 동여매고 소매를 걷어붙인 흰 무명 저고리, 등에 지게",
+          "weapon": "club",
+          "hp": 110
+        },
+        {
+          "id": "mapo_boatman",
+          "name": "뱃사공 무뢰배",
+          "look": "삿갓에 걷어 올린 바지, 맨발에 짚신, 손에 삿대",
+          "weapon": "boat_pole",
+          "hp": 100
+        },
+        {
+          "id": "mapo_boss",
+          "name": "객주 도고 행수",
+          "look": "탕건 위에 흑립, 비단 배자를 걸친 살진 상인과 그 뒤의 장정",
+          "weapon": "hwando",
+          "hp": 200
+        }
       ],
-      "rewards": ["나룻배 무료 이용·밀항 운송", "창고 장물 대량 매입", "쌀·소금 매점 투자 이익", "강변 창고 은신처"],
+      "rewards": [
+        "나룻배 무료 이용·밀항 운송",
+        "창고 장물 대량 매입",
+        "쌀·소금 매점 투자 이익",
+        "강변 창고 은신처"
+      ],
       "hostility": "포구 일대 짐꾼들이 몰려들어 몽둥이와 삿대로 공격하고, 나루터의 배가 모두 플레이어 탑승을 거부한다.",
       "defaultReputation": 0,
-      "relations": { "geomgye": 10, "byeolgam_walja": 0, "chaengmun_smugglers": 15, "seobuk_miners": 0, "myeonghwajeok": -10, "seonamhae_sujeok": 20, "bobusang_tujeon": -15, "samchae_beomwol": 0 }
+      "relations": {
+        "geomgye": 10,
+        "byeolgam_walja": 0,
+        "chaengmun_smugglers": 15,
+        "seobuk_miners": 0,
+        "myeonghwajeok": -10,
+        "seonamhae_sujeok": 20,
+        "bobusang_tujeon": -15,
+        "samchae_beomwol": 0
+      }
     },
     {
       "id": "chaengmun_smugglers",
       "name": "책문 밀수단",
       "hanja": "柵門密輸團",
-      "aliases": ["송상 사병", "만상 호위대"],
+      "aliases": [
+        "송상 사병",
+        "만상 호위대"
+      ],
       "region": "서북(개성·의주)",
       "historicalBasis": "책문(柵門)은 압록강 건너 청나라 봉황성 근처의 관문으로, 사신 행렬을 따라간 상인들이 이곳에서 사사로이 교역하는 책문 후시(後市)가 18세기에 크게 번성했다. 의주의 만상(灣商)과 개성의 송상(松商)이 인삼과 은을 내고 청의 비단·약재를 들여오며 막대한 이익을 얻었고, 조정은 여러 차례 금지령을 내렸으나 근절하지 못했다. 이들 상단은 짐바리와 은을 지키는 장정을 거느렸다.",
       "turf": [
-        { "name": "의주 책문 길목", "regionId": "uiju_chaengmun", "description": "압록강 나루에서 책문으로 이어지는 교역로" },
-        { "name": "개성 송상 객주 거리", "regionId": "gaeseong", "description": "송방(松房) 객주와 인삼 창고가 늘어선 거리" },
-        { "name": "평양 대동문 밖 시전", "regionId": "pyeongyang", "description": "서북 상품이 모이는 대동강 나루 시장" }
+        {
+          "name": "의주 책문 길목",
+          "regionId": "uiju_chaengmun",
+          "description": "압록강 나루에서 책문으로 이어지는 교역로"
+        },
+        {
+          "name": "개성 송상 객주 거리",
+          "regionId": "gaeseong",
+          "description": "송방(松房) 객주와 인삼 창고가 늘어선 거리"
+        },
+        {
+          "name": "평양 대동문 밖 시전",
+          "regionId": "pyeongyang",
+          "description": "서북 상품이 모이는 대동강 나루 시장"
+        }
       ],
-      "activities": ["청나라 비단·약재 밀거래", "은괴·인삼 밀반출", "화약 밀매", "연행 사신 행렬 호위·습격", "어음(換) 위조"],
+      "activities": [
+        "청나라 비단·약재 밀거래",
+        "은괴·인삼 밀반출",
+        "화약 밀매",
+        "연행 사신 행렬 호위·습격",
+        "어음(換) 위조"
+      ],
       "specialRules": [
-        { "id": "envoy_convoy", "description": "사신 행렬(연행) 이벤트 때 호위 의뢰나 약탈 기회가 생긴다. 약탈 시 4성 수배", "effect": { "convoyRobWantedLevel": 4, "convoyEscortRewardPun": 3000, "convoyLootPun": 12000 } },
-        { "id": "contraband_trade", "description": "우호 시 청 비단·화약을 사서 한양에서 비싸게 팔 수 있다", "effect": { "silkResaleMultiplier": 2.2, "gunpowderAccess": 1 } },
-        { "id": "eoeum_credit", "description": "송상 어음으로 엽전을 맡기면 죽어도 일부가 보전된다", "effect": { "deathMoneyLossReduction": 0.5 } }
+        {
+          "id": "envoy_convoy",
+          "description": "사신 행렬(연행) 이벤트 때 호위 의뢰나 약탈 기회가 생긴다. 약탈 시 4성 수배",
+          "effect": {
+            "convoyRobWantedLevel": 4,
+            "convoyEscortRewardPun": 3000,
+            "convoyLootPun": 12000
+          }
+        },
+        {
+          "id": "contraband_trade",
+          "description": "우호 시 청 비단·화약을 사서 한양에서 비싸게 팔 수 있다",
+          "effect": {
+            "silkResaleMultiplier": 2.2,
+            "gunpowderAccess": 1
+          }
+        },
+        {
+          "id": "eoeum_credit",
+          "description": "송상 어음으로 엽전을 맡기면 죽어도 일부가 보전된다",
+          "effect": {
+            "deathMoneyLossReduction": 0.5
+          }
+        }
       ],
       "npcTypes": [
-        { "id": "songsang_guard", "name": "송상 호위 장정", "look": "패랭이에 짙은 갈색 무명 철릭, 등에 짐바리 끈, 허리에 환도", "weapon": "hwando", "hp": 120 },
-        { "id": "mansang_rider", "name": "만상 마부 무사", "look": "털벙거지와 누빈 솜옷, 말 위에서 각궁을 든 국경 사내", "weapon": "gakgung", "hp": 130 },
-        { "id": "mansang_haengsu", "name": "만상 행수", "look": "검은 갓에 남색 비단 도포, 은장도를 찬 노련한 상인", "weapon": "eunjangdo", "hp": 150 }
+        {
+          "id": "songsang_guard",
+          "name": "송상 호위 장정",
+          "look": "패랭이에 짙은 갈색 무명 철릭, 등에 짐바리 끈, 허리에 환도",
+          "weapon": "hwando",
+          "hp": 120
+        },
+        {
+          "id": "mansang_rider",
+          "name": "만상 마부 무사",
+          "look": "털벙거지와 누빈 솜옷, 말 위에서 각궁을 든 국경 사내",
+          "weapon": "gakgung",
+          "hp": 130
+        },
+        {
+          "id": "mansang_haengsu",
+          "name": "만상 행수",
+          "look": "검은 갓에 남색 비단 도포, 은장도를 찬 노련한 상인",
+          "weapon": "eunjangdo",
+          "hp": 150
+        }
       ],
-      "rewards": ["청 비단·약재·화약 구매", "어음 맡김(사망 시 손실 감소)", "의주 책문 교역장 출입 안내", "사신 행렬 호위 보수"],
+      "rewards": [
+        "청 비단·약재·화약 구매",
+        "어음 맡김(사망 시 손실 감소)",
+        "의주 책문 교역장 출입 안내",
+        "사신 행렬 호위 보수"
+      ],
       "hostility": "교역로 고개마다 장정들이 매복해 화살을 쏘고, 의주 객주들이 물건을 팔지 않는다.",
       "defaultReputation": 0,
-      "relations": { "geomgye": 0, "byeolgam_walja": 10, "gyeonggang_mapo": 15, "seobuk_miners": 25, "myeonghwajeok": -20, "seonamhae_sujeok": 0, "bobusang_tujeon": 10, "samchae_beomwol": 30 }
+      "relations": {
+        "geomgye": 0,
+        "byeolgam_walja": 10,
+        "gyeonggang_mapo": 15,
+        "seobuk_miners": 25,
+        "myeonghwajeok": -20,
+        "seonamhae_sujeok": 0,
+        "bobusang_tujeon": 10,
+        "samchae_beomwol": 30
+      }
     },
     {
       "id": "seobuk_miners",
       "name": "서북 광산 덕대패",
       "hanja": "西北鑛山德大牌",
-      "aliases": ["잠채꾼", "광군"],
+      "aliases": [
+        "잠채꾼",
+        "광군"
+      ],
       "region": "서북(평안·황해 광산)",
       "historicalBasis": "18세기 후반 조정은 설점수세제로 민간 광산 개발을 허가했고, 물주(物主)의 돈을 받아 광군을 부리며 채굴을 맡은 덕대(德大)가 광산촌의 실권자가 되었다. 평안도와 황해도의 금·은광에는 몰래 캐는 잠채(潛採)가 성행해 조정이 여러 차례 단속했다. 1811년 홍경래의 난 때에는 광산 노동자들이 봉기군의 주력으로 가담했다.",
       "turf": [
-        { "name": "운산 금광촌", "regionId": "pyeongan_mines", "description": "평안도 산골 금 사금터와 덕대 막사" },
-        { "name": "수안 금광", "regionId": "hwanghae_mines", "description": "황해도 수안의 굴 광산" },
-        { "name": "가산·박천 들머리", "regionId": "pyeongan_mines", "description": "청천강 이북 광군 모집 장터" }
+        {
+          "name": "운산 금광촌",
+          "regionId": "pyeongan_mines",
+          "description": "평안도 산골 금 사금터와 덕대 막사"
+        },
+        {
+          "name": "수안 금광",
+          "regionId": "hwanghae_mines",
+          "description": "황해도 수안의 굴 광산"
+        },
+        {
+          "name": "가산·박천 들머리",
+          "regionId": "pyeongan_mines",
+          "description": "청천강 이북 광군 모집 장터"
+        }
       ],
-      "activities": ["금·은 잠채", "광산 무력 쟁탈", "사금 밀매", "광군 품삯 갈취", "관 수세(收稅) 거부"],
+      "activities": [
+        "금·은 잠채",
+        "광산 무력 쟁탈",
+        "사금 밀매",
+        "광군 품삯 갈취",
+        "관 수세(收稅) 거부"
+      ],
       "specialRules": [
-        { "id": "illegal_mining", "description": "잠채 금을 팔면 큰돈이 되지만, 관아에 적발되면 2성 수배", "effect": { "goldPunPerUnit": 800, "wantedLevelIfCaught": 2 } },
-        { "id": "mine_war", "description": "적대 덕대의 굴을 빼앗으면 닷새마다 사금 상납을 받는다", "effect": { "tributeGoldUnits": 2, "tributeIntervalDays": 5 } },
-        { "id": "uprising_echo", "description": "평판이 결의 단계면 광군이 관군 상대로 함께 싸운다(4성 이하)", "effect": { "maxWantedLevel": 4, "allyMembers": 5 } }
+        {
+          "id": "illegal_mining",
+          "description": "잠채 금을 팔면 큰돈이 되지만, 관아에 적발되면 2성 수배",
+          "effect": {
+            "goldPunPerUnit": 800,
+            "wantedLevelIfCaught": 2
+          }
+        },
+        {
+          "id": "mine_war",
+          "description": "적대 덕대의 굴을 빼앗으면 닷새마다 사금 상납을 받는다",
+          "effect": {
+            "tributeGoldUnits": 2,
+            "tributeIntervalDays": 5
+          }
+        },
+        {
+          "id": "uprising_echo",
+          "description": "평판이 결의 단계면 광군이 관군 상대로 함께 싸운다(4성 이하)",
+          "effect": {
+            "maxWantedLevel": 4,
+            "allyMembers": 5
+          }
+        }
       ],
       "npcTypes": [
-        { "id": "miner", "name": "광군", "look": "흙먼지 묻은 수건 두건, 무릎까지 걷은 바지, 등에 망태, 손에 곡괭이", "weapon": "pickaxe", "hp": 120 },
-        { "id": "deokdae", "name": "덕대", "look": "패랭이에 누런 무명 두루마기, 허리에 돈주머니와 짧은 칼", "weapon": "bisu", "hp": 160 },
-        { "id": "mine_enforcer", "name": "광산 장정", "look": "벙거지에 누빈 등거리, 굵은 쇠몽둥이", "weapon": "iron_club", "hp": 150 }
+        {
+          "id": "miner",
+          "name": "광군",
+          "look": "흙먼지 묻은 수건 두건, 무릎까지 걷은 바지, 등에 망태, 손에 곡괭이",
+          "weapon": "pickaxe",
+          "hp": 120
+        },
+        {
+          "id": "deokdae",
+          "name": "덕대",
+          "look": "패랭이에 누런 무명 두루마기, 허리에 돈주머니와 짧은 칼",
+          "weapon": "bisu",
+          "hp": 160
+        },
+        {
+          "id": "mine_enforcer",
+          "name": "광산 장정",
+          "look": "벙거지에 누빈 등거리, 굵은 쇠몽둥이",
+          "weapon": "iron_club",
+          "hp": 150
+        }
       ],
-      "rewards": ["사금·은 매입 거래", "광산 갱도 은신처", "곡괭이·쇠몽둥이 무기", "광군 동원 지원"],
+      "rewards": [
+        "사금·은 매입 거래",
+        "광산 갱도 은신처",
+        "곡괭이·쇠몽둥이 무기",
+        "광군 동원 지원"
+      ],
       "hostility": "광산촌 입구부터 광군들이 곡괭이를 들고 몰려나와 쫓아내며, 갱도 안에서 매복한다.",
       "defaultReputation": 0,
-      "relations": { "geomgye": 0, "byeolgam_walja": 0, "gyeonggang_mapo": 0, "chaengmun_smugglers": 25, "myeonghwajeok": 10, "seonamhae_sujeok": 0, "bobusang_tujeon": 0, "samchae_beomwol": 15 }
+      "relations": {
+        "geomgye": 0,
+        "byeolgam_walja": 0,
+        "gyeonggang_mapo": 0,
+        "chaengmun_smugglers": 25,
+        "myeonghwajeok": 10,
+        "seonamhae_sujeok": 0,
+        "bobusang_tujeon": 0,
+        "samchae_beomwol": 15
+      }
     },
     {
       "id": "myeonghwajeok",
       "name": "명화적",
       "hanja": "明火賊",
-      "aliases": ["화적(火賊)", "불한당"],
+      "aliases": [
+        "화적(火賊)",
+        "불한당"
+      ],
       "region": "삼남 내륙",
       "historicalBasis": "명화적은 밤에 횃불을 밝혀 들고 부잣집과 관아를 습격하던 무장 도적떼로, 조선 후기 『비변사등록』과 실록에 거듭 등장한다. 흉년과 수탈로 땅을 잃은 유민이 지리산·계룡산·소백산 같은 큰 산에 산채를 차리고 무리를 이루었다. 조정은 각 도 토포영과 영장(營將)을 시켜 이들을 토벌했다.",
       "turf": [
-        { "name": "지리산 산채", "regionId": "jirisan", "description": "깊은 골짜기에 목책을 두른 화적 본거지" },
-        { "name": "계룡산 기슭", "regionId": "gyeryongsan", "description": "충청도 산길 고개의 매복지" },
-        { "name": "소백산 죽령 고갯길", "regionId": "sobaeksan", "description": "영남과 호서를 잇는 고개에서 행인을 턴다" }
+        {
+          "name": "지리산 산채",
+          "regionId": "jirisan",
+          "description": "깊은 골짜기에 목책을 두른 화적 본거지"
+        },
+        {
+          "name": "계룡산 기슭",
+          "regionId": "gyeryongsan",
+          "description": "충청도 산길 고개의 매복지"
+        },
+        {
+          "name": "소백산 죽령 고갯길",
+          "regionId": "sobaeksan",
+          "description": "영남과 호서를 잇는 고개에서 행인을 턴다"
+        }
       ],
-      "activities": ["부호 가옥 야간 습격", "세곡 행렬 강탈", "고갯길 행인 약탈", "관아 창고 방화", "곡식 나눠주기"],
+      "activities": [
+        "부호 가옥 야간 습격",
+        "세곡 행렬 강탈",
+        "고갯길 행인 약탈",
+        "관아 창고 방화",
+        "곡식 나눠주기"
+      ],
       "specialRules": [
-        { "id": "torch_raid", "description": "밤에 횃불을 들고 습격하므로 야간에만 습격 의뢰가 생기며 초가 방화 확률이 높다", "effect": { "raidOnlyAtNight": 1, "arsonChance": 0.4 } },
-        { "id": "mountain_refuge", "description": "우호 시 산채로 달아나면 토포영 추격이 끊긴다(4성 이하)", "effect": { "safehouseMaxWanted": 4, "cooldownSeconds": 60 } },
-        { "id": "famine_recruit", "description": "봄 춘궁기와 흉년에 조직원 수가 늘어난다", "effect": { "springSpawnMultiplier": 1.6, "famineSpawnMultiplier": 2.0 } }
+        {
+          "id": "torch_raid",
+          "description": "밤에 횃불을 들고 습격하므로 야간에만 습격 의뢰가 생기며 초가 방화 확률이 높다",
+          "effect": {
+            "raidOnlyAtNight": 1,
+            "arsonChance": 0.4
+          }
+        },
+        {
+          "id": "mountain_refuge",
+          "description": "우호 시 산채로 달아나면 토포영 추격이 끊긴다(4성 이하)",
+          "effect": {
+            "safehouseMaxWanted": 4,
+            "cooldownSeconds": 60
+          }
+        },
+        {
+          "id": "famine_recruit",
+          "description": "봄 춘궁기와 흉년에 조직원 수가 늘어난다",
+          "effect": {
+            "springSpawnMultiplier": 1.6,
+            "famineSpawnMultiplier": 2.0
+          }
+        }
       ],
       "npcTypes": [
-        { "id": "hwajeok_torchbearer", "name": "화적 횃불잡이", "look": "누더기 무명옷에 검은 수건으로 얼굴을 가리고 한 손에 횃불", "weapon": "torch", "hp": 90 },
-        { "id": "hwajeok_spearman", "name": "화적 창잡이", "look": "삿갓에 짚신 감발, 허리에 새끼줄을 동인 잿빛 옷, 죽창", "weapon": "jukchang", "hp": 110 },
-        { "id": "hwajeok_chief", "name": "화적 괴수", "look": "벙거지에 빼앗은 붉은 철릭, 등에 각궁, 허리에 환도", "weapon": "hwando", "hp": 240 }
+        {
+          "id": "hwajeok_torchbearer",
+          "name": "화적 횃불잡이",
+          "look": "누더기 무명옷에 검은 수건으로 얼굴을 가리고 한 손에 횃불",
+          "weapon": "torch",
+          "hp": 90
+        },
+        {
+          "id": "hwajeok_spearman",
+          "name": "화적 창잡이",
+          "look": "삿갓에 짚신 감발, 허리에 새끼줄을 동인 잿빛 옷, 죽창",
+          "weapon": "jukchang",
+          "hp": 110
+        },
+        {
+          "id": "hwajeok_chief",
+          "name": "화적 괴수",
+          "look": "벙거지에 빼앗은 붉은 철릭, 등에 각궁, 허리에 환도",
+          "weapon": "hwando",
+          "hp": 240
+        }
       ],
-      "rewards": ["산채 은신처(4성까지 추격 단절)", "습격 전리품 분배", "고갯길 무사 통행", "장물 산채 매입"],
+      "rewards": [
+        "산채 은신처(4성까지 추격 단절)",
+        "습격 전리품 분배",
+        "고갯길 무사 통행",
+        "장물 산채 매입"
+      ],
       "hostility": "산길에서 횃불을 든 무리가 길을 막고 습격하며, 밤에 머무는 주막까지 쳐들어온다.",
       "defaultReputation": -20,
-      "relations": { "geomgye": 20, "byeolgam_walja": -30, "gyeonggang_mapo": -10, "chaengmun_smugglers": -20, "seobuk_miners": 10, "seonamhae_sujeok": 15, "bobusang_tujeon": -35, "samchae_beomwol": 10 }
+      "relations": {
+        "geomgye": 20,
+        "byeolgam_walja": -30,
+        "gyeonggang_mapo": -10,
+        "chaengmun_smugglers": -20,
+        "seobuk_miners": 10,
+        "seonamhae_sujeok": 15,
+        "bobusang_tujeon": -35,
+        "samchae_beomwol": 10
+      }
     },
     {
       "id": "seonamhae_sujeok",
       "name": "서남해 수적",
       "hanja": "西南海水賊",
-      "aliases": ["해적", "수적패"],
+      "aliases": [
+        "해적",
+        "수적패"
+      ],
       "region": "서남해 도서",
       "historicalBasis": "조선 후기 서해와 남해의 섬과 포구에는 조운선과 상선을 노리는 수적이 끊이지 않아, 수영(水營)과 각 진(鎭)의 수군이 이를 단속했다. 전라도 세곡을 실은 조운선은 군산·영산강 어귀 같은 조창에서 출발해 서해 연안을 따라 경강으로 올라갔고, 그 뱃길이 약탈의 표적이었다. 제주에는 1629년부터 1823년까지 백성의 섬 밖 이주를 막는 출륙금지령이 시행되어, 몰래 섬을 떠나려면 밀항선에 기대야 했다.",
       "turf": [
-        { "name": "군산 앞바다 고군산군도", "regionId": "gunsan_coast", "description": "조운선이 지나는 섬 사이 물길" },
-        { "name": "목포 영산강 어귀 섬들", "regionId": "mokpo_coast", "description": "영산창 조운선을 노리는 갯벌 섬" },
-        { "name": "통영 한산도 근해", "regionId": "tongyeong_coast", "description": "삼도수군통제영 눈을 피하는 남해 섬 그늘" },
-        { "name": "제주 근해 추자도", "regionId": "jeju_strait", "description": "제주와 육지 사이 밀항 접선지" }
+        {
+          "name": "군산 앞바다 고군산군도",
+          "regionId": "gunsan_coast",
+          "description": "조운선이 지나는 섬 사이 물길"
+        },
+        {
+          "name": "목포 영산강 어귀 섬들",
+          "regionId": "mokpo_coast",
+          "description": "영산창 조운선을 노리는 갯벌 섬"
+        },
+        {
+          "name": "통영 한산도 근해",
+          "regionId": "tongyeong_coast",
+          "description": "삼도수군통제영 눈을 피하는 남해 섬 그늘"
+        },
+        {
+          "name": "제주 근해 추자도",
+          "regionId": "jeju_strait",
+          "description": "제주와 육지 사이 밀항 접선지"
+        }
       ],
-      "activities": ["조운선 해상 약탈", "제주 밀항선 운항", "소금·어물 밀매", "포구 상선 갈취", "수군 진 회피 항로 안내"],
+      "activities": [
+        "조운선 해상 약탈",
+        "제주 밀항선 운항",
+        "소금·어물 밀매",
+        "포구 상선 갈취",
+        "수군 진 회피 항로 안내"
+      ],
       "specialRules": [
-        { "id": "smuggling_ship", "description": "제주 출륙금지령을 피해 섬을 빠져나가는 밀항선을 내준다. 적발 시 5성", "effect": { "costPun": 5000, "minReputation": 31, "detectionChance": 0.15, "wantedLevelIfDetected": 5 } },
-        { "id": "grain_ship_raid", "description": "조운선 약탈은 막대한 쌀과 엽전을 주지만 즉시 5성 수배", "effect": { "wantedLevel": 5, "lootRiceSacks": 80, "lootPun": 20000 } },
-        { "id": "sea_lanes", "description": "우호 시 수군 순찰 시간과 항로를 알려 준다", "effect": { "navalPatrolRevealRadius": 800 } }
+        {
+          "id": "smuggling_ship",
+          "description": "제주 출륙금지령을 피해 섬을 빠져나가는 밀항선을 내준다. 적발 시 5성",
+          "effect": {
+            "costPun": 5000,
+            "minReputation": 31,
+            "detectionChance": 0.15,
+            "wantedLevelIfDetected": 5
+          }
+        },
+        {
+          "id": "grain_ship_raid",
+          "description": "조운선 약탈은 막대한 쌀과 엽전을 주지만 즉시 5성 수배",
+          "effect": {
+            "wantedLevel": 5,
+            "lootRiceSacks": 80,
+            "lootPun": 20000
+          }
+        },
+        {
+          "id": "sea_lanes",
+          "description": "우호 시 수군 순찰 시간과 항로를 알려 준다",
+          "effect": {
+            "navalPatrolRevealRadius": 800
+          }
+        }
       ],
       "npcTypes": [
-        { "id": "sujeok_sailor", "name": "수적 뱃놈", "look": "머리에 질끈 동인 수건, 소매 없는 등거리, 걷어 올린 바지, 갈고리", "weapon": "boat_hook", "hp": 110 },
-        { "id": "sujeok_gunner", "name": "수적 포수", "look": "벙거지에 소금기 밴 잿빛 철릭, 조총과 화승 끈", "weapon": "jochong", "hp": 100 },
-        { "id": "sujeok_captain", "name": "수적 선주", "look": "삿갓에 남색 쾌자, 허리에 빼앗은 왜검 한 자루", "weapon": "waegeom", "hp": 230 }
+        {
+          "id": "sujeok_sailor",
+          "name": "수적 뱃놈",
+          "look": "머리에 질끈 동인 수건, 소매 없는 등거리, 걷어 올린 바지, 갈고리",
+          "weapon": "boat_hook",
+          "hp": 110
+        },
+        {
+          "id": "sujeok_gunner",
+          "name": "수적 포수",
+          "look": "벙거지에 소금기 밴 잿빛 철릭, 조총과 화승 끈",
+          "weapon": "jochong",
+          "hp": 100
+        },
+        {
+          "id": "sujeok_captain",
+          "name": "수적 선주",
+          "look": "삿갓에 남색 쾌자, 허리에 빼앗은 왜검 한 자루",
+          "weapon": "waegeom",
+          "hp": 230
+        }
       ],
-      "rewards": ["제주 밀항선 이용", "섬 은신처", "조운선 약탈 동행", "소금·어물 밀매 이익"],
+      "rewards": [
+        "제주 밀항선 이용",
+        "섬 은신처",
+        "조운선 약탈 동행",
+        "소금·어물 밀매 이익"
+      ],
       "hostility": "포구에서 배를 빌려주지 않고, 바다에서는 수적선이 쫓아와 갈고리로 배를 붙든다.",
       "defaultReputation": -10,
-      "relations": { "geomgye": 0, "byeolgam_walja": 0, "gyeonggang_mapo": 20, "chaengmun_smugglers": 0, "seobuk_miners": 0, "myeonghwajeok": 15, "bobusang_tujeon": -10, "samchae_beomwol": 0 }
+      "relations": {
+        "geomgye": 0,
+        "byeolgam_walja": 0,
+        "gyeonggang_mapo": 20,
+        "chaengmun_smugglers": 0,
+        "seobuk_miners": 0,
+        "myeonghwajeok": 15,
+        "bobusang_tujeon": -10,
+        "samchae_beomwol": 0
+      }
     },
     {
       "id": "bobusang_tujeon",
       "name": "보부상 접장 자경단과 투전패",
       "hanja": "褓負商接長·鬪牋牌",
-      "aliases": ["부상청", "노름패"],
+      "aliases": [
+        "부상청",
+        "노름패"
+      ],
       "region": "삼남 장터(전국 5일장)",
       "historicalBasis": "보부상은 봇짐을 지는 보상(褓商)과 등짐을 지는 부상(負商)을 아울러 이르며, 지역마다 임방(任房)을 두고 접장(接長)·반수(班首) 아래 엄격한 규율로 뭉쳤다. 이들은 5일장을 돌며 물건과 소식을 나르는 전국 연결망이었고, 나라에서 행상의 특권을 인정받기도 했다. 장터에는 투전(鬪牋) 노름판이 함께 서서 왈자와 노름꾼이 몰려들었다.",
       "turf": [
-        { "name": "전주장 임방", "regionId": "jeonju", "description": "호남 보부상의 큰 거점" },
-        { "name": "대구 약령시 객주", "regionId": "daegu", "description": "약재 거래를 쥔 상인 조직" },
-        { "name": "안성장 장터", "regionId": "anseong", "description": "유기와 미곡이 모이는 삼남 길목 장" },
-        { "name": "강경장 포구 장터", "regionId": "ganggyeong", "description": "금강 뱃길 물산이 모이는 큰 장" }
+        {
+          "name": "전주장 임방",
+          "regionId": "jeonju",
+          "description": "호남 보부상의 큰 거점"
+        },
+        {
+          "name": "대구 약령시 객주",
+          "regionId": "daegu",
+          "description": "약재 거래를 쥔 상인 조직"
+        },
+        {
+          "name": "안성장 장터",
+          "regionId": "anseong",
+          "description": "유기와 미곡이 모이는 삼남 길목 장"
+        },
+        {
+          "name": "강경장 포구 장터",
+          "regionId": "ganggyeong",
+          "description": "금강 뱃길 물산이 모이는 큰 장"
+        }
       ],
-      "activities": ["장터 정보망 운영", "투전판 운영", "변장용 복식 보급", "장세(場稅) 거두기", "도둑·화적 응징"],
+      "activities": [
+        "장터 정보망 운영",
+        "투전판 운영",
+        "변장용 복식 보급",
+        "장세(場稅) 거두기",
+        "도둑·화적 응징"
+      ],
       "specialRules": [
-        { "id": "intel_network", "description": "우호 시 근처 포졸·토포영 순찰과 암행어사 위치를 알려 준다", "effect": { "lawRevealRadius": 300, "amhaengeosaRevealChance": 0.5, "minReputation": 31 } },
-        { "id": "gambling_den", "description": "투전판 승률과 판돈 한도가 평판에 따라 달라진다", "effect": { "friendlyWinBonus": 0.05, "maxStakePunFriendly": 2000, "maxStakePunNeutral": 500 } },
-        { "id": "disguise_supply", "description": "보부상 패랭이와 지게를 사서 변장하면 장날 검문 의심도가 줄어든다", "effect": { "disguiseCostPun": 150, "suspicionMultiplierOnMarketDay": 0.5 } },
-        { "id": "collective_punishment", "description": "보부상 하나를 해치면 그 장터 전체가 적이 되고 다음 장에서도 소문이 돈다", "effect": { "reputationOnAssault": -15, "rumorSpreadMarkets": 3 } }
+        {
+          "id": "intel_network",
+          "description": "우호 시 근처 포졸·토포영 순찰과 암행어사 위치를 알려 준다",
+          "effect": {
+            "lawRevealRadius": 300,
+            "amhaengeosaRevealChance": 0.5,
+            "minReputation": 31
+          }
+        },
+        {
+          "id": "gambling_den",
+          "description": "투전판 승률과 판돈 한도가 평판에 따라 달라진다",
+          "effect": {
+            "friendlyWinBonus": 0.05,
+            "maxStakePunFriendly": 2000,
+            "maxStakePunNeutral": 500
+          }
+        },
+        {
+          "id": "disguise_supply",
+          "description": "보부상 패랭이와 지게를 사서 변장하면 장날 검문 의심도가 줄어든다",
+          "effect": {
+            "disguiseCostPun": 150,
+            "suspicionMultiplierOnMarketDay": 0.5
+          }
+        },
+        {
+          "id": "collective_punishment",
+          "description": "보부상 하나를 해치면 그 장터 전체가 적이 되고 다음 장에서도 소문이 돈다",
+          "effect": {
+            "reputationOnAssault": -15,
+            "rumorSpreadMarkets": 3
+          }
+        }
       ],
       "npcTypes": [
-        { "id": "busang", "name": "부상", "look": "목화송이를 단 둥근 패랭이, 베이지 짧은 저고리와 바지, 등에 나무 지게와 물미장(지팡이)", "weapon": "mulmijang", "hp": 100 },
-        { "id": "bosang", "name": "보상", "look": "패랭이에 회색 무명옷, 봇짐을 어깨에 둘러멤", "weapon": "fist", "hp": 90 },
-        { "id": "jeopjang", "name": "접장", "look": "패랭이에 쪽빛 두루마기, 굵은 물미장을 짚은 근엄한 노인", "weapon": "mulmijang", "hp": 160 },
-        { "id": "tujeon_gambler", "name": "투전꾼", "look": "갓을 벗어 젖힌 상투 바람에 소매 걷은 저고리, 손에 투전 쪽", "weapon": "bisu", "hp": 80 }
+        {
+          "id": "busang",
+          "name": "부상",
+          "look": "목화송이를 단 둥근 패랭이, 베이지 짧은 저고리와 바지, 등에 나무 지게와 물미장(지팡이)",
+          "weapon": "mulmijang",
+          "hp": 100
+        },
+        {
+          "id": "bosang",
+          "name": "보상",
+          "look": "패랭이에 회색 무명옷, 봇짐을 어깨에 둘러멤",
+          "weapon": "fist",
+          "hp": 90
+        },
+        {
+          "id": "jeopjang",
+          "name": "접장",
+          "look": "패랭이에 쪽빛 두루마기, 굵은 물미장을 짚은 근엄한 노인",
+          "weapon": "mulmijang",
+          "hp": 160
+        },
+        {
+          "id": "tujeon_gambler",
+          "name": "투전꾼",
+          "look": "갓을 벗어 젖힌 상투 바람에 소매 걷은 저고리, 손에 투전 쪽",
+          "weapon": "bisu",
+          "hp": 80
+        }
       ],
-      "rewards": ["포졸·암행어사 위치 정보", "투전판 큰 판돈", "보부상 변장 복식", "전국 장터 물건 시세 정보"],
+      "rewards": [
+        "포졸·암행어사 위치 정보",
+        "투전판 큰 판돈",
+        "보부상 변장 복식",
+        "전국 장터 물건 시세 정보"
+      ],
       "hostility": "장날 보부상들이 물미장을 들고 떼로 달려들며, 장터 상인 모두가 거래를 거부하고 포졸에게 신고한다.",
       "defaultReputation": 10,
-      "relations": { "geomgye": -20, "byeolgam_walja": 10, "gyeonggang_mapo": -15, "chaengmun_smugglers": 10, "seobuk_miners": 0, "myeonghwajeok": -35, "seonamhae_sujeok": -10, "samchae_beomwol": 0 }
+      "relations": {
+        "geomgye": -20,
+        "byeolgam_walja": 10,
+        "gyeonggang_mapo": -15,
+        "chaengmun_smugglers": 10,
+        "seobuk_miners": 0,
+        "myeonghwajeok": -35,
+        "seonamhae_sujeok": -10,
+        "samchae_beomwol": 0
+      }
     },
     {
       "id": "samchae_beomwol",
       "name": "삼채 무장단과 범월단",
       "hanja": "蔘採武裝團·犯越團",
-      "aliases": ["심마니패", "월강패"],
+      "aliases": [
+        "심마니패",
+        "월강패"
+      ],
       "region": "관동·관북",
       "historicalBasis": "조선 후기 산삼은 공물과 사신 예물로 쓰일 만큼 귀해, 강원도와 함경도 깊은 산에서 몰래 캐는 무리가 많았다. 국경을 넘어 청나라 땅에서 삼을 캐거나 사냥하는 범월(犯越)은 국경 분쟁을 일으키는 중죄로, 적발되면 사형까지 처해졌다. 두만강 연안의 회령·경원에서는 청과 공식 교역하는 개시(開市)가 열렸고, 그 언저리에서 밀거래가 이어졌다.",
       "turf": [
-        { "name": "태백산맥 깊은 골", "regionId": "gangwon_mountains", "description": "화전민 마을과 심마니 움막이 흩어진 산중" },
-        { "name": "회령 개시 언저리", "regionId": "hamgyeong_yukjin", "description": "두만강 변 교역장 주변 밀거래 터" },
-        { "name": "압록강 상류 강변", "regionId": "hamgyeong_yukjin", "description": "겨울 얼음 위로 강을 건너는 길목" }
+        {
+          "name": "태백산맥 깊은 골",
+          "regionId": "gangwon_mountains",
+          "description": "화전민 마을과 심마니 움막이 흩어진 산중"
+        },
+        {
+          "name": "회령 개시 언저리",
+          "regionId": "hamgyeong_yukjin",
+          "description": "두만강 변 교역장 주변 밀거래 터"
+        },
+        {
+          "name": "압록강 상류 강변",
+          "regionId": "hamgyeong_yukjin",
+          "description": "겨울 얼음 위로 강을 건너는 길목"
+        }
       ],
-      "activities": ["산삼 밀채", "범월 밀수", "모피·녹용 밀거래", "설원 길잡이", "국경 초소 회피"],
+      "activities": [
+        "산삼 밀채",
+        "범월 밀수",
+        "모피·녹용 밀거래",
+        "설원 길잡이",
+        "국경 초소 회피"
+      ],
       "specialRules": [
-        { "id": "wild_ginseng", "description": "산삼은 가장 비싼 장물로, 대구 약령시나 개성에서 큰값을 받는다", "effect": { "ginsengPunPerRoot": 5000, "daeguPriceMultiplier": 1.5 } },
-        { "id": "border_crossing", "description": "범월단의 길잡이를 쓰면 국경 초소 적발 확률이 줄지만, 적발되면 즉각 5성", "effect": { "detectionChanceWithGuide": 0.1, "detectionChanceAlone": 0.45, "wantedLevelIfDetected": 5 } },
-        { "id": "snow_survival", "description": "우호 시 겨울 산길의 움막과 털옷을 내주어 추위 피해가 줄어든다", "effect": { "coldDamageMultiplier": 0.4 } }
+        {
+          "id": "wild_ginseng",
+          "description": "산삼은 가장 비싼 장물로, 대구 약령시나 개성에서 큰값을 받는다",
+          "effect": {
+            "ginsengPunPerRoot": 5000,
+            "daeguPriceMultiplier": 1.5
+          }
+        },
+        {
+          "id": "border_crossing",
+          "description": "범월단의 길잡이를 쓰면 국경 초소 적발 확률이 줄지만, 적발되면 즉각 5성",
+          "effect": {
+            "detectionChanceWithGuide": 0.1,
+            "detectionChanceAlone": 0.45,
+            "wantedLevelIfDetected": 5
+          }
+        },
+        {
+          "id": "snow_survival",
+          "description": "우호 시 겨울 산길의 움막과 털옷을 내주어 추위 피해가 줄어든다",
+          "effect": {
+            "coldDamageMultiplier": 0.4
+          }
+        }
       ],
       "npcTypes": [
-        { "id": "simmani", "name": "심마니", "look": "털벙거지에 누빈 솜옷, 각반을 친 다리, 등에 망태와 마대, 손에 지팡이", "weapon": "staff", "hp": 100 },
-        { "id": "beomwol_hunter", "name": "범월 사냥꾼", "look": "짐승 가죽 덧옷에 털모자, 등에 각궁과 화살통", "weapon": "gakgung", "hp": 130 },
-        { "id": "beomwol_leader", "name": "범월단 두령", "look": "검은 털벙거지에 누빈 쪽빛 철릭, 조총을 멘 다부진 사내", "weapon": "jochong", "hp": 220 }
+        {
+          "id": "simmani",
+          "name": "심마니",
+          "look": "털벙거지에 누빈 솜옷, 각반을 친 다리, 등에 망태와 마대, 손에 지팡이",
+          "weapon": "staff",
+          "hp": 100
+        },
+        {
+          "id": "beomwol_hunter",
+          "name": "범월 사냥꾼",
+          "look": "짐승 가죽 덧옷에 털모자, 등에 각궁과 화살통",
+          "weapon": "gakgung",
+          "hp": 130
+        },
+        {
+          "id": "beomwol_leader",
+          "name": "범월단 두령",
+          "look": "검은 털벙거지에 누빈 쪽빛 철릭, 조총을 멘 다부진 사내",
+          "weapon": "jochong",
+          "hp": 220
+        }
       ],
-      "rewards": ["산삼·녹용·모피 매입", "국경 길잡이", "설원 움막 은신처", "겨울 털옷"],
+      "rewards": [
+        "산삼·녹용·모피 매입",
+        "국경 길잡이",
+        "설원 움막 은신처",
+        "겨울 털옷"
+      ],
       "hostility": "산길에서 사냥꾼들이 활로 저격하고, 길잡이 없이 산에 들면 함정과 매복을 만난다.",
       "defaultReputation": -10,
-      "relations": { "geomgye": 0, "byeolgam_walja": 0, "gyeonggang_mapo": 0, "chaengmun_smugglers": 30, "seobuk_miners": 15, "myeonghwajeok": 10, "seonamhae_sujeok": 0, "bobusang_tujeon": 0 }
+      "relations": {
+        "geomgye": 0,
+        "byeolgam_walja": 0,
+        "gyeonggang_mapo": 0,
+        "chaengmun_smugglers": 30,
+        "seobuk_miners": 15,
+        "myeonghwajeok": 10,
+        "seonamhae_sujeok": 0,
+        "bobusang_tujeon": 0
+      }
     }
-  ]
+  ],
+  "hanyang": {
+    "standing": [
+      {
+        "max": -30,
+        "word": "적대"
+      },
+      {
+        "max": -10,
+        "word": "경계"
+      },
+      {
+        "max": 30,
+        "word": "중립"
+      },
+      {
+        "max": 60,
+        "word": "우호"
+      },
+      {
+        "max": 101,
+        "word": "동맹"
+      }
+    ],
+    "factions": [
+      {
+        "id": "geomgye",
+        "name": "검계",
+        "hanja": "劍契",
+        "color": "#3c3f52",
+        "flag": "劍",
+        "rep": -10,
+        "members": [
+          "geomgye",
+          "geomgye",
+          "geomgye"
+        ],
+        "boss": "boss_geomgye",
+        "relations": {
+          "byeolgam": -0.5,
+          "mapo": 0.15,
+          "busang": -0.25
+        },
+        "hideout": {
+          "x": 386,
+          "z": 214,
+          "name": "남산 움막"
+        },
+        "perkFriendly": "피맛골 장물아비 2할 할인 · 남산 움막 은신처 · 포졸 추격 때 칼잡이 지원",
+        "lawHater": true
+      },
+      {
+        "id": "byeolgam",
+        "name": "별감 패거리",
+        "hanja": "別監",
+        "color": "#b8322a",
+        "flag": "別",
+        "rep": 0,
+        "members": [
+          "byeolgam",
+          "walja",
+          "walja"
+        ],
+        "boss": "boss_byeolgam",
+        "relations": {
+          "geomgye": -0.5,
+          "mapo": -0.1,
+          "busang": 0.1
+        },
+        "hideout": {
+          "x": 42,
+          "z": -104,
+          "name": "다방골 기방 뒷방"
+        },
+        "perkFriendly": "의전·약방 2할 할인 · 기방 뒷방 은신처 · 별감 인맥으로 수배 한 단계 무마(하루 한 번)"
+      },
+      {
+        "id": "mapo",
+        "name": "경강 무뢰배(마포패)",
+        "hanja": "江",
+        "color": "#2f6d7a",
+        "flag": "江",
+        "rep": 0,
+        "members": [
+          "mapo_thug",
+          "mapo_thug",
+          "mapo_thug"
+        ],
+        "boss": "boss_mapo",
+        "relations": {
+          "geomgye": 0.15,
+          "byeolgam": -0.1,
+          "busang": -0.35
+        },
+        "hideout": {
+          "x": -356,
+          "z": 392,
+          "name": "마포 객주 곳간"
+        },
+        "perkFriendly": "마포 객주 장물값 2할 더 · 곳간 은신처 · 강변 지원"
+      },
+      {
+        "id": "busang",
+        "name": "보부상 접장패",
+        "hanja": "負商",
+        "color": "#a8772a",
+        "flag": "負",
+        "rep": 10,
+        "members": [
+          "busang_guard",
+          "busang_guard",
+          "bobusang"
+        ],
+        "boss": "boss_busang",
+        "relations": {
+          "geomgye": -0.25,
+          "byeolgam": 0.1,
+          "mapo": -0.35
+        },
+        "hideout": {
+          "x": -118,
+          "z": 350,
+          "name": "칠패 접장 도가"
+        },
+        "perkFriendly": "장터 좌판 2할 할인 · 포졸 위치 귀띔 · 도가 은신처 · 장터 지원"
+      }
+    ],
+    "turfs": [
+      {
+        "id": "namsan",
+        "name": "남산 기슭",
+        "owner": "geomgye",
+        "rect": [
+          209,
+          38,
+          500,
+          292
+        ],
+        "stronghold": {
+          "x": 380,
+          "z": 196,
+          "name": "검계 움막 거점"
+        },
+        "tribute": 90
+      },
+      {
+        "id": "supyo",
+        "name": "수표교 투전골",
+        "owner": "geomgye",
+        "rect": [
+          150,
+          -205,
+          270,
+          -130
+        ],
+        "stronghold": {
+          "x": 226,
+          "z": -168,
+          "name": "수표교 투전방"
+        },
+        "tribute": 120
+      },
+      {
+        "id": "dabang",
+        "name": "다방골 기방촌",
+        "owner": "byeolgam",
+        "rect": [
+          -45,
+          -142,
+          110,
+          -55
+        ],
+        "stronghold": {
+          "x": 30,
+          "z": -100,
+          "name": "기방 앞마당"
+        },
+        "tribute": 150
+      },
+      {
+        "id": "mapo",
+        "name": "서강 마포나루",
+        "owner": "mapo",
+        "rect": [
+          -480,
+          375,
+          -250,
+          432
+        ],
+        "stronghold": {
+          "x": -340,
+          "z": 400,
+          "name": "경강 창고 앞"
+        },
+        "tribute": 140
+      },
+      {
+        "id": "chilpae",
+        "name": "칠패 저자",
+        "owner": "busang",
+        "rect": [
+          -150,
+          298,
+          30,
+          360
+        ],
+        "stronghold": {
+          "x": -100,
+          "z": 345,
+          "name": "칠패 접장 도가"
+        },
+        "tribute": 110
+      },
+      {
+        "id": "songpa",
+        "name": "송파장 들판",
+        "owner": "busang",
+        "rect": [
+          30,
+          360,
+          205,
+          410
+        ],
+        "stronghold": {
+          "x": 120,
+          "z": 400,
+          "name": "장터 접장 막사"
+        },
+        "tribute": 80
+      }
+    ],
+    "rep": {
+      "assault": -5,
+      "ko": -8,
+      "kill": -15,
+      "boss": -40,
+      "aidEnemyHit": 2,
+      "aidEnemyKo": 5,
+      "lawAssaultForHater": 2,
+      "favor": 12,
+      "capture": -40,
+      "dailyDrift": 1
+    },
+    "hostile": {
+      "recognition": 22,
+      "ambushEvery": [
+        70,
+        140
+      ],
+      "ambushSize": [
+        2,
+        4
+      ]
+    },
+    "friendly": {
+      "discount": 0.2,
+      "assistMaxWanted": 3,
+      "assistSize": [
+        2,
+        3
+      ],
+      "assistEvery": 45,
+      "hideoutMaxWanted": 3
+    },
+    "turf": {
+      "membersNear": [
+        3,
+        5
+      ],
+      "populateRange": 70,
+      "guards": 3,
+      "retakeChancePerDay": 0.35,
+      "retakeGraceHours": 3,
+      "allyGuards": 2
+    }
+  }
 }

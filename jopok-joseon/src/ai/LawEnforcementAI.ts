@@ -107,7 +107,8 @@ export class LawEnforcementAI implements Brain {
       const alertMul = w.level > 0 ? 1.25 : 1;
       const raw = !player.hidden && !player.dead && !ctx.prison.jailed && canSee(ctx, n, player, alertMul);
       // M2: 변장 — 보이더라도 알아보지 못할 수 있음 (의심 누적)
-      n.seesPlayer = raw && ctx.disguise.observe(n, this.seeCheckT);
+      const chaos = n.type !== 'yeokjol' && n.type !== 'amhaeng' && ctx.events.chaosAt(n.pos.x, n.pos.z);
+      n.seesPlayer = raw && !chaos && ctx.disguise.observe(n, this.seeCheckT);
       if (n.seesPlayer) {
         n.lastSeenPlayer = now;
         w.spotted(n);

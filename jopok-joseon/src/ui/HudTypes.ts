@@ -6,12 +6,16 @@ export type BlipKind =
   | 'law' | 'damo' | 'army' | 'cavalry' | 'citizen' | 'merchant' | 'gang' | 'bounty'
   | 'pickup' | 'jumak' | 'stones' | 'hyeminseo' | 'podocheong'
   // M2
-  | 'market' | 'shop' | 'clothes' | 'fence' | 'gambling' | 'vehicle' | 'ferry' | 'gama' | 'clothesline' | 'jail';
+  | 'market' | 'shop' | 'clothes' | 'fence' | 'gambling' | 'vehicle' | 'ferry' | 'gama' | 'clothesline' | 'jail'
+  // M3: 세력 거점(색은 HudBlip.color) · 은신처 · 돌발 사건 · 아군 조직원
+  | 'stronghold' | 'hideout' | 'event' | 'ally';
 
 export interface HudBlip {
   x: number;
   z: number;
   kind: BlipKind;
+  /** M3: 표식 색 (세력색 '#rrggbb'). 없으면 종류 기본색 */
+  color?: string;
   /** 바라보는 방향 (월드 yaw, +Z 기준 atan2(dx,dz)) */
   yaw?: number;
   /** 시야 콘 길이 m (>0 이면 콘을 그림) */
@@ -108,8 +112,13 @@ export interface HudSnapshot {
   jail: HudJail | null;
   /** 오늘 장날 정보 (장이 안 서면 null) */
   market: { name: string; open: boolean; text: string } | null;
+  // ── M3
+  /** 계절: 이름(봄·여름·가을·겨울)과 한자, 한 줄 설명(장마·결빙 등) */
+  season: { id: Season; name: string; hanja: string; text: string };
+  turfHere: HudTurfHere | null;
+  event: HudEvent | null;
   // ── 기타
-  weather: 'clear' | 'rain' | 'fog';
+  weather: Weather;
   timeScale: number;
   fps: number;
 }
@@ -176,6 +185,10 @@ export interface StatusInfo {
   items: { id: string; name: string; count: number; detail?: string; contraband?: boolean }[];
   crimes: { label: string; count: number }[];
   stats: { label: string; value: string }[];
+  /** M3: 세력 평판 */
+  factions: { id: string; name: string; hanja: string; color: string; rep: number; standing: string; turfs: number; perk: string }[];
+  /** M3: 플레이어가 차지한 거점과 쌓인 상납금 */
+  holdings: { name: string; tribute: number; note: string }[];
 }
 
 export interface ModalOption {
@@ -292,7 +305,48 @@ export interface DebugStats {
   assetInfo: string;
 }
 
-export type Weather = 'clear' | 'rain' | 'fog';
+export type Weather = 'clear' | 'rain' | 'fog' | 'snow' | 'storm';
+/** M3: 계절 */
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+
+/** M3: 세력 구역 (지도·미니맵 색 칠하기, 주인이 바뀌면 setTurfs 로 다시 보냄) */
+export interface HudTurf {
+  id: string;
+  name: string;
+  /** [x0, z0, x1, z1] */
+  rect: [number, number, number, number];
+  /** 주인 세력 id 또는 'player' */
+  owner: string;
+  ownerName: string;
+  color: string;
+  /** 거점 위치 (없으면 null) */
+  stronghold: { x: number; z: number; name: string } | null;
+}
+
+/** M3: 지금 서 있는 구역 표시 (좌상단 구역명 옆) */
+export interface HudTurfHere {
+  name: string;
+  ownerName: string;
+  color: string;
+  /** -100 ~ 100 (플레이어 구역이면 100) */
+  rep: number;
+  /** '적대' | '경계' | '중립' | '우호' | '동맹' | '내 구역' */
+  standing: string;
+  hostile: boolean;
+}
+
+/** M3: 진행 중인 돌발 사건 배너 (우상단 시계 아래) */
+export interface HudEvent {
+  id: string;
+  title: string;
+  hanja: string;
+  /** 한 줄 상황 설명 · 목표 */
+  text: string;
+  /** 남은 시간 0~1 (없으면 null) */
+  timer01: number | null;
+  /** 'info' | 'danger' */
+  tone: 'info' | 'danger';
+}
 
 export interface DebugActions {
   getTimeScale(): number;
@@ -301,6 +355,13 @@ export interface DebugActions {
   getWanted(): number;
   setWanted(level: number): void;
   getWeather(): Weather;
+  // M3
+  getSeason(): Season;
+  setSeason(s: Season): void;
+  eventTypes(): { id: string; name: string }[];
+  triggerEvent(id: string): void;
+  factionList(): { id: string; name: string; rep: number }[];
+  setFactionRep(id: string, rep: number): void;
   setWeather(w: Weather): void;
   getAssetMode(): 'procedural-lowpoly' | 'astra-glb-pbr';
   /** 모드 전환 후 상태 문구를 돌려줌 */
@@ -398,4 +459,7 @@ export interface IHud {
   /** 투전·윷놀이 도박판 (여러 판, 일어서면 resolve) */
   openGamble(def: GambleDef, handlers: GambleHandlers): Promise<void>;
   readonly minigameOpen: boolean;
+  // ── M3
+  /** 세력 구역 목록 (주인이 바뀔 때마다 다시 호출) */
+  setTurfs(turfs: HudTurf[]): void;
 }

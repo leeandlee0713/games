@@ -403,6 +403,15 @@ export class PrisonSystem {
     }, 700);
   }
 
+  /** M3: 암행어사 출두 — 옥졸이 달아나 옥문이 열림 */
+  chaosOpen(): void {
+    if (!this.jailed) return;
+    this.doorOpen = true;
+    this.quietEscape = true;
+    this.guard = 'away';
+    this.ctx.hud.notify('암행어사 출두에 옥졸이 달아났다 — 옥문이 열려 있다!', 'seal', 4);
+  }
+
   /** 형기 만료 → 곤장 후 석방 */
   release(): void {
     const ctx = this.ctx;

@@ -75,7 +75,9 @@ export interface WantedConfig {
 }
 
 // ───────────────────────── npc_schedules.json ─────────────────────────
-export type FactionId = 'citizen' | 'law' | 'byeolgam' | 'geomgye' | 'bounty' | 'player';
+export type FactionId = 'citizen' | 'law' | 'byeolgam' | 'geomgye' | 'bounty' | 'player' | 'mapo' | 'busang';
+/** M3: 세력 다툼을 벌이는 조직 */
+export type GangId = 'geomgye' | 'byeolgam' | 'mapo' | 'busang';
 export type NpcRole =
   | 'citizen' | 'merchant' | 'watch' | 'police' | 'officer' | 'curfew' | 'damo' | 'guard'
   | 'soldier' | 'gunner' | 'archer' | 'cavalry' | 'geumbu' | 'cannon' | 'bounty' | 'gang';
@@ -225,4 +227,29 @@ export interface GameData {
   economy: ItemsEconomy;
   manifest: AssetManifest;
   map: HanyangMapData;
+  factions: FactionsData;
 }
+
+// ───────────────────────── M3: 세력 ─────────────────────────
+export interface GangDef {
+  id: GangId; name: string; hanja: string; color: string; flag: string; rep: number;
+  members: string[]; boss: string;
+  relations: Partial<Record<GangId, number>>;
+  hideout: { x: number; z: number; name: string };
+  perkFriendly: string;
+  lawHater?: boolean;
+}
+export interface TurfDef {
+  id: string; name: string; owner: GangId; rect: [number, number, number, number];
+  stronghold: { x: number; z: number; name: string }; tribute: number;
+}
+export interface FactionsHanyang {
+  standing: { max: number; word: string }[];
+  factions: GangDef[];
+  turfs: TurfDef[];
+  rep: { assault: number; ko: number; kill: number; boss: number; aidEnemyHit: number; aidEnemyKo: number; lawAssaultForHater: number; favor: number; capture: number; dailyDrift: number };
+  hostile: { recognition: number; ambushEvery: Vec2T; ambushSize: Vec2T };
+  friendly: { discount: number; assistMaxWanted: number; assistSize: Vec2T; assistEvery: number; hideoutMaxWanted: number };
+  turf: { membersNear: Vec2T; populateRange: number; guards: number; retakeChancePerDay: number; retakeGraceHours: number; allyGuards: number };
+}
+export interface FactionsData { version: number; hanyang: FactionsHanyang }

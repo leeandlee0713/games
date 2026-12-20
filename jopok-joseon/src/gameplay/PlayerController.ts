@@ -635,6 +635,7 @@ export class PlayerController {
       else if (inp.down('AltLeft')) target = 1.6;
       else target = 4.7;
       if (a.attack) target *= 0.35;
+      if (this.mode !== 'swim') target *= ctx.seasons.speedMul(a.pos.x, a.pos.z);
     }
     const sprinting = target > 7;
     if (sprinting) {
@@ -649,7 +650,7 @@ export class PlayerController {
     this.staminaLock -= dt;
 
     // 수평 속도
-    const accel = this.grounded || this.mode === 'swim' ? 14 : 3.2;
+    const accel = (this.grounded || this.mode === 'swim' ? 14 : 3.2) * (this.grounded ? ctx.seasons.gripMul(a.pos.x, a.pos.z) : 1);
     _v.copy(_dir).multiplyScalar(target);
     this.hVel.x = damp(this.hVel.x, _v.x, accel, dt);
     this.hVel.z = damp(this.hVel.z, _v.z, accel, dt);
@@ -1180,7 +1181,7 @@ export class PlayerController {
     a.yaw = Math.atan2(dir.x, dir.z);
     if (w.category === 'gun') {
       this.loaded = false;
-      if (rng.chance(r.misfireRain * ctx.time.rain01)) {
+      if (rng.chance(r.misfireRain * ctx.seasons.gunWet)) {
         ctx.audio.misfire(sock);
         ctx.hud.hint('화약이 젖어 불발이다!', 1.5);
         ctx.fx.gunSmoke(sock, dir, false);

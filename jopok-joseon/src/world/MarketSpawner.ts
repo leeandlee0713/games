@@ -237,7 +237,8 @@ export class MarketSpawner {
     }
     // 장꾼 무리
     const crowdTypes = ['sangmin_m', 'sangmin_f', 'bobusang', 'sangmin_m', 'yangban', 'nobi', 'sangmin_f', 'bobusang'];
-    for (let i = 0; i < 14; i++) {
+    const crowdN = this.ctx.time.season === 'autumn' ? 22 : 14;
+    for (let i = 0; i < crowdN; i++) {
       const x = R.range(x0 + 6, x1 - 6), z = R.range(z0 + 6, z1 - 6);
       this.spots.push({ role: 'crowd', type: crowdTypes[i % crowdTypes.length], x, z, yaw: 0, npc: null, coolUntil: 0 });
     }
@@ -368,7 +369,7 @@ export class MarketSpawner {
     const p = ctx.player;
     const buy: ShopItem[] = [];
     const R = new Rng(st.id * 97 + this.builtDay);
-    const disc = 0.85;
+    const disc = 0.85 * ctx.factions.priceMul('market', 'buy');
     const pushItem = (id: string, mult = disc) => {
       const it = eco.items[id];
       if (!it) return;

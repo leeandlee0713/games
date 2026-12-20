@@ -4,7 +4,8 @@ import type { AssetParams, ColliderSpec } from '../IAssetProvider';
 import { T } from './MeshBuilder';
 import { pal } from './Materials';
 import { Ctx, beam, bellGeo, chorong, hashStr, jarGeo, jumakBanner, mul, num, shade } from './BuildingFactory';
-import { bannerMaterial } from './TextTextures';
+import { bannerMaterial, convoyFlagMaterial, createTurfFlag } from './TextTextures';
+import { footprintResource } from './FxFactory';
 
 /*
  * 소품·나무 생성기. 원점 = 바닥 중심, 정면 = +Z.
@@ -404,50 +405,70 @@ function pTreePine(ctx: Ctx, M: M4, p: AssetParams): PropOut {
   return { footprint: [0.5, 0.5], height: pts[3][1] + 0.6 * s };
 }
 
+/** 활엽수 잎 정점 색: [명도, 명도×난수, 명도×색조] — MAT.foliage 셰이더가 계절 색으로 바꿈 */
+function leafCol(k: number, rnd: number, hue: number): [number, number, number] {
+  const v = 0.8 * k;
+  return [v, v * rnd, v * hue];
+}
+
 function pTreeWillow(ctx: Ctx, M: M4, p: AssetParams): PropOut {
   const S = ctx.std;
+  const F = ctx.foliage;
   const r = ctx.rng;
   const s = treeScale(ctx, p);
   const bark = '#5d5040';
-  const leaf = '#7d9a4a';
   const th = 3.4 * s;
   S.cylinder(0.22 * s, 0.32 * s, th, 6, mul(M, T(0, th / 2, 0, 0.04, 0, -0.05)), { color: bark, noise: 0.07 }, true);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + r.next();
-    beam(S, M, [0, th - 0.3 * s, 0], [Math.cos(a) * 1.2 * s, th + 0.9 * s, Math.sin(a) * 1.2 * s], 0.14 * s, 0.14 * s, bark);
+    const ex = Math.cos(a) * 1.2 * s, ez = Math.sin(a) * 1.2 * s, ey = th + 0.9 * s;
+    beam(S, M, [0, th - 0.3 * s, 0], [ex, ey, ez], 0.14 * s, 0.14 * s, bark);
+    // 겨울에 드러나는 가는 가지: 위로 뻗었다가 늘어짐
+    const ox = ex + Math.cos(a) * 0.9 * s, oz = ez + Math.sin(a) * 0.9 * s;
+    beam(S, M, [ex, ey, ez], [ox, ey + 0.35 * s, oz], 0.05 * s, 0.05 * s, shade(bark, 1.1), 0);
+    beam(S, M, [ox, ey + 0.35 * s, oz], [ox + Math.cos(a) * 0.3 * s, ey - 1.6 * s, oz + Math.sin(a) * 0.3 * s], 0.025 * s, 0.025 * s, shade(bark, 1.2), 0);
   }
   const top = th + 1.0 * s;
-  S.dome(2.3 * s, 8, 3, mul(M, T(0, top - 0.2 * s, 0, 0, 0, 0, 1, 0.55, 1)), { color: leaf, noise: 0.07 });
-  S.sphere(2.3 * s, 8, 2, mul(M, T(0, top - 0.2 * s, 0, 0, 0, 0, 1, 0.12, 1)), { color: shade(leaf, 0.85) });
+  const hue0 = 0.6 + r.next() * 0.4;
+  F.dome(2.3 * s, 8, 3, mul(M, T(0, top - 0.2 * s, 0, 0, 0, 0, 1, 0.55, 1)), { color: leafCol(1, r.next(), hue0), noise: 0.07 });
+  F.sphere(2.3 * s, 8, 2, mul(M, T(0, top - 0.2 * s, 0, 0, 0, 0, 1, 0.12, 1)), { color: leafCol(0.85, r.next(), hue0) });
   // 늘어진 가지 (거꾸로 된 원뿔 커튼)
   const n = 9;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + r.next() * 0.3;
     const rr = (1.4 + r.next() * 0.6) * s;
     const hh = (2.3 + r.next() * 1.0) * s;
-    S.cone(0.55 * s, hh, 5, mul(M, T(Math.cos(a) * rr, top - 0.3 * s - hh / 2, Math.sin(a) * rr, Math.PI, a, 0)), { color: shade(leaf, 0.85 + r.next() * 0.25), noise: 0.06 }, true);
+    F.cone(0.55 * s, hh, 5, mul(M, T(Math.cos(a) * rr, top - 0.3 * s - hh / 2, Math.sin(a) * rr, Math.PI, a, 0)), { color: leafCol(0.85 + r.next() * 0.25, r.next(), Math.min(1, hue0 + r.next() * 0.3)), noise: 0.06 }, true);
   }
   return { footprint: [0.6, 0.6], height: top + 1.1 * s };
 }
 
 function pTreeZelkova(ctx: Ctx, M: M4, p: AssetParams): PropOut {
   const S = ctx.std;
+  const F = ctx.foliage;
   const r = ctx.rng;
   const s = treeScale(ctx, p) * 1.1;
   const bark = '#6a5a48';
-  const leaf = '#4f7a3a';
   const th = 3.2 * s;
   S.cylinder(0.42 * s, 0.6 * s, th, 7, mul(M, T(0, th / 2, 0)), { color: bark, noise: 0.07, shadeBottom: 0.2 }, true);
   S.cone(0.95 * s, 0.6 * s, 7, mul(M, T(0, 0.3 * s, 0)), { color: shade(bark, 0.9) }, true);
   const crowns: [number, number, number, number][] = [[0, th + 2.6 * s, 0, 3.0 * s]];
+  // 가운데 줄기 연장 (겨울 맨가지)
+  beam(S, M, [0, th - 0.2 * s, 0], [0.2 * s, th + 3.4 * s, -0.1 * s], 0.24 * s, 0.24 * s, bark);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + r.next() * 0.6;
     const ex = Math.cos(a) * 2.4 * s, ez = Math.sin(a) * 2.4 * s, ey = th + 1.8 * s + r.next() * 0.8 * s;
-    beam(S, M, [0, th - 0.2 * s, 0], [ex * 0.7, ey - 0.4 * s, ez * 0.7], 0.26 * s, 0.26 * s, bark);
+    const bx = ex * 0.7, by = ey - 0.4 * s, bz = ez * 0.7;
+    beam(S, M, [0, th - 0.2 * s, 0], [bx, by, bz], 0.26 * s, 0.26 * s, bark);
+    // 잔가지 2개 (잎이 지면 보임)
+    for (let k = 0; k < 2; k++) {
+      const b = a + (k - 0.5) * 0.9;
+      beam(S, M, [bx, by, bz], [bx + Math.cos(b) * 1.4 * s, by + (1.1 + r.next() * 0.6) * s, bz + Math.sin(b) * 1.4 * s], 0.09 * s, 0.09 * s, shade(bark, 1.08), 0);
+    }
     crowns.push([ex, ey, ez, (2.0 + r.next() * 0.5) * s]);
   }
   for (const [x, y, z, rad] of crowns) {
-    S.sphere(rad, 7, 4, mul(M, T(x, y, z, 0, r.next() * 3, 0, 1, 0.78, 1)), { color: shade(leaf, 0.85 + r.next() * 0.25), noise: 0.08, shadeBottom: 0.4 });
+    F.sphere(rad, 7, 4, mul(M, T(x, y, z, 0, r.next() * 3, 0, 1, 0.78, 1)), { color: leafCol(0.85 + r.next() * 0.25, r.next(), r.next()), noise: 0.08, shadeBottom: 0.4 });
   }
   return { footprint: [1, 1], height: th + 5.2 * s };
 }
@@ -777,6 +798,140 @@ function pCargoSack(ctx: Ctx, M: M4): PropOut {
   return { footprint: [0.8, 0.5], height: 0.45 };
 }
 
+
+// ───────────────────────── M3 소품 ─────────────────────────
+
+/** 조금 휘날리는 깃발 천 (원점 = 깃대 쪽 위 모서리, +X 로 뻗고 -Y 로 내려옴). 공유 지오메트리 */
+const flagGeoCache = new Map<string, THREE.BufferGeometry>();
+function flagGeo(w: number, h: number, wave: number): THREE.BufferGeometry {
+  const key = `${w}|${h}|${wave}`;
+  let g = flagGeoCache.get(key);
+  if (!g) {
+    g = new THREE.PlaneGeometry(w, h, 6, 1);
+    g.translate(w / 2, -h / 2, 0);
+    const P = g.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i);
+      const t = x / w;
+      P.setZ(i, Math.sin(t * Math.PI * 1.6) * wave * t);
+      P.setY(i, P.getY(i) - t * t * h * 0.06);
+    }
+    g.computeVertexNormals();
+    g.userData.shared = true;
+    flagGeoCache.set(key, g);
+  }
+  return g;
+}
+
+function hexOr(v: unknown, fallback: string): string {
+  return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : fallback;
+}
+
+/**
+ * 세력 깃발: 돌 받침 + 높은 장대 + 큰 깃발 천 (params.color '#rrggbb', params.text 1~2자).
+ * root.userData.setBanner(color, text) 로 제자리에서 다시 칠함 (거점 주인이 바뀔 때).
+ */
+function pTurfBanner(ctx: Ctx, M: M4, p: AssetParams, entry: AssetManifestEntry): PropOut {
+  const S = ctx.std;
+  const wood = WOOD_D();
+  const poleH = 6.2;
+  const color = hexOr(p.color, hexOr(entry.procedural.color, '#b83227'));
+  const text = typeof p.text === 'string' && p.text ? p.text : typeof entry.procedural.text === 'string' ? entry.procedural.text : '劍';
+  // 받침: 돌 두 덩이 + 쐐기
+  S.boxUp(0.7, 0.32, 0.7, M, { color: pal('stone', '#9a958b'), noise: 0.1, shadeBottom: 0.3 });
+  S.boxUp(0.42, 0.16, 0.42, mul(M, T(0, 0.32, 0)), { color: shade(pal('stone', '#9a958b'), 0.9), noise: 0.08 });
+  for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) beam(S, M, [Math.sin(a) * 0.32, 0.3, Math.cos(a) * 0.32], [Math.sin(a) * 0.07, 0.9, Math.cos(a) * 0.07], 0.05, 0.05, shade(wood, 1.1));
+  // 장대 + 창끝 + 붉은 상모
+  S.cylinder(0.05, 0.075, poleH, 6, mul(M, T(0, poleH / 2, 0)), { color: wood, shadeBottom: 0.15 }, true);
+  S.cone(0.05, 0.28, 4, mul(M, T(0, poleH + 0.14, 0)), { color: '#8a8a86', noise: 0 });
+  S.cone(0.11, 0.18, 6, mul(M, T(0, poleH - 0.02, 0, Math.PI, 0, 0)), { color: '#a8322a', noise: 0.05 });
+  // 깃발 고리
+  for (const y of [poleH - 0.3, poleH - 1.15, poleH - 2.0]) S.torus(0.075, 0.015, 3, 8, mul(M, T(0, y, 0, Math.PI / 2, 0, 0)), { color: shade(wood, 0.7), noise: 0 });
+  const flag = createTurfFlag(color, text);
+  const fw = 1.45, fh = 1.95;
+  const mesh = new THREE.Mesh(flagGeo(fw, fh, 0.14), flag.material);
+  mul(M, T(0.05, poleH - 0.25, 0)).decompose(mesh.position, mesh.quaternion, mesh.scale);
+  mesh.name = 'turf_flag';
+  mesh.userData.batchable = false;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  ctx.extra.push(mesh);
+  ctx.col(M, [0, 0.24, 0], [0.36, 0.24, 0.36], null, 'solid');
+  ctx.col(M, [0, poleH / 2, 0], [0.09, poleH / 2, 0.09], null, 'solid');
+  ctx.post.push((root) => {
+    root.userData.bannerColor = color;
+    root.userData.bannerText = text;
+    root.userData.setBanner = (c: string, t: string): void => {
+      const cc = hexOr(c, root.userData.bannerColor as string);
+      const tt = typeof t === 'string' && t ? t : (root.userData.bannerText as string);
+      flag.redraw(cc, tt);
+      root.userData.bannerColor = cc;
+      root.userData.bannerText = tt;
+    };
+    root.userData.disposeBanner = (): void => flag.dispose();
+  });
+  return { footprint: [0.7, 0.7], height: poleH + 0.3, noAutoCollider: true };
+}
+
+/** 세곡 조운 깃발: 수레에 꽂는 짧은 깃대 + 누런 '漕' 깃발 (원점 = 깃대 밑동) */
+function pSegokFlag(ctx: Ctx, M: M4, p: AssetParams): PropOut {
+  const S = ctx.std;
+  const poleH = 2.3;
+  const text = typeof p.text === 'string' && p.text ? p.text : '漕';
+  S.cylinder(0.025, 0.035, poleH, 5, mul(M, T(0, poleH / 2, 0)), { color: WOOD(), shadeBottom: 0.1 }, true);
+  S.cone(0.03, 0.14, 4, mul(M, T(0, poleH + 0.07, 0)), { color: '#8a8a86', noise: 0 });
+  S.sphere(0.05, 5, 3, mul(M, T(0, poleH - 0.04, 0)), { color: '#a8322a', noise: 0 });
+  const mat = convoyFlagMaterial(text);
+  const fw = 0.62, fh = 0.88;
+  const mesh = new THREE.Mesh(flagGeo(fw, fh, 0.07), mat);
+  mul(M, T(0.03, poleH - 0.1, 0)).decompose(mesh.position, mesh.quaternion, mesh.scale);
+  mesh.name = 'segok_flag';
+  mesh.userData.batchable = false;
+  mesh.castShadow = true;
+  ctx.extra.push(mesh);
+  return { footprint: [0.1, 0.1], height: poleH + 0.14, noAutoCollider: true };
+}
+
+/** 채빙한 얼음 덩이 (약 0.9×0.45×0.6 m, 날이 선 반투명 직육면체 + 톱 자국) */
+function pIceBlock(ctx: Ctx, M: M4): PropOut {
+  const I = ctx.ice;
+  const r = ctx.rng;
+  const w = 0.9 + r.next() * 0.1, h = 0.45, d = 0.6;
+  I.boxUp(w, h, d, mul(M, T(0, 0, 0, 0, (r.next() - 0.5) * 0.08, 0)), { color: '#bfe0f0', noise: 0.06, shadeBottom: 0.25, shadeTop: 0.1 });
+  // 깎인 모서리 (위 앞뒤)
+  for (const sz of [-1, 1]) I.box(w * 0.98, 0.06, 0.08, mul(M, T(0, h - 0.02, sz * (d / 2 - 0.02), sz * 0.6, 0, 0)), { color: '#d8eef8', noise: 0.04 });
+  // 톱 자국 (짙은 줄)
+  ctx.std.box(w * 1.002, 0.012, d * 1.002, mul(M, T(0, h * 0.55, 0)), { color: '#8fb4c8', noise: 0 });
+  return { footprint: [w, d], height: h };
+}
+
+/** 작은 눈 무더기 (치운 눈 · 길가 눈더미). 원점 = 바닥 중심 */
+function pSnowPile(ctx: Ctx, M: M4, p: AssetParams): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const k = num(p.scale, 0.8 + r.next() * 0.5);
+  const snow = '#e9eef4';
+  S.dome(0.85 * k, 7, 3, mul(M, T(0, -0.05, 0, 0, r.next() * 3, 0, 1.15, 0.55, 0.9)), { color: snow, noise: 0.04, shadeBottom: 0.25 });
+  for (let i = 0; i < 3; i++) {
+    const a = r.next() * Math.PI * 2;
+    S.dome((0.3 + r.next() * 0.2) * k, 6, 2, mul(M, T(Math.cos(a) * 0.65 * k, -0.03, Math.sin(a) * 0.5 * k, 0, a, 0, 1, 0.6, 1)), { color: shade(snow, 0.97), noise: 0.04, shadeBottom: 0.2 });
+  }
+  return { footprint: [1.9 * k, 1.5 * k], height: 0.45 * k, noAutoCollider: true };
+}
+
+/** 눈 위 발자국 한 개 (앞꿈치·뒤꿈치 두 타원, 길이 ≈ 0.3 m, +Z = 진행 방향). 대량 배치는 getFx('fx_footprint') 를 InstancedMesh 로 */
+function pFootprint(ctx: Ctx): PropOut {
+  const r = footprintResource();
+  const mesh = new THREE.Mesh(r.geometry, r.material);
+  mesh.name = 'footprint';
+  mesh.userData.batchable = false;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.renderOrder = 1;
+  ctx.extra.push(mesh);
+  return { footprint: [0.12, 0.3], height: 0.01, noAutoCollider: true };
+}
+
 export function buildProp(entry: AssetManifestEntry, params: AssetParams): THREE.Group {
   const kind = String(entry.procedural.kind ?? 'jar');
   const seed = num(params.seed, hashStr(entry.assetId)) >>> 0;
@@ -822,6 +977,11 @@ export function buildProp(entry: AssetManifestEntry, params: AssetParams): THREE
     case 'drum': out = pDrum(ctx, M); break;
     case 'janggu': out = pJanggu(ctx, M); break;
     case 'cargo_sack': out = pCargoSack(ctx, M); break;
+    case 'turf_banner': out = pTurfBanner(ctx, M, params, entry); break;
+    case 'segok_flag': out = pSegokFlag(ctx, M, params); break;
+    case 'ice_block': out = pIceBlock(ctx, M); break;
+    case 'snow_pile': out = pSnowPile(ctx, M, params); break;
+    case 'footprint': out = pFootprint(ctx); break;
     default: out = pJar(ctx, M); break;
   }
   const he = entry.transform?.colliderHalfExtents;
@@ -830,5 +990,7 @@ export function buildProp(entry: AssetManifestEntry, params: AssetParams): THREE
     ctx.colliders.push({ center: [0, he[1], 0], half: [he[0], he[1], he[2]], tag: out.tag ?? 'solid' });
     if (!kind.startsWith('tree_')) footprint = [he[0] * 2, he[2] * 2];
   }
-  return ctx.finish(entry.assetId, footprint, undefined, out.height);
+  const root = ctx.finish(entry.assetId, footprint, undefined, out.height);
+  for (const fn of ctx.post) fn(root);
+  return root;
 }

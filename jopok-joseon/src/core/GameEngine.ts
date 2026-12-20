@@ -25,6 +25,9 @@ import { WantedSystem } from '../gameplay/WantedSystem';
 import { PlayerController } from '../gameplay/PlayerController';
 import { NPCScheduler } from '../ai/NPCScheduler';
 import { DisguiseSystem } from '../gameplay/DisguiseSystem';
+import { FactionSystem } from '../gameplay/FactionSystem';
+import { DynamicEventSystem } from '../gameplay/DynamicEventSystem';
+import { SeasonSystem } from '../world/SeasonSystem';
 import { EconomySystem } from '../gameplay/EconomySystem';
 import { PrisonSystem } from '../gameplay/PrisonSystem';
 import { VehicleSystem, type VehicleKind } from '../gameplay/VehicleSystem';
@@ -105,6 +108,7 @@ export class GameEngine {
     hud.setLoading(0.88, '사람들을 깨우는 중');
     await new Promise((r) => setTimeout(r, 0));
     this.sky = new SkySystem(renderer, time);
+    this.sky.onLightning = (d, k) => setTimeout(() => this.ctx?.audio.thunder(k), d * 1000);
 
     ctx.combat = new CombatSystem(ctx);
     ctx.projectiles = new Projectiles(ctx);
@@ -116,6 +120,9 @@ export class GameEngine {
     ctx.prison = new PrisonSystem(ctx);
     ctx.market = new MarketSpawner(ctx);
     ctx.vehicles = new VehicleSystem(ctx);
+    ctx.factions = new FactionSystem(ctx);
+    ctx.events = new DynamicEventSystem(ctx);
+    ctx.seasons = new SeasonSystem(ctx);
     ctx.player.init();
     ctx.npcs.init();
     ctx.disguise.init();
@@ -123,6 +130,9 @@ export class GameEngine {
     ctx.prison.init();
     ctx.market.init();
     ctx.vehicles.init();
+    ctx.seasons.init();
+    ctx.factions.init();
+    ctx.events.init();
     camera.yaw = ctx.player.actor.yaw;
     world.setMarketOpen(time.marketOpen);
     world.setGate(!time.curfew);
@@ -278,6 +288,9 @@ export class GameEngine {
     ctx.economy.update(dt);
     ctx.prison.update(dt);
     ctx.market.update(dt);
+    ctx.seasons.update(dt);
+    ctx.factions.update(dt);
+    ctx.events.update(dt);
     ctx.physics.step(dt);
     ctx.world.update(dt, ctx.player.actor.pos, ctx.time.night01, ctx.now);
     ctx.fx.update(dt);
@@ -412,6 +425,12 @@ export class GameEngine {
       const o = ctx.world.oksa;
       blips.push({ x: o.x, z: o.z, kind: 'jail' });
     }
+    ctx.factions.blips(blips);
+    ctx.events.blips(blips);
+    {
+      const turfs = ctx.factions.hudTurfs();
+      if (turfs) ctx.hud.setTurfs(turfs);
+    }
     const curfewText = t.curfew ? '인정 뒤 통행금지 — 순라군 주의' : t.hour >= INJEONG_HOUR - 1 && t.hour < INJEONG_HOUR ? '곧 인정 — 통금' : t.hour >= PARU_HOUR && t.hour < PARU_HOUR + 1 ? '파루 — 통금 해제' : '';
     const lvDef = w.def;
     let lockOn: HudSnapshot['lockOn'] = null;
@@ -473,6 +492,9 @@ export class GameEngine {
       vehicle: ctx.vehicles.hud(),
       jail: ctx.prison.hud(),
       market: ctx.market.hud(),
+      season: ctx.seasons.hud(),
+      turfHere: ctx.factions.turfHere(),
+      event: ctx.events.hud(),
     };
     ctx.hud.update(snapshot, dt);
     // 말풍선
@@ -518,7 +540,10 @@ export class GameEngine {
         { label: '장물로 번 돈', value: formatMoney(st.fenced ?? 0) },
         { label: '노름 손익', value: `${(st.gambleNet ?? 0) >= 0 ? '+' : '−'}${formatMoney(Math.abs(st.gambleNet ?? 0))}` },
         { label: '씨름 승리', value: `${st.ssireumWins ?? 0}회` },
+        { label: '차지한 구역', value: `${st.turfs ?? 0}곳` },
+        { label: '거둔 상납금', value: formatMoney(st.tribute ?? 0) },
       ],
+      ...ctx.factions.status(),
     };
   }
 
@@ -534,6 +559,7 @@ export class GameEngine {
       stats: { ...ctx.stats },
       crimes: ctx.wanted.serialize(),
       m2: { economy: ctx.economy.serialize(), disguise: ctx.disguise.serialize(), prison: ctx.prison.serialize() },
+      m3: { factions: ctx.factions.serialize() },
     };
     try {
       await ctx.save.save(slot, data);
@@ -562,6 +588,7 @@ export class GameEngine {
     ctx.economy.restore(d.m2?.economy);
     ctx.prison.restore(d.m2?.prison);
     ctx.disguise.restore(d.m2?.disguise);
+    ctx.factions.restore(d.m3?.factions);
     ctx.npcs.resetAmbient();
     ctx.world.setGate(!ctx.time.curfew);
     ctx.world.setMarketOpen(ctx.time.marketOpen);
@@ -677,6 +704,14 @@ export class GameEngine {
         if (ctx.wanted.level < 1) ctx.wanted.setLevel(2);
         ctx.player.arrested();
       },
+      getSeason: () => ctx.seasons.season,
+      setSeason: (s) => ctx.seasons.setSeason(s),
+      eventTypes: () => ctx.events.eventTypes(),
+      triggerEvent: (id) => {
+        if (!ctx.events.trigger(id)) ctx.hud.notify('지금은 그 사건을 일으킬 수 없다', 'warn', 2);
+      },
+      factionList: () => [...ctx.factions.defs.values()].map((g) => ({ id: g.id, name: g.name, rep: Math.round(ctx.factions.rep[g.id]) })),
+      setFactionRep: (id, rep) => ctx.factions.setRep(id, rep),
       save: () => this.saveGame('slot1'),
       load: () => this.loadGame(),
     };

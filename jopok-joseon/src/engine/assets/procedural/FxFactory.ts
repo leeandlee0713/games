@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { AssetManifestEntry } from '../../../core/types';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FxResource } from '../IAssetProvider';
 
 /**
@@ -41,8 +42,43 @@ function radialAlphaTexture(size = 64): THREE.Texture {
   return tex;
 }
 
+let footprint: FxResource | null = null;
+
+/**
+ * 눈 발자국 데칼 (공유 싱글턴): 앞꿈치·뒤꿈치 두 타원, 길이 ≈ 0.3 m, 폭 ≈ 0.11 m, y = 0.01, +Z = 진행 방향.
+ * 22 삼각형, position·normal·uv 만 (InstancedMesh 용). 머티리얼: 짙은 청회색 반투명, depthWrite 끔, polygonOffset.
+ * setColorAt 은 색을 곱함 → (1,1,1) = 기본, 밝게 바래게 하려면 인스턴스 스케일을 줄이거나 개수를 줄이세요.
+ */
+export function footprintResource(): FxResource {
+  if (!footprint) {
+    const toe = new THREE.CircleGeometry(0.5, 11);
+    toe.scale(0.11, 0.165, 1);
+    toe.rotateX(-Math.PI / 2);
+    toe.translate(0, 0.01, 0.065);
+    const heel = new THREE.CircleGeometry(0.5, 9);
+    heel.scale(0.085, 0.105, 1);
+    heel.rotateX(-Math.PI / 2);
+    heel.translate(0, 0.01, -0.095);
+    const geometry = mergeGeometries([toe.toNonIndexed(), heel.toNonIndexed()], false) ?? toe;
+    toe.dispose();
+    heel.dispose();
+    geometry.computeBoundingSphere();
+    geometry.userData.shared = true;
+    const material = new THREE.MeshBasicMaterial({
+      color: 0x4c5866, transparent: true, opacity: 0.42, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    material.name = 'fx_footprint';
+    material.userData.shared = true;
+    footprint = { geometry, material };
+  }
+  return footprint;
+}
+
 function make(kind: string): FxResource | null {
   switch (kind) {
+    case 'footprint':
+      return footprintResource();
     case 'smoke': {
       const geometry = new THREE.IcosahedronGeometry(0.5, 0);
       const material = new THREE.MeshStandardMaterial({
@@ -98,7 +134,7 @@ export class FxFactory {
     if (!r) {
       const made = make(String(entry.procedural.kind ?? ''));
       if (!made) return null;
-      made.material.name = `fx_${entry.procedural.kind}`;
+      if (!made.material.userData.shared) made.material.name = `fx_${entry.procedural.kind}`;
       r = made;
       this.cache.set(entry.assetId, r);
     }
@@ -107,6 +143,7 @@ export class FxFactory {
 
   dispose(): void {
     for (const r of this.cache.values()) {
+      if (r === footprint) continue;
       r.geometry.dispose();
       const m = r.material as THREE.MeshBasicMaterial;
       m.alphaMap?.dispose();

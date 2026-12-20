@@ -358,6 +358,18 @@ export class AudioSynth {
     this.burst(v, out, t, 'bandpass', 900, 0.8, 0.003, 0.2, 0.25);
   }
 
+  /** M3: 천둥 (가까울수록 크고 날카로움) */
+  thunder(k = 0.6): void {
+    const r = this.voice(undefined, 0, 5.5, 0.5 + k * 0.5);
+    if (!r) return;
+    const { out, v, t } = r;
+    if (k > 0.6) this.burst(v, out, t, 'highpass', 1200, 0.6, 0.002, 0.5 * k, 0.25);
+    const b = this.burst(v, out, t, 'lowpass', 260 + k * 300, 0.7, 0.08, 1.0, 4.2);
+    b.frequency.exponentialRampToValueAtTime(70, t + 4);
+    const b2 = this.burst(v, out, t + 0.5, 'lowpass', 180, 0.9, 0.3, 0.7, 3.2);
+    b2.frequency.exponentialRampToValueAtTime(60, t + 3.5);
+  }
+
   gunshot(pos?: Vec3Like): void {
     const r = this.voice(pos, 600, 2.2, 0.9);
     if (!r) return;

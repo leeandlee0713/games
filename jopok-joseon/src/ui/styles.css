@@ -331,10 +331,17 @@ html {
 .jp-susp.is-high .jp-susp__ch {
   color: var(--seal);
 }
-.jp-zone {
+.jp-zonerow {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   margin-top: 0.45rem;
   padding-top: 0.35rem;
   border-top: 1px solid rgba(31, 28, 24, 0.25);
+}
+.jp-zone {
+  flex: 1;
+  min-width: 0;
   font-family: var(--f-title);
   font-size: 1.05rem;
   letter-spacing: 0.04em;
@@ -372,11 +379,18 @@ html {
 }
 
 /* 우상단 */
-.jp-tr {
+.jp-trcol {
   position: absolute;
   right: 1.4rem;
   top: 1.2rem;
   width: 17.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.jp-tr {
+  position: relative;
+  width: 100%;
   padding: 0.75rem 1rem 0.7rem;
   display: flex;
   flex-direction: column;
@@ -1443,7 +1457,7 @@ html {
   background: rgba(244, 236, 216, 0.92);
   border: 0.1rem solid var(--ink);
   display: grid;
-  grid-template-columns: auto auto auto;
+  grid-template-columns: repeat(4, auto);
   gap: 0.22rem 1.1rem;
   pointer-events: none;
 }
@@ -3512,4 +3526,495 @@ html {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+/* ───────── M3: 계절 (우상단) ───────── */
+.jp-season {
+  display: none;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.05rem 0 0.1rem;
+  --s-bg: #8fae7e;
+  --s-ink: #1f2a17;
+  --s-ring: rgba(244, 236, 216, 0.7);
+}
+.jp-season.is-on {
+  display: flex;
+}
+.jp-season.is-spring { --s-bg: #b9d3a4; --s-ink: #2f4a22; --s-ring: rgba(47, 74, 34, 0.45); }
+.jp-season.is-summer { --s-bg: #2f5e3a; --s-ink: #eef3df; --s-ring: rgba(238, 243, 223, 0.55); }
+.jp-season.is-autumn { --s-bg: #c8642a; --s-ink: #fff3e0; --s-ring: rgba(255, 243, 224, 0.6); }
+.jp-season.is-winter { --s-bg: #24384f; --s-ink: #f4f7fb; --s-ring: rgba(244, 247, 251, 0.75); }
+.jp-season__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+  padding: 0.06rem 0.45rem 0.08rem 0.12rem;
+  background: var(--s-bg);
+  color: var(--s-ink);
+  border-radius: 0.14rem;
+  box-shadow: inset 0 0 0 0.08rem var(--s-ring);
+  -webkit-mask-image: var(--mask-seal);
+  mask-image: var(--mask-seal);
+  -webkit-mask-size: 6rem 6rem;
+  mask-size: 6rem 6rem;
+}
+.jp-season__hanja {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  font-family: var(--f-hanja);
+  font-weight: 700;
+  font-size: 0.78rem;
+  line-height: 1;
+  border-right: 0.06rem solid var(--s-ring);
+  padding-right: 0.12rem;
+}
+.jp-season__name {
+  font-family: var(--f-title);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+.jp-season__tx {
+  min-width: 0;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jp-season__tx:not(.is-on) {
+  display: none;
+}
+
+/* ───────── M3: 돌발 사건 배너 (시계판 아래) ───────── */
+.jp-event {
+  position: relative;
+  padding: 0.5rem 0.8rem 0.55rem 0.7rem;
+  border-left: 0.28rem solid var(--ink);
+  box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(1.4rem);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.35s;
+}
+.jp-event.is-on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.2, 0.9, 0.25, 1.15), visibility 0s;
+}
+.jp-event.is-danger {
+  border-left-color: var(--seal);
+  outline: 0.1rem solid var(--seal);
+  outline-offset: -0.1rem;
+}
+.jp-event.is-danger.is-on {
+  animation: jp-evpulse 1.3s ease-in-out infinite;
+}
+.jp-event__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.jp-event__seal {
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.2rem;
+  font-size: 0.95rem;
+  flex: none;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 0.1rem rgba(244, 236, 216, 0.6), inset 0 0 0 0.2rem var(--ink);
+}
+.jp-event.is-danger .jp-event__seal {
+  background: var(--seal);
+  box-shadow: inset 0 0 0 0.1rem rgba(244, 236, 216, 0.6), inset 0 0 0 0.2rem var(--seal);
+}
+.jp-event__title {
+  min-width: 0;
+  font-family: var(--f-title);
+  font-size: 1.02rem;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jp-event.is-danger .jp-event__title {
+  color: var(--seal-d);
+}
+.jp-event__text {
+  margin-top: 0.22rem;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  line-height: 1.3;
+}
+.jp-event__timer {
+  display: none;
+  height: 0.28rem;
+  margin-top: 0.38rem;
+  background: rgba(31, 28, 24, 0.14);
+  border-radius: 0.12rem;
+  overflow: hidden;
+}
+.jp-event__timer.is-on {
+  display: block;
+}
+.jp-event__fill {
+  height: 100%;
+  background: var(--indigo);
+  transform-origin: 0 50%;
+  will-change: transform;
+  transition: transform 0.2s linear;
+}
+.jp-event.is-danger .jp-event__fill,
+.jp-event__timer.is-low .jp-event__fill {
+  background: var(--seal);
+}
+.jp-event__timer.is-low {
+  animation: jp-blink 0.8s ease-in-out infinite;
+}
+
+/* ───────── M3: 지금 선 구역 깃발 (좌상단) ───────── */
+.jp-turf {
+  --turf: #7d756a;
+  --st: #6d655a;
+  display: none;
+  align-items: center;
+  gap: 0.28rem;
+  flex: none;
+  max-width: 9.5rem;
+  padding: 0.08rem 0.38rem 0.1rem 0.2rem;
+  font-size: 0.74rem;
+  border: 0.07rem solid rgba(31, 28, 24, 0.35);
+  border-radius: 0.12rem;
+  background: rgba(244, 236, 216, 0.55);
+}
+.jp-turf.is-on {
+  display: inline-flex;
+}
+.jp-turf__flag {
+  width: 0.72rem;
+  height: 0.95rem;
+  flex: none;
+  background: var(--turf);
+  clip-path: polygon(0 0, 100% 0, 72% 50%, 100% 100%, 0 100%);
+  box-shadow: inset 0.1rem 0 0 rgba(31, 28, 24, 0.75);
+}
+.jp-turf__seal {
+  display: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  font-size: 0.62rem;
+  flex: none;
+}
+.jp-turf__owner {
+  font-family: var(--f-title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.jp-turf__st {
+  flex: none;
+  font-size: 0.66rem;
+  padding: 0 0.24rem;
+  border-radius: 0.1rem;
+  color: var(--hanji);
+  background: var(--st);
+  white-space: nowrap;
+}
+.is-hostile { --st: #b83227; }
+.is-wary { --st: #c8732a; }
+.is-neutral { --st: #7d756a; }
+.is-friendly { --st: #3f6b4a; }
+.is-allied { --st: #a8832e; }
+.is-mine { --st: #8a6a1f; }
+.jp-turf.is-hostile {
+  border-color: rgba(184, 50, 39, 0.7);
+  background: rgba(184, 50, 39, 0.1);
+}
+.jp-turf.is-allied .jp-turf__st {
+  background: linear-gradient(180deg, #d9b45a, #a8832e);
+  color: #2b1d06;
+}
+.jp-turf.is-mine {
+  border-color: rgba(176, 138, 62, 0.85);
+  background: repeating-linear-gradient(135deg, rgba(201, 160, 70, 0.22) 0 0.2rem, rgba(244, 236, 216, 0.5) 0.2rem 0.45rem);
+}
+.jp-turf.is-mine .jp-turf__flag {
+  display: none;
+}
+.jp-turf.is-mine .jp-turf__seal {
+  display: inline-grid;
+}
+
+/* ───────── M3: 구역 진입 붓글씨 알림 ───────── */
+.jp-turftoast {
+  --turf: #7d756a;
+  position: absolute;
+  left: 50%;
+  top: 15vh;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.jp-turftoast.is-show {
+  animation: jp-turfin 3.4s ease-out forwards;
+}
+.jp-turftoast__sub {
+  font-family: var(--f-title);
+  font-size: 0.95rem;
+  letter-spacing: 0.3em;
+  color: var(--hanji);
+  text-shadow: 0 0 0.3rem rgba(10, 8, 6, 0.95);
+}
+.jp-turftoast__main {
+  position: relative;
+  padding: 0.1rem 2.4rem 0.25rem;
+  font-family: var(--f-title);
+  font-size: 2.6rem;
+  letter-spacing: 0.12em;
+  color: var(--hanji);
+  text-shadow: 0 0.08rem 0.2rem rgba(10, 8, 6, 0.9), 0 0 0.6rem rgba(10, 8, 6, 0.6);
+  isolation: isolate;
+}
+.jp-turftoast__main::before {
+  content: "";
+  position: absolute;
+  inset: 0.15rem -0.6rem 0.05rem;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(20, 16, 12, 0) 0%, rgba(20, 16, 12, 0.86) 14%, rgba(20, 16, 12, 0.9) 86%, rgba(20, 16, 12, 0) 100%);
+  -webkit-mask-image: var(--mask-brush-wide);
+  mask-image: var(--mask-brush-wide);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+.jp-turftoast__main::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: -0.15rem;
+  height: 0.28rem;
+  background: var(--turf);
+  -webkit-mask-image: var(--mask-brush);
+  mask-image: var(--mask-brush);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+.jp-turftoast.is-hostile .jp-turftoast__main {
+  color: #ffd9d2;
+}
+.jp-turftoast.is-hostile .jp-turftoast__main::before {
+  background: linear-gradient(90deg, rgba(90, 12, 8, 0) 0%, rgba(110, 16, 10, 0.9) 14%, rgba(120, 18, 10, 0.92) 86%, rgba(90, 12, 8, 0) 100%);
+}
+.jp-turftoast.is-mine .jp-turftoast__main::after {
+  background: linear-gradient(90deg, #8a6a1f, #e0bf6a, #8a6a1f);
+}
+.jp-turftoast__st {
+  margin-top: 0.35rem;
+  font-family: var(--f-title);
+  font-size: 0.8rem;
+  padding: 0.04rem 0.6rem 0.08rem;
+  color: var(--hanji);
+  background: var(--st, #7d756a);
+  border-radius: 0.12rem;
+  box-shadow: 0 0.1rem 0.3rem rgba(0, 0, 0, 0.45);
+}
+
+/* ───────── M3: 고지도 범례의 세력 구역 ───────── */
+.jp-map__lgturf {
+  display: none;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 0.22rem 1.1rem;
+  margin-top: 0.3rem;
+  padding-top: 0.3rem;
+  border-top: 1px dashed rgba(31, 28, 24, 0.35);
+}
+.jp-map__lgturf.is-on {
+  display: grid;
+}
+.jp-lg i.is-turf {
+  background: color-mix(in srgb, var(--turf) 30%, transparent);
+  border: 0.1rem dashed rgba(31, 28, 24, 0.75);
+}
+.jp-lg i.is-turf.is-mine {
+  border-color: #96702a;
+  background: repeating-linear-gradient(135deg, rgba(201, 160, 70, 0.75) 0 0.12rem, color-mix(in srgb, var(--turf) 30%, transparent) 0.12rem 0.3rem);
+}
+
+/* ───────── M3: 소지품 · 세력 ───────── */
+.jp-status__wide {
+  margin-top: 0.3rem;
+}
+.jp-fac {
+  display: flex;
+  flex-direction: column;
+}
+.jp-fac__row {
+  --turf: #7d756a;
+  display: grid;
+  grid-template-columns: 0.75rem minmax(5rem, 9rem) minmax(3rem, 1fr) 2.6rem auto minmax(3.6rem, auto);
+  grid-template-areas: "sw name bar num st turfs" ". perk perk perk perk perk";
+  align-items: center;
+  gap: 0.1rem 0.6rem;
+  padding: 0.32rem 0.2rem 0.3rem;
+  border-bottom: 1px dashed rgba(31, 28, 24, 0.22);
+  font-size: 0.85rem;
+}
+.jp-fac__sw {
+  grid-area: sw;
+  width: 0.75rem;
+  height: 1rem;
+  background: var(--turf);
+  clip-path: polygon(0 0, 100% 0, 72% 50%, 100% 100%, 0 100%);
+}
+.jp-fac__name {
+  grid-area: name;
+  font-family: var(--f-title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jp-fac__name .jp-hj {
+  font-family: var(--f-hanja);
+  font-weight: 700;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  margin-right: 0.35rem;
+}
+.jp-fac__bar {
+  grid-area: bar;
+  position: relative;
+  height: 0.55rem;
+  background: rgba(31, 28, 24, 0.1);
+  border-radius: 0.1rem;
+  box-shadow: inset 0 0 0 0.05rem rgba(31, 28, 24, 0.25);
+}
+.jp-fac__bar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -0.15rem;
+  bottom: -0.15rem;
+  width: 0.08rem;
+  margin-left: -0.04rem;
+  background: var(--ink);
+}
+.jp-fac__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(31, 28, 24, 0.3);
+}
+.jp-fac__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.jp-fac__fill.is-neg {
+  background: linear-gradient(270deg, #d9584a, #8b2219);
+}
+.jp-fac__fill.is-pos {
+  background: linear-gradient(90deg, #6f9a6a, #2f5e3a);
+}
+.jp-fac__num {
+  grid-area: num;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+}
+.jp-fac__num.is-neg { color: var(--seal-d); }
+.jp-fac__num.is-pos { color: #2f5e3a; }
+.jp-fac__st {
+  grid-area: st;
+  justify-self: start;
+  font-size: 0.72rem;
+  padding: 0 0.3rem;
+  border-radius: 0.1rem;
+  color: var(--hanji);
+  background: var(--st, #7d756a);
+  white-space: nowrap;
+}
+.jp-fac__row.is-allied .jp-fac__st {
+  background: linear-gradient(180deg, #d9b45a, #a8832e);
+  color: #2b1d06;
+}
+.jp-fac__turfs {
+  grid-area: turfs;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  text-align: right;
+  white-space: nowrap;
+}
+.jp-fac__perk {
+  grid-area: perk;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+}
+.jp-status__sub {
+  margin-top: 0.7rem;
+}
+.jp-status__sub h4 {
+  margin: 0 0 0.3rem;
+  font-family: var(--f-title);
+  font-weight: 400;
+  font-size: 0.95rem;
+}
+.jp-status__sub h4 small {
+  font-family: var(--f-hanja);
+  color: var(--seal);
+  margin-left: 0.3rem;
+  font-size: 0.7rem;
+}
+.jp-hold__flag {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.8rem;
+  margin-right: 0.35rem;
+  vertical-align: -0.08rem;
+  background: linear-gradient(180deg, #d9b45a, #a8832e);
+  clip-path: polygon(0 0, 100% 0, 72% 50%, 100% 100%, 0 100%);
+}
+.jp-hold__note {
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+}
+.jp-hold__sum td {
+  font-family: var(--f-title);
+  border-bottom: 0;
+}
+
+/* ───────── M3: 개발 패널 ───────── */
+.jp-debug__cap {
+  font-family: var(--f-title);
+  font-size: 0.8rem;
+  color: var(--seal-d);
+  margin-bottom: 0.1rem;
+}
+.jp-debug__rep {
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+.jp-debug__rep.is-neg { color: var(--seal); }
+.jp-debug__rep.is-pos { color: #2f5e3a; }
+
+@keyframes jp-evpulse {
+  0%, 100% { outline-color: var(--seal); box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.35); }
+  50% { outline-color: var(--seal-l); box-shadow: 0 0 0 0.18rem rgba(217, 88, 74, 0.55), 0 0.2rem 1rem rgba(140, 18, 10, 0.55); }
+}
+@keyframes jp-turfin {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-0.6rem) scale(1.06); filter: blur(3px); }
+  10% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); filter: blur(0); }
+  78% { opacity: 1; transform: translateX(-50%); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-0.3rem); }
 }

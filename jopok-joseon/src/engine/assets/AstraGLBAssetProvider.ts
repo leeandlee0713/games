@@ -6,6 +6,10 @@ import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.j
 import type { AssetManifest, AssetManifestEntry } from '../../core/types';
 import type { IAssetProvider } from './IAssetProvider';
 import type { ProceduralAssetProvider } from './ProceduralAssetProvider';
+import { enableSeasonShading, type Season } from './procedural/Materials';
+
+/** 계절 셰이더(눈·젖음)를 입힐 GLB 범주 — 인물·탈것·무기·효과는 제외 */
+const SEASON_CATEGORIES = new Set(['building', 'wall', 'prop']);
 
 const DRACO_PATH = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
 const BASIS_PATH = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/';
@@ -29,6 +33,9 @@ export class AstraGLBAssetProvider implements IAssetProvider {
   private readonly pending = new Map<string, Promise<boolean>>();
   private readonly failed = new Set<string>();
   private readonly mixers = new Map<string, THREE.AnimationMixer>();
+  /** 활엽수 GLB 의 잎 머티리얼 (겨울에 숨김) */
+  private readonly foliageMats = new Set<THREE.Material>();
+  private season: Season = 'summer';
 
   constructor(fallback: ProceduralAssetProvider) {
     this.fallback = fallback;
@@ -86,11 +93,25 @@ export class AstraGLBAssetProvider implements IAssetProvider {
       .then((g) => {
         const scene = g.scene;
         scene.name = assetId;
+        const e = this.entry(assetId);
+        const seasonal = !!e && SEASON_CATEGORIES.has(String(e.category));
+        const deciduous = assetId.startsWith('tree_') && assetId !== 'tree_pine';
         scene.traverse((o) => {
           const m = o as THREE.Mesh;
           if (m.isMesh) {
             m.castShadow = true;
             m.receiveShadow = true;
+            // M3 계절: 공유 유니폼 기반 눈·젖음 (best effort — MeshStandard/Physical 계열만)
+            if (seasonal) {
+              const mats = Array.isArray(m.material) ? m.material : [m.material];
+              for (const mat of mats) {
+                enableSeasonShading(mat);
+                if (deciduous && /leaf|leaves|foliage|canopy|잎/i.test(`${mat.name} ${m.name}`)) {
+                  this.foliageMats.add(mat);
+                  mat.visible = this.season !== 'winter';
+                }
+              }
+            }
           }
         });
         scene.userData = { ...scene.userData, assetId, source: 'glb' };
@@ -143,6 +164,13 @@ export class AstraGLBAssetProvider implements IAssetProvider {
     m.stopAllAction();
     m.uncacheRoot(m.getRoot());
     this.mixers.delete(entityId);
+  }
+
+  /** M3: GLB 활엽수 잎 숨김(겨울). 눈·젖음은 공유 유니폼이라 Materials.setSeasonState 가 처리 */
+  setSeason(season: Season): void {
+    if (season === this.season) return;
+    this.season = season;
+    for (const m of this.foliageMats) m.visible = season !== 'winter';
   }
 
   private loader(): GLTFLoader {

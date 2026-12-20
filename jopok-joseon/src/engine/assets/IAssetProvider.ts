@@ -219,5 +219,12 @@ export interface IAssetRegistry {
   variantCount(assetId: string): number;
   setMode(mode: AssetProviderMode): Promise<AssetStats>;
   stats(): AssetStats;
+  /**
+   * M3: 계절 외관. 공유 머티리얼만 바꾼다 (지오메트리 재생성 없음, 배칭된 정적 메시에도 적용).
+   * - 활엽수 잎(느티나무·버드나무): 봄 연두 / 여름 짙은 초록 / 가을 붉은·노란빛 / 겨울 잎 숨김(가지만)
+   * - snow01 (0~1): 위를 향한 면(지붕 기와·초가·담 위·바위·소나무 잎 윗면)에 눈 덮임
+   * - wet01 (0~1): 비에 젖어 어둡고 번들거림
+   */
+  setSeason(season: 'spring' | 'summer' | 'autumn' | 'winter', snow01: number, wet01: number): void;
   dispose(): void;
 }

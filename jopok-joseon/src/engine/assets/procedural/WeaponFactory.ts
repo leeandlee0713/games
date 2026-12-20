@@ -62,7 +62,7 @@ function club(): THREE.Group {
   w.cylinder(0.034, 0.042, 0.03, 6, T(0, 0.565, 0), { color: WOOD, noise: 0.04 });
   w.cylinder(0.026, 0.026, 0.02, 6, T(0, 0.01, 0), { color: '#2a1d14', noise: 0 });
   w.box(0.008, 0.08, 0.03, T(0, -0.03, 0, 0, 0, 0.3), { color: RED, noise: 0 });
-  addMesh(g, w, MAT.standard, 'wood');
+  addMesh(g, w, MAT.character, 'wood');
   return g;
 }
 
@@ -79,7 +79,7 @@ function ironFlail(): THREE.Group {
   const tip = new THREE.Vector3(0, 0.645 + 0.32 * Math.cos(0.45), 0.008 + 0.32 * Math.sin(0.45));
   const mid = new THREE.Vector3().addVectors(base, tip).multiplyScalar(0.5);
   m.cylinder(0.017, 0.02, 0.32, 6, new THREE.Matrix4().compose(mid, new THREE.Quaternion().setFromEuler(new THREE.Euler(0.45, 0, 0)), new THREE.Vector3(1, 1, 1)), { color: IRON, noise: 0.03 });
-  addMesh(g, w, MAT.standard, 'wood');
+  addMesh(g, w, MAT.character, 'wood');
   addMesh(g, m, MAT.metal, 'metal');
   return g;
 }
@@ -102,7 +102,7 @@ function pyeongon(): THREE.Group {
     const p = new THREE.Vector3().lerpVectors(base, tip, f);
     m.cylinder(0.025, 0.025, 0.03, 6, new THREE.Matrix4().compose(p, q, new THREE.Vector3(1, 1, 1)), { color: IRON, noise: 0 });
   }
-  addMesh(g, w, MAT.standard, 'wood');
+  addMesh(g, w, MAT.character, 'wood');
   addMesh(g, m, MAT.metal, 'metal');
   return g;
 }
@@ -146,7 +146,7 @@ function hwando(): THREE.Group {
   m.cylinder(0.04, 0.04, 0.008, 10, T(0, 0.224, 0, 0, 0, 0, 0.85, 1, 1.15), { color: BRASS, noise: 0 });
   m.cylinder(0.019, 0.019, 0.025, 6, T(0, 0.24, 0, 0, 0, 0, 1, 1, 1.3), { color: BRASS, noise: 0 });
   curvedBlade(m, 0.252, 0.7, 0.032, 0.007, 0.12, STEEL, 4);
-  addMesh(g, w, MAT.standard, 'hilt');
+  addMesh(g, w, MAT.character, 'hilt');
   addMesh(g, m, MAT.metal, 'blade');
   return g;
 }
@@ -158,7 +158,7 @@ function bisu(): THREE.Group {
   w.cylinder(0.013, 0.015, 0.1, 6, T(0, 0.05, 0, 0, 0, 0, 1, 1, 1.2), { color: HILT, noise: 0.03 });
   m.box(0.016, 0.008, 0.04, T(0, 0.104, 0), { color: BRASS, noise: 0 });
   curvedBlade(m, 0.108, 0.19, 0.022, 0.005, 0.04, STEEL, 2);
-  addMesh(g, w, MAT.standard, 'hilt');
+  addMesh(g, w, MAT.character, 'hilt');
   addMesh(g, m, MAT.metal, 'blade');
   return g;
 }
@@ -175,7 +175,7 @@ function spear(): THREE.Group {
   m.sphere(0.5, 4, 2, T(0, L + 0.2, 0, 0, Math.PI / 4, 0, 0.05, 0.28, 0.018), { color: STEEL, noise: 0.02 });
   // 붉은 상모(술)
   w.cone(0.05, 0.12, 6, T(0, L - 0.04, 0, Math.PI, 0, 0), { color: RED, noise: 0.05 });
-  addMesh(g, w, MAT.standard, 'wood');
+  addMesh(g, w, MAT.character, 'wood');
   addMesh(g, m, MAT.metal, 'metal');
   return g;
 }
@@ -196,7 +196,7 @@ function dangpa(): THREE.Group {
     bar(m, new THREE.Vector3(sx * 0.11, L + 0.1, 0), new THREE.Vector3(sx * 0.13, L + 0.3, 0), 0.018, 0.012, STEEL);
     m.cone(0.012, 0.05, 4, T(sx * 0.132, L + 0.325, 0, 0, 0, -sx * 0.1), { color: STEEL, noise: 0 });
   }
-  addMesh(g, w, MAT.standard, 'wood');
+  addMesh(g, w, MAT.character, 'wood');
   addMesh(g, m, MAT.metal, 'metal');
   return g;
 }
@@ -219,7 +219,7 @@ function nangseon(): THREE.Group {
     i++;
   }
   m.cone(0.02, 0.18, 4, T(0, L + 0.09, 0), { color: STEEL, noise: 0 });
-  addMesh(g, w, MAT.standard, 'wood');
+  addMesh(g, w, MAT.character, 'wood');
   addMesh(g, m, MAT.metal, 'metal');
   return g;
 }
@@ -233,7 +233,7 @@ function jujang(): THREE.Group {
   w.cylinder(0.024, 0.02, L, 6, T(0, L / 2, 0), { color: '#a3291f', noise: 0.04 });
   m.cylinder(0.025, 0.025, 0.05, 6, T(0, 0.025, 0), { color: IRON, noise: 0 });
   m.cylinder(0.027, 0.027, 0.06, 6, T(0, L - 0.03, 0), { color: IRON, noise: 0 });
-  addMesh(g, w, MAT.standard, 'wood');
+  addMesh(g, w, MAT.character, 'wood');
   addMesh(g, m, MAT.metal, 'metal');
   return g;
 }
@@ -242,7 +242,7 @@ function stone(): THREE.Group {
   const g = new THREE.Group();
   const w = new MeshBuilder({ seed: 12 });
   w.add(new THREE.IcosahedronGeometry(0.05, 0), T(0, 0, 0, 0.3, 0.5, 0.1, 1, 0.82, 0.95), { color: '#8d877c', noise: 0.1 });
-  addMesh(g, w, MAT.standard, 'stone');
+  addMesh(g, w, MAT.character, 'stone');
   return g;
 }
 
@@ -265,10 +265,10 @@ function bow(): THREE.Group {
   }
   // 줌통 감개
   w.box(0.038, 0.12, 0.03, T(0, 0, 0.002), { color: '#7a2a1e', noise: 0.03 });
-  addMesh(g, w, MAT.standard, 'limbs');
+  addMesh(g, w, MAT.character, 'limbs');
   // 시위 (단위 길이 — 리그가 회전·크기 조절)
-  const top = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(new THREE.BoxGeometry(0.004, 1, 0.004).translate(0, -0.5, 0), MAT.standard);
-  const bot = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(new THREE.BoxGeometry(0.004, 1, 0.004).translate(0, 0.5, 0), MAT.standard);
+  const top = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(new THREE.BoxGeometry(0.004, 1, 0.004).translate(0, -0.5, 0), MAT.character);
+  const bot = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(new THREE.BoxGeometry(0.004, 1, 0.004).translate(0, 0.5, 0), MAT.character);
   for (const s of [top, bot]) {
     const geo = s.geometry.toNonIndexed();
     s.geometry.dispose();
@@ -319,7 +319,7 @@ function jochong(): THREE.Group {
   for (const y of [0.3, 0.55, 0.78]) m.box(0.04, 0.012, 0.06, T(0, y, -0.018), { color: BRASS, noise: 0 });
   // 화승 (붉은 노끈)
   w.torus(0.03, 0.006, 3, 8, T(0.03, -0.05, 0.02, 0, Math.PI / 2, 0), { color: '#8a5a3a', noise: 0 });
-  addMesh(g, w, MAT.standard, 'stock');
+  addMesh(g, w, MAT.character, 'stock');
   addMesh(g, m, MAT.metal, 'barrel');
   return g;
 }
@@ -336,7 +336,7 @@ function lantern(): THREE.Group {
   w.cone(0.025, 0.09, 5, T(0, -0.5, 0, Math.PI, 0, 0), { color: '#b8352a', noise: 0 });
   p.cylinder(0.11, 0.115, 0.08, 8, T(0, -0.2, 0), { color: '#3a5a9a', noise: 0.03 });
   p.cylinder(0.115, 0.1, 0.19, 8, T(0, -0.335, 0), { color: '#d0452f', noise: 0.03 });
-  addMesh(g, w, MAT.standard, 'frame');
+  addMesh(g, w, MAT.character, 'frame');
   addMesh(g, p, MAT.lantern, 'paper');
   g.userData.lightOffset = [0, -0.3, 0];
   return g;
@@ -353,7 +353,7 @@ function arrow(): THREE.Group {
     w.box(0.002, 0.026, 0.11, T(Math.sin(a) * 0.012, Math.cos(a) * 0.012, -0.34, 0, 0, -a), { color: i === 0 ? '#9e2a22' : '#ece6d6', noise: 0 });
   }
   w.box(0.012, 0.012, 0.015, T(0, 0, -0.415), { color: '#3d2a1a', noise: 0 });
-  addMesh(g, w, MAT.standard, 'arrow');
+  addMesh(g, w, MAT.character, 'arrow');
   return g;
 }
 

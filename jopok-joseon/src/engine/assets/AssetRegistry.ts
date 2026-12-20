@@ -7,7 +7,7 @@ import { ProceduralAssetProvider } from './ProceduralAssetProvider';
 import { AstraGLBAssetProvider } from './AstraGLBAssetProvider';
 import { GLBRig } from './GLBRig';
 import { BODY_HEIGHT, type BodyType } from './procedural/CharacterFactory';
-import { setPalette } from './procedural/Materials';
+import { setPalette, setSeasonState, type Season } from './procedural/Materials';
 
 /** procedural 빌드에서 GLB 복제본으로 옮겨 오는 게임플레이 userData */
 const GAMEPLAY_KEYS = ['colliders', 'doors', 'lights', 'footprint', 'eaveHeight', 'ridgeHeight'] as const;
@@ -70,6 +70,7 @@ export class AssetRegistry implements IAssetRegistry {
   private renderer: THREE.WebGLRenderer | null = null;
   private readonly byId = new Map<string, AssetManifestEntry>();
   private fallbacks = 0;
+  private season: Season = 'summer';
 
   async init(manifest: AssetManifest, mode?: AssetProviderMode): Promise<void> {
     this.manifest = manifest;
@@ -185,6 +186,16 @@ export class AssetRegistry implements IAssetRegistry {
     return this.procedural.fx(assetId);
   }
 
+  /**
+   * M3 계절 외관 — 공유 머티리얼(유니폼·visible)만 바꿈. 매 프레임 호출해도 값 변화가 작으면 아무 일도 하지 않음.
+   * 권장 호출: setSeason(season, timeWeather.snowCover, timeWeather.wetness)
+   */
+  setSeason(season: Season, snow01: number, wet01: number): void {
+    setSeasonState(season, snow01, wet01);
+    this.season = season;
+    this.glb?.setSeason(season);
+  }
+
   variantCount(assetId: string): number {
     return this.procedural.variantCount(assetId);
   }
@@ -194,6 +205,7 @@ export class AssetRegistry implements IAssetRegistry {
       if (!this.glb) {
         this.glb = new AstraGLBAssetProvider(this.procedural);
         if (this.renderer) this.glb.setRenderer(this.renderer);
+        this.glb.setSeason(this.season);
       }
       const ids = this.manifest.assets.filter((a) => !!a.astraUpgrade?.glbUrl).map((a) => a.assetId);
       await Promise.allSettled(ids.map((id) => (this.glb as AstraGLBAssetProvider).load(id)));

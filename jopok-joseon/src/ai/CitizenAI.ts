@@ -100,7 +100,9 @@ export class CitizenAI implements Brain {
       const dp = n.distToPlayer();
       const night = ctx.time.night01 > 0.5;
       const aggro = n.faction === 'geomgye' ? (night ? 0.45 : 0.08) : n.faction === 'bounty' ? (ctx.wanted.level >= 3 ? 1 : 0) : night ? 0.12 : 0.03;
-      if (dp < 7 && !player.hidden && !ctx.disguise.gangFriendly && canSee(ctx, n, player) && rng.chance(aggro)) {
+      const friendly = ctx.factions.isFriendly(n.faction);
+      const hostileRep = (n.faction === 'geomgye' || n.faction === 'byeolgam') && ctx.factions.isHostile(n.faction);
+      if (dp < (hostileRep ? 14 : 7) && !player.hidden && !friendly && !(ctx.disguise.gangFriendly && !hostileRep) && canSee(ctx, n, player) && rng.chance(hostileRep ? 0.8 : aggro)) {
         this.state = 'fight';
         n.targetId = player.id;
         this.fightUntil = now + 30;

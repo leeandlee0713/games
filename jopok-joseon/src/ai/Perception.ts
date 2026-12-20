@@ -17,6 +17,7 @@ export function sightRange(ctx: GameContext, observer: Actor, target: Actor | nu
   }
   m *= 1 - ctx.time.fog01 * 0.45;
   m *= 1 - ctx.time.rain01 * 0.15;
+  m *= ctx.seasons.sightMul;
   if (target?.crouching) m *= 0.62;
   return base * m;
 }

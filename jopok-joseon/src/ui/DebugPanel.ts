@@ -1,4 +1,4 @@
-import type { DebugActions, DebugStats, Weather } from './HudTypes';
+import type { DebugActions, DebugStats, Season, Weather } from './HudTypes';
 
 /** 개발 패널 (F2). 접혀 있을 때는 '개발' 꼬리표만 보입니다. 클릭·키 입력은 게임으로 새지 않습니다. */
 
@@ -61,6 +61,12 @@ export class DebugPanel {
   private assetMode: HTMLSpanElement | null = null;
   private assetStatus: HTMLDivElement | null = null;
   private saveStatus: HTMLDivElement | null = null;
+  // M3
+  private seasonBtns: { v: Season; b: HTMLButtonElement }[] = [];
+  private factionSel: HTMLSelectElement | null = null;
+  private factionRep: HTMLSpanElement | null = null;
+  private repBtns: { v: number; b: HTMLButtonElement }[] = [];
+  private m3Status: HTMLDivElement | null = null;
   private statCells = new Map<keyof DebugStats, HTMLElement>();
   private statCache = new Map<keyof DebugStats, string>();
 
@@ -156,6 +162,8 @@ export class DebugPanel {
     this.timeBtns = [];
     this.wantedBtns = [];
     this.weatherBtns = [];
+    this.seasonBtns = [];
+    this.repBtns = [];
     this.statCells.clear();
     this.statCache.clear();
 
@@ -208,6 +216,8 @@ export class DebugPanel {
       ['clear', '맑음'],
       ['rain', '비'],
       ['fog', '안개'],
+      ['snow', '눈'],
+      ['storm', '장마 폭우'],
     ];
     for (const [w, label] of weathers) {
       const b = btn(label, () => {
@@ -313,6 +323,69 @@ export class DebugPanel {
     this.m2Status = make('div', 'jp-debug__status');
     sM2.appendChild(this.m2Status);
 
+    // ── M3: 계절 · 돌발 사건 · 세력 평판
+    const sM3 = sec();
+    sM3.appendChild(make('div', 'jp-debug__cap', 'M3 · 계절 · 사건 · 세력'));
+    const rSeason = row(sM3, '계절');
+    const seasons: [Season, string][] = [
+      ['spring', '봄'],
+      ['summer', '여름'],
+      ['autumn', '가을'],
+      ['winter', '겨울'],
+    ];
+    for (const [sv, label] of seasons) {
+      const b = btn(label, () => {
+        a.setSeason(sv);
+        this.setM3(`${label}으로 철을 바꾸었소.`);
+        this.refreshStates();
+      });
+      this.seasonBtns.push({ v: sv, b });
+      rSeason.appendChild(b);
+    }
+    const rEvent = row(sM3, '사건');
+    const evSel = make('select');
+    for (const ev of this.safe(() => a.eventTypes(), [])) {
+      const op = make('option', undefined, ev.name);
+      op.value = ev.id;
+      evSel.appendChild(op);
+    }
+    rEvent.append(evSel, btn('일으키기', () => {
+      if (!evSel.value) return;
+      a.triggerEvent(evSel.value);
+      this.setM3(`${evSel.selectedOptions[0]?.textContent ?? '사건'} — 일이 터졌소.`);
+    }, 'jp-btn is-red'));
+    const rFac = row(sM3, '세력');
+    const facSel = make('select');
+    for (const f of this.safe(() => a.factionList(), [])) {
+      const op = make('option', undefined, f.name);
+      op.value = f.id;
+      facSel.appendChild(op);
+    }
+    facSel.addEventListener('change', () => this.refreshStates());
+    this.factionSel = facSel;
+    this.factionRep = make('span', 'jp-debug__rep', '');
+    rFac.append(facSel, this.factionRep);
+    const rRep = row(sM3, '평판');
+    const reps: [number, string][] = [
+      [-100, '−100 적대'],
+      [-40, '−40'],
+      [0, '0'],
+      [40, '+40'],
+      [100, '+100 동맹'],
+    ];
+    for (const [v, label] of reps) {
+      const b = btn(label, () => {
+        if (!facSel.value) return;
+        a.setFactionRep(facSel.value, v);
+        this.setM3(`${facSel.selectedOptions[0]?.textContent ?? '세력'} 평판을 ${v > 0 ? '+' : ''}${v}(으)로 맞추었소.`);
+        this.refreshStates();
+      }, v < 0 ? 'jp-btn is-red' : 'jp-btn');
+      this.repBtns.push({ v, b });
+      rRep.appendChild(b);
+    }
+    this.m3Status = make('div', 'jp-debug__status');
+    sM3.appendChild(this.m3Status);
+
     // ── 순간이동
     const sTp = sec();
     const rTp = row(sTp, '순간이동');
@@ -369,6 +442,10 @@ export class DebugPanel {
     if (this.m2Status) this.m2Status.textContent = msg;
   }
 
+  private setM3(msg: string): void {
+    if (this.m3Status) this.m3Status.textContent = msg;
+  }
+
   private setSave(msg: string): void {
     if (this.saveStatus) this.saveStatus.textContent = msg;
   }
@@ -399,6 +476,18 @@ export class DebugPanel {
       if (this.fiveDayBtn.textContent !== t) this.fiveDayBtn.textContent = t;
     }
     if (this.navBtn) this.navBtn.classList.toggle('is-on', this.navOn);
+    const season = this.safe<Season>(() => a.getSeason(), 'spring');
+    for (const { v, b } of this.seasonBtns) b.classList.toggle('is-on', v === season);
+    const fs = this.factionSel;
+    if (fs && this.factionRep) {
+      const f = fs.value ? this.safe(() => a.factionList(), []).find((x) => x.id === fs.value) : undefined;
+      const rep = f ? Math.round(f.rep) : null;
+      const t = rep === null ? '' : `현재 ${rep > 0 ? '+' : ''}${rep}`;
+      if (this.factionRep.textContent !== t) this.factionRep.textContent = t;
+      this.factionRep.classList.toggle('is-neg', rep !== null && rep < 0);
+      this.factionRep.classList.toggle('is-pos', rep !== null && rep > 0);
+      for (const { v, b } of this.repBtns) b.classList.toggle('is-on', rep === v);
+    }
     const mode = this.safe(() => a.getAssetMode(), 'procedural-lowpoly');
     if (this.assetMode) {
       const t = mode === 'astra-glb-pbr' ? '현재: GLB (PBR)' : '현재: Procedural';
