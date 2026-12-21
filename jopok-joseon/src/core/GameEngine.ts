@@ -36,6 +36,7 @@ import { SeasonSystem } from '../world/SeasonSystem';
 import { EconomySystem } from '../gameplay/EconomySystem';
 import { PrisonSystem } from '../gameplay/PrisonSystem';
 import { InteriorSystem } from '../gameplay/InteriorSystem';
+import { MerchantTrade } from '../gameplay/MerchantTrade';
 import { VehicleSystem, type VehicleKind } from '../gameplay/VehicleSystem';
 import { MarketSpawner } from '../world/MarketSpawner';
 import { HUDManager } from '../ui/HUDManager';
@@ -130,6 +131,7 @@ export class GameEngine {
     ctx.economy = new EconomySystem(ctx);
     ctx.prison = new PrisonSystem(ctx);
     ctx.interiors = new InteriorSystem(ctx);
+    ctx.merchants = new MerchantTrade(ctx);
     ctx.market = new MarketSpawner(ctx);
     ctx.vehicles = new VehicleSystem(ctx);
     ctx.factions = new FactionSystem(ctx);
@@ -150,6 +152,7 @@ export class GameEngine {
     ctx.economy.init();
     ctx.prison.init();
     ctx.interiors.init();
+    ctx.merchants.init();
     ctx.market.init();
     ctx.vehicles.init();
     ctx.seasons.init();
@@ -231,8 +234,8 @@ export class GameEngine {
       this.setPaused(true);
     });
     this.hud.showBigMessage('정조 15년 신해년 한양', '한양', `${ctx.time.dateLabel} · 운종가 종루 앞`, 4);
-    setTimeout(() => this.hud.hint('WASD 이동 · Shift 달리기 · Space 점프/담 넘기 · 좌클릭 공격(길게=강공격) · 우클릭 막기/조준 · E 상호작용', 7), 4200);
-    setTimeout(() => this.hud.hint('휠 클릭 마우스 시점 ↔ 이동 방향 시점 · V 1인칭 · 미니맵을 누르면 큰 지도 · 지도에서 고을을 누르면 자동 이동', 7), 19000);
+    setTimeout(() => this.hud.hint('WASD 이동 · Shift 달리기 · Space 점프/담 넘기 · 우클릭 공격(길게=강공격) · 휠 단추/X 막기·조준 · E 상호작용', 7), 4200);
+    setTimeout(() => this.hud.hint('좌클릭 마우스 시점 ↔ 이동 방향 시점 · V 1인칭 · 미니맵을 누르면 큰 지도 · 지도에서 고을을 누르면 자동 이동', 7), 19000);
     setTimeout(() => this.hud.hint('Tab 무기 바퀴 · Q 락온 · C 웅크리기/낙법 · M 지도 · I 소지품 · Esc 메뉴', 7), 11500);
   }
 
@@ -463,7 +466,11 @@ export class GameEngine {
     const ctx = this.ctx, c = ctx.camera, hud = ctx.hud;
     const uiOpen = !this.started || this.paused || hud.modalOpen || hud.minigameOpen || hud.mapOpen || hud.statusOpen;
     if ((c.freeLook || c.firstPerson) && !uiOpen) ctx.input.requestLock();
-    else if (!(c.freeLook || c.firstPerson)) ctx.input.exitLock();
+    else if (!(c.freeLook || c.firstPerson)) {
+      // 일부러 푼 것은 일시정지로 보지 않음
+      this.wasLocked = false;
+      ctx.input.exitLock();
+    }
   }
 
   private setPaused(p: boolean): void {

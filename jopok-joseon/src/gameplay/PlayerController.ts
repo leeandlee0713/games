@@ -472,11 +472,11 @@ export class PlayerController {
 
     // 카메라 입력
     const md = inp.mouseDelta();
-    // 시점 전환: 휠 클릭 = 마우스 시점 켜기/끄기, V = 1인칭/3인칭
-    if (inp.btnPressed(1) && !ctx.hud.modalOpen && !ctx.hud.mapOpen) {
+    // 시점 전환: 좌클릭 = 마우스 시점 켜기/끄기, V = 1인칭/3인칭
+    if (inp.btnPressed(0) && !ctx.hud.modalOpen && !ctx.hud.mapOpen && !a.bound) {
       ctx.camera.freeLook = !ctx.camera.freeLook;
       ctx.engineRelock?.();
-      ctx.hud.hint(ctx.camera.freeLook ? '마우스 시점 — 마우스로 둘러보기 (휠 클릭: 이동 방향 따라가기)' : '이동 방향 따라가기 시점 (휠 클릭: 마우스 시점)', 2.2);
+      ctx.hud.hint(ctx.camera.freeLook ? '마우스 시점 — 마우스로 둘러보기 (좌클릭: 이동 방향 따라가기)' : '이동 방향 따라가기 시점 (좌클릭: 마우스 시점)', 2.2);
       ctx.settings?.save();
     }
     if (inp.pressed('KeyV') && !ctx.hud.modalOpen && !ctx.hud.mapOpen) {
@@ -512,7 +512,7 @@ export class PlayerController {
 
     // 결박: 연타로 발버둥
     if (a.bound) {
-      if (inp.pressed('Space') || inp.pressed('KeyE') || inp.btnPressed(0)) {
+      if (inp.pressed('Space') || inp.pressed('KeyE') || inp.btnPressed(2) || inp.btnPressed(0)) {
         ctx.wanted.struggle();
         a.rig?.play('struggle', { duration: 0.3 });
       }
@@ -1024,30 +1024,30 @@ export class PlayerController {
 
     if (w.ranged) {
       a.blocking = false;
-      this.aiming = inp.btn(2) && canAct;
+      this.aiming = this.guardHeld() && canAct;
       this.updateRanged(dt, w, canAct);
       return;
     }
     this.aiming = false;
-    // 막기 (우클릭)
-    if (inp.btnPressed(2) && canAct) {
+    // 막기 (휠 단추·X 누르고 있기)
+    if ((inp.btnPressed(1) || inp.pressed('KeyX')) && canAct) {
       a.blockStart = now;
       a.attack = null;
     }
-    a.blocking = inp.btn(2) && canAct && !a.attack;
+    a.blocking = this.guardHeld() && canAct && !a.attack;
     if (a.blocking) this.stamina = Math.min(this.staminaMax, this.stamina);
 
-    // 공격: 짧게 = 약공격(3연타), 길게(0.28초) = 강공격
-    if (inp.btnPressed(0) && canAct) {
+    // 공격(우클릭): 짧게 = 약공격(3연타), 길게(0.28초) = 강공격
+    if (inp.btnPressed(2) && canAct) {
       this.lmbDownT = now;
       this.heavyFired = false;
     }
-    if (this.lmbDownT >= 0 && inp.btn(0) && !this.heavyFired && now - this.lmbDownT >= HEAVY_HOLD && w.heavy) {
+    if (this.lmbDownT >= 0 && inp.btn(2) && !this.heavyFired && now - this.lmbDownT >= HEAVY_HOLD && w.heavy) {
       this.heavyFired = true;
       this.lmbDownT = -1;
       this.meleeAttack(true);
     }
-    if (inp.btnReleased(0) && this.lmbDownT >= 0) {
+    if (inp.btnReleased(2) && this.lmbDownT >= 0) {
       if (!this.heavyFired) this.meleeAttack(false);
       this.lmbDownT = -1;
     }
@@ -1109,6 +1109,12 @@ export class PlayerController {
     if (best) ctx.audio.uiTick();
   }
 
+  /** 막기·조준: 휠 단추 또는 X 를 누르고 있기 */
+  private guardHeld(): boolean {
+    const inp = this.ctx.input;
+    return inp.btn(1) || inp.down('KeyX');
+  }
+
   private updateRanged(dt: number, w: WeaponDef, canAct: boolean): void {
     const ctx = this.ctx;
     const inp = ctx.input;
@@ -1125,7 +1131,7 @@ export class PlayerController {
       }
       return;
     }
-    if (w.category === 'gun' && !this.loaded && (inp.pressed('KeyR') || (inp.btnPressed(0) && ammo > 0))) {
+    if (w.category === 'gun' && !this.loaded && (inp.pressed('KeyR') || (inp.btnPressed(2) && ammo > 0))) {
       if (ammo <= 0) {
         ctx.hud.hint('탄환·화약이 없다', 1.2);
         return;
@@ -1137,7 +1143,7 @@ export class PlayerController {
     }
     if (!canAct || this.fireCd > 0) return;
     if (w.category === 'bow') {
-      if (inp.btnPressed(0)) {
+      if (inp.btnPressed(2)) {
         if (ammo <= 0) {
           ctx.hud.hint('화살이 없다', 1.2);
           ctx.audio.uiDeny();
@@ -1148,7 +1154,7 @@ export class PlayerController {
       }
       if (this.drawing) {
         this.drawT += dt;
-        if (inp.btnReleased(0) || !inp.btn(0)) {
+        if (inp.btnReleased(2) || !inp.btn(2)) {
           const charge = clamp(this.drawT / r.drawTime, 0.15, 1);
           this.drawing = false;
           this.drawT = 0;
@@ -1157,7 +1163,7 @@ export class PlayerController {
       }
       return;
     }
-    if (inp.btnPressed(0)) {
+    if (inp.btnPressed(2)) {
       if (w.category === 'gun' && !this.loaded) return;
       if (w.category !== 'gun' && ammo <= 0) {
         ctx.hud.hint(`${r.ammoName}이(가) 없다 — 돌무더기에서 [E]`, 1.6);

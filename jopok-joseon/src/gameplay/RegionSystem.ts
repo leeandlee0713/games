@@ -583,7 +583,7 @@ export class RegionSystem {
     const town = this.townAt(ctx.player.actor.pos.x, ctx.player.actor.pos.z);
     if (town) {
       // 고을 안: 큰 고을일수록 붐빔
-      const base = Math.min(110, 30 + town.hub.r * 0.32);
+      const base = Math.min(150, 40 + town.hub.r * 0.42);
       return Math.round(base * (night ? 0.2 : 1) * ctx.seasons.popMul);
     }
     const base = Math.min(24, 6 + Math.floor(pts / 5));

@@ -29,6 +29,7 @@ import type { IHud } from '../ui/HudTypes';
 import type { DisguiseSystem } from '../gameplay/DisguiseSystem';
 import type { EconomySystem } from '../gameplay/EconomySystem';
 import type { InteriorSystem } from '../gameplay/InteriorSystem';
+import type { MerchantTrade } from '../gameplay/MerchantTrade';
 import type { PrisonSystem } from '../gameplay/PrisonSystem';
 import type { MarketSpawner } from '../world/MarketSpawner';
 import type { VehicleSystem } from '../gameplay/VehicleSystem';
@@ -61,6 +62,7 @@ export interface GameContext {
   economy: EconomySystem;
   prison: PrisonSystem;
   interiors: InteriorSystem;
+  merchants: MerchantTrade;
   market: MarketSpawner;
   vehicles: VehicleSystem;
   // M3

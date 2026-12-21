@@ -357,7 +357,7 @@ export class NPCScheduler {
       const d = Math.hypot(c.x - p.x, c.z - p.z);
       if (d < 22 || d > radius) continue;
       // 플레이어 가까이(110m 안) 우선 — 먼 곳은 일부만
-      if (d > 110 && !rng.chance(0.3)) continue;
+      if (d > 95 && !rng.chance(0.25)) continue;
       // 화면 안에선 집 문간에서 나오는 사람만 (허공에서 튀어나오지 않게)
       if (d < 90 && !(useDoor && d > 28) && !(onRoad && d > 60) && this.onScreen(_v.set(c.x, ctx.terrain.heightAt(c.x, c.z) + 1, c.z))) continue;
       if (!ctx.nav.walkable(c.x, c.z)) continue;
@@ -399,7 +399,8 @@ export class NPCScheduler {
         for (let i = 0; i < r.points.length - 1; i++) {
           const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];
           const q = pointSegDist(qx, qz, ax, az, bx, bz);
-          const score = q.d - r.width;
+          // 넓은 길일수록 사람이 몰림
+          const score = q.d - r.width * 1.6;
           if (score < bd) {
             bd = score;
             best = { x: ax + (bx - ax) * q.t, z: az + (bz - az) * q.t, w: r.width };

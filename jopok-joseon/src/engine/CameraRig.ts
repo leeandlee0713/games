@@ -12,7 +12,7 @@ export class CameraRig {
   maxDist = 14;
   aimBlend = 0;
   currentDist = 6.4;
-  /** 마우스 시점 (휠 클릭으로 켜고 끔). 꺼져 있으면 이동 방향을 따라 카메라가 돎 */
+  /** 마우스 시점 (좌클릭으로 켜고 끔). 꺼져 있으면 이동 방향을 따라 카메라가 돎 */
   freeLook = false;
   /** 1인칭 */
   firstPerson = false;

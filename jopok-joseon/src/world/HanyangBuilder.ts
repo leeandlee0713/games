@@ -44,6 +44,7 @@ const INST_CELL = 160;
 /** 이 거리보다 멀면 소품을 그리지 않음 (0 = 늘 그림). 나무·큰 것은 멀리서도 보임 */
 function instFar(assetId: string, he: number[]): number {
   if (assetId.startsWith('tree_')) return 0;
+  if (assetId === 'prop_gaga') return 280;
   const size = Math.max(he[0], he[1], he[2]);
   return size > 1.4 ? 260 : size > 0.7 ? 200 : 150;
 }
@@ -90,6 +91,7 @@ export class HanyangBuilder {
       ['난전 좌판을 펴는 중', () => this.buildStalls()],
       ['나루와 소품을 놓는 중', () => this.buildProps()],
       ['저잣거리에 짐과 간판을 늘어놓는 중', () => this.buildStreetLife()],
+      ['강가에 버드나무를 심는 중', () => this.buildRiverside()],
       ['한양을 마무리하는 중', () => this.finalize()],
     ];
     for (let i = 0; i < steps.length; i++) {
@@ -158,7 +160,7 @@ export class HanyangBuilder {
       for (const d of ud.doors ?? []) {
         if (d.kind === 'gate') continue;
         const [wx, wz] = localToWorld(d.x, d.z, x, z, yaw);
-        (opts.homes !== false ? this.world.doors : this.world.extraDoors).push({ x: wx, z: wz, yaw: yaw + d.yaw, asset: assetId, kind: d.kind });
+        (opts.homes !== false ? this.world.doors : this.world.extraDoors).push({ x: wx, z: wz, yaw: yaw + d.yaw, asset: assetId, kind: d.kind, b: { x, z, yaw, w: fp[0], d: fp[1] } });
       }
     }
     for (const l of ud.lights ?? []) {
@@ -270,11 +272,16 @@ export class HanyangBuilder {
         const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];
         const len = Math.hypot(bx - ax, bz - az);
         const px = -(bz - az) / len, pz = (bx - ax) / len;
-        for (let d = 6; d < len; d += 14) {
+        // 큰길은 더 촘촘히, 길 가운데 쪽에도 (오가는 사람으로 길이 차도록)
+        const wide = r.width >= 18;
+        const offs = wide ? [r.width / 2 - 1.5, r.width / 2 - 7, r.width * 0.12] : [r.width / 2 - 1.5];
+        for (let d = 6; d < len; d += wide ? 6 : 14) {
           for (const side of [-1, 1]) {
-            const off = (r.width / 2 - 1.5) * side;
-            const x = ax + ((bx - ax) * d) / len + px * off, z = az + ((bz - az) * d) / len + pz * off;
-            if (!t.inStreamChannel(x, z)) this.world.wanderPoints.push({ x, z });
+            for (const o of offs) {
+              const off = o * side;
+              const x = ax + ((bx - ax) * d) / len + px * off, z = az + ((bz - az) * d) / len + pz * off;
+              if (!t.inStreamChannel(x, z)) this.world.wanderPoints.push({ x, z });
+            }
           }
         }
       }
@@ -714,6 +721,41 @@ export class HanyangBuilder {
       this.nav.markOBB(x, z, 1.0, 1.0, 0, 0.2, 1);
     }
     if (this.isFree([x0 + 1, z0 + 1, x0 + 7, z0 + 6], 0)) this.place('bldg_shed', x0 + 4, z0 + 4, 0, { w: 4.5, d: 3.2 });
+    // 밭이랑: 두둑마다 작물 줄 (구역마다 작물이 다름)
+    const mb = new MeshBuilder({ seed: b.seed });
+    const crops = ['#6f8f3a', '#8aa64a', '#5f7f32', '#a3b85a', '#7d9a44'];
+    const plotW = 36;
+    for (let px = x0 + 3; px < x1 - 3; px += plotW) {
+      const pw = Math.min(plotW - 2, x1 - 3 - px);
+      const crop = crops[rng.int(0, crops.length - 1)];
+      const bare = rng.chance(0.18);
+      for (let z = z0 + 3; z < z1 - 3; z += 2.1) {
+        for (let sx = px; sx < px + pw - 0.5; sx += 12) {
+          const sw = Math.min(12, px + pw - sx);
+          const cx = sx + sw / 2;
+          if (!this.isFree([cx - sw / 2, z - 0.6, cx + sw / 2, z + 0.6], 0) || this.isStreet(cx, z)) continue;
+          const y = this.world.surfaceY(cx, z, 5);
+          mb.box(sw, 0.12, 1.7, T(cx, y + 0.0, z), { color: '#6e5236', noise: 0.1 });
+          if (!bare) for (let k = sx + 0.8; k < sx + sw - 0.6; k += 2.2) mb.box(1.5, 0.16, 0.38, T(k + 0.75, y + 0.13, z), { color: crop, noise: 0.22 });
+        }
+      }
+    }
+    this.customMesh(mb);
+  }
+
+  /** 성 밖 강가: 버드나무 줄과 빨래터 돌 */
+  private buildRiverside(): void {
+    const rv = this.map.terrain.river;
+    if (!rv) return;
+    const rng = new Rng(777);
+    const H = this.map.terrain.size / 2;
+    for (let x = -H + 20; x < H - 20; x += rng.range(11, 17)) {
+      const z = rv.bankZ - rng.range(9, 15);
+      if (!this.isFree([x - 1.5, z - 1.5, x + 1.5, z + 1.5], 0) || this.isStreet(x, z) || !this.nav.walkable(x, z)) continue;
+      this.addInstance('tree_willow', x, z, rng.range(0, 6.28), { scale: rng.range(0.8, 1.15) });
+      this.nav.markOBB(x, z, 0.5, 0.5, 0, 0.2, 1);
+      if (rng.chance(0.25)) this.addInstance('prop_rock', x + rng.range(2, 4), rv.bankZ - rng.range(3, 5), rng.range(0, 6.28), { scale: rng.range(0.5, 0.8), collide: false });
+    }
   }
 
   /** 블록 안 셀을 집터로 나눠 채움 */
@@ -939,6 +981,72 @@ export class HanyangBuilder {
         if (!okSpot(x, z, 'jongno', 3)) continue;
         this.addStall(x, z, flip ? 0 : Math.PI, 0.7);
         placed.push([x, z]);
+      }
+    }
+
+    // 1b) 가가: 큰길 양쪽 행랑 앞에 덧대어 지은 임시 점방, 그 안쪽 길바닥엔 멍석 난전
+    const alleyNear = (x: number, z: number, pad: number): boolean => {
+      for (const a of this.map.alleys) {
+        for (let i = 0; i < a.points.length - 1; i++) {
+          const [ax, az] = a.points[i], [bx, bz] = a.points[i + 1];
+          if (pointSegDist(x, z, ax, az, bx, bz).d < a.width / 2 + pad) return true;
+        }
+      }
+      return false;
+    };
+    let gk = 0, mk = 0;
+    for (const id of ['jongno', 'namdaemunno']) {
+      const r = roads.find((q) => q.id === id);
+      if (!r) continue;
+      for (let i = 0; i < r.points.length - 1; i++) {
+        const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];
+        const len = Math.hypot(bx - ax, bz - az);
+        const ux = (bx - ax) / len, uz = (bz - az) / len;
+        const nx = uz, nz = -ux;
+        for (const side of [-1, 1]) {
+          const face = Math.atan2(-nx * side, -nz * side);
+          // 가가 줄
+          let d = 6;
+          while (d < len - 6) {
+            const off = r.width / 2 - 1.45;
+            const x = ax + ux * d + nx * off * side, z = az + uz * d + nz * off * side;
+            const ok =
+              this.nav.walkable(x, z) && !t.inStreamChannel(x, z) && !atCrossing(x, z, r.id) && !alleyNear(x, z, 3) &&
+              !near(x, z, 3.5, this.world.doors) && !near(x, z, 3.4, stalls) && !near(x, z, 4.4, placed);
+            if (!ok || !rng.chance(0.72)) {
+              d += 2.5;
+              continue;
+            }
+            const y = this.world.surfaceY(x, z, 5);
+            this.addInstance(`prop_gaga@${gk % 8}`, x, z, face, { collide: false, y });
+            const base = new THREE.Vector3(x, y, z);
+            this.physics.addBoxLocal(base, face, [0, 0.42, 0.62], [1.75, 0.42, 0.48], undefined, G.STATIC, 'gaga');
+            this.physics.addBoxLocal(base, face, [0, 1.25, -1.17], [1.95, 1.25, 0.08], undefined, G.STATIC, 'gaga');
+            for (const a of [-1, 1]) this.physics.addBoxLocal(base, face, [a * 1.85, 0.9, -0.55], [0.06, 0.9, 0.62], undefined, G.STATIC, 'gaga');
+            this.nav.markOBB(x, z, 2.0, 1.3, face, 0.2, 1);
+            const [fx, fz] = localToWorld(0, 1.9, x, z, face);
+            const [mx, mz] = localToWorld(0, -0.45, x, z, face);
+            this.world.stalls.push({ x: fx, z: fz, yaw: face, mx, mz, propId: -1, merchant: rng.chance(0.75) });
+            placed.push([x, z], [x + ux * 1.8, z + uz * 1.8], [x - ux * 1.8, z - uz * 1.8]);
+            gk++;
+            d += 4.3 + rng.range(0.3, 2.6);
+          }
+          // 멍석 난전 줄 (가가 앞으로 길 안쪽)
+          for (let dd = 8; dd < len - 8; dd += rng.range(7, 12)) {
+            if (!rng.chance(0.5)) continue;
+            const off = r.width / 2 - 5.4;
+            if (off < 4) break;
+            const x = ax + ux * dd + nx * off * side, z = az + uz * dd + nz * off * side;
+            if (!this.nav.walkable(x, z) || t.inStreamChannel(x, z) || atCrossing(x, z, r.id) || near(x, z, 3.2, stalls) || near(x, z, 3.0, placed)) continue;
+            this.addInstance(`prop_mat_goods@${mk % 8}`, x, z, face + rng.range(-0.15, 0.15), { collide: false });
+            const [fx, fz] = localToWorld(0, 1.6, x, z, face);
+            const [mx, mz] = localToWorld(0, -1.05, x, z, face);
+            this.world.stalls.push({ x: fx, z: fz, yaw: face, mx, mz, propId: -1, merchant: rng.chance(0.7) });
+            this.nav.setFlagOBB(x, z, 1.2, 1.0, face, NF.MARKET);
+            placed.push([x, z]);
+            mk++;
+          }
+        }
       }
     }
 

@@ -108,7 +108,7 @@ export class Placer {
       for (const d of ud.doors ?? []) {
         if (d.kind === 'gate') continue;
         const [wx, wz] = localToWorld(d.x, d.z, x, z, yaw);
-        this.doors.push({ x: wx, z: wz, yaw: yaw + d.yaw, asset: assetId, kind: d.kind });
+        this.doors.push({ x: wx, z: wz, yaw: yaw + d.yaw, asset: assetId, kind: d.kind, b: { x, z, yaw, w: fp[0], d: fp[1] } });
       }
     }
     for (const l of ud.lights ?? []) {

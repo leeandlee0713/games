@@ -2364,11 +2364,11 @@
  "population": {
   "radius": 175,
   "byPhase": {
-   "dawn": 70,
-   "day": 220,
-   "dusk": 140,
-   "evening": 50,
-   "curfew": 12
+   "dawn": 100,
+   "day": 330,
+   "dusk": 210,
+   "evening": 72,
+   "curfew": 14
   }
  },
  "spawnWeights": {

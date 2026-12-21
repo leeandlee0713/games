@@ -79,6 +79,94 @@ function pStall(ctx: Ctx, M: M4): PropOut {
   return { footprint: [2.2, 1.2], height: 2.0 };
 }
 
+/** 가가(假家): 시전 행랑 앞에 덧대어 지은 임시 점방. 뒤가 높은 외쪽 짚 지붕, 앞쪽 물건 판, 상인은 판 뒤에 섬 */
+function pGaga(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const wood = WOOD();
+  const straw = pal('thatch', '#c2a160');
+  const W = 3.8, backZ = -1.15, frontZ = 1.15, hB = 2.55, hF = 1.95;
+  for (const a of [-1, 1]) {
+    S.boxUp(0.09, hB, 0.09, mul(M, T(a * (W / 2 - 0.05), 0, backZ)), { color: shade(wood, 0.9) });
+    S.boxUp(0.08, hF, 0.08, mul(M, T(a * (W / 2 - 0.05), 0, frontZ)), { color: wood });
+    S.boxUp(0.04, 1.5, 1.1, mul(M, T(a * (W / 2 - 0.05), 0.15, backZ + 0.6)), { color: shade(straw, 0.8), noise: 0.1 });
+  }
+  // 외쪽 지붕
+  const len = Math.hypot(frontZ - backZ + 0.5, hB - hF);
+  const tilt = Math.atan2(hB - hF, frontZ - backZ + 0.5);
+  S.box(W + 0.4, 0.14, len, mul(M, T(0, (hB + hF) / 2 + 0.07, (backZ + frontZ) / 2 + 0.1, tilt, 0, 0)), { color: shade(straw, 0.9 + r.next() * 0.15), noise: 0.12 });
+  S.box(W + 0.2, 0.06, 0.08, mul(M, T(0, hF - 0.03, frontZ)), { color: shade(wood, 0.85) });
+  // 뒷벽 발
+  S.boxUp(W - 0.1, hB - 0.2, 0.05, mul(M, T(0, 0.1, backZ - 0.02)), { color: shade(straw, 0.75 + r.next() * 0.1), noise: 0.1 });
+  // 물건 판
+  const cz = 0.62, ty = 0.72;
+  S.boxUp(W - 0.3, 0.06, 0.9, mul(M, T(0, ty, cz)), { color: shade(wood, 1.15), noise: 0.05 });
+  for (const a of [-1, 1]) for (const b of [-1, 1]) S.boxUp(0.07, ty, 0.07, mul(M, T(a * (W / 2 - 0.25), 0, cz + b * 0.38)), { color: wood });
+  S.boxUp(W - 0.35, 0.5, 0.04, mul(M, T(0, 0.15, cz + 0.42)), { color: shade(wood, 0.8) });
+  const top = ty + 0.06;
+  const kind = r.pick(['shoes', 'pottery', 'cloth', 'baskets', 'fish', 'grain', 'brass']);
+  const xs = (n: number): number[] => Array.from({ length: n }, (_, i) => -W / 2 + 0.45 + ((W - 0.9) * i) / Math.max(1, n - 1));
+  if (kind === 'shoes') {
+    for (const x of xs(8)) for (const k of [0, 1]) S.boxUp(0.11, 0.07, 0.26, mul(M, T(x + k * 0.13, top, cz - 0.1 + (x % 2 ? 0.2 : 0), 0, 0.1, 0)), { color: shade('#c8ac6a', 0.85 + r.next() * 0.2), noise: 0.1 });
+    for (const x of xs(5)) S.boxUp(0.12, 0.08, 0.28, mul(M, T(x, hF - 0.45, frontZ - 0.1)), { color: '#b89a5a' });
+  } else if (kind === 'pottery') {
+    for (const x of xs(6)) {
+      const h = 0.2 + r.next() * 0.22;
+      S.add(jarGeo(h, h * 0.5, 7, true), mul(M, T(x, top, cz + (r.next() - 0.5) * 0.3)), { color: shade(r.pick(['#6b4428', '#8a5a3a', '#4a3020']), 0.85 + r.next() * 0.3), noise: 0.04 });
+    }
+  } else if (kind === 'cloth') {
+    const cols = [pal('indigo', '#25405c'), '#8b2f2f', '#e5dcc2', pal('dancheongGreen', '#3d6b5a'), '#c9a227', '#f0ead8'];
+    for (const x of xs(5)) for (let k = 0; k < 3; k++) S.boxUp(0.55, 0.08, 0.6, mul(M, T(x, top + k * 0.08, cz)), { color: r.pick(cols), noise: 0.03 });
+    for (const x of xs(4)) S.boxUp(0.5, 0.9, 0.02, mul(M, T(x, hF - 1.05, frontZ - 0.05)), { color: r.pick(cols) });
+  } else if (kind === 'baskets') {
+    for (const x of xs(5)) S.cylinder(0.26, 0.18, 0.16, 9, mul(M, T(x, top + 0.08, cz)), { color: shade(straw, 0.85 + r.next() * 0.25), noise: 0.12 }, true);
+    for (const x of xs(4)) S.cylinder(0.22, 0.22, 0.04, 9, mul(M, T(x, hF - 0.6, frontZ - 0.05, Math.PI / 2, 0, 0)), { color: shade(straw, 0.9) }, true);
+  } else if (kind === 'fish') {
+    for (const x of xs(7)) S.box(0.08, 0.03, 0.4, mul(M, T(x, top + 0.02, cz, 0, (r.next() - 0.5) * 0.4, 0)), { color: '#8d8a7e', noise: 0.06 });
+    for (const x of xs(6)) for (let k = 0; k < 4; k++) S.box(0.07, 0.22, 0.03, mul(M, T(x, hF - 0.35 - k * 0.24, frontZ - 0.08)), { color: shade('#9a8a6a', 0.8 + r.next() * 0.3) });
+  } else if (kind === 'grain') {
+    for (const x of xs(4)) {
+      S.cylinder(0.3, 0.26, 0.32, 9, mul(M, T(x, top + 0.16, cz)), { color: '#b8995a', noise: 0.12 }, true);
+      S.sphere(0.27, 7, 4, mul(M, T(x, top + 0.32, cz, 0, 0, 0, 1, 0.35, 1)), { color: r.pick(['#e8dcb0', '#c9a04a', '#7a5a3a', '#d8c070']), noise: 0.15 });
+    }
+  } else {
+    for (const x of xs(6)) S.cylinder(0.16, 0.1, 0.09, 10, mul(M, T(x, top + 0.045, cz + (r.next() - 0.5) * 0.25)), { color: shade('#c9a24a', 0.85 + r.next() * 0.25) }, true);
+    for (const x of xs(3)) S.cylinder(0.22, 0.2, 0.05, 12, mul(M, T(x, top + 0.18, cz - 0.15, 0.5, 0, 0)), { color: '#b8903a' }, true);
+  }
+  // 상인 걸상
+  S.boxUp(0.5, 0.36, 0.32, mul(M, T(r.next() < 0.5 ? -0.9 : 0.9, 0, -0.55)), { color: shade(wood, 0.95) });
+  return { footprint: [W + 0.4, 2.6], height: hB };
+}
+
+/** 멍석 난전: 길바닥에 멍석을 깔고 물건을 늘어놓음 */
+function pMatGoods(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const straw = pal('thatch', '#c2a160');
+  S.boxUp(2.1, 0.03, 1.5, M, { color: shade(straw, 0.88 + r.next() * 0.12), noise: 0.12 });
+  const kind = r.pick(['veg', 'pottery', 'shoes', 'fruit', 'wood']);
+  for (let i = 0; i < 7; i++) {
+    const x = -0.8 + (i % 4) * 0.52 + (r.next() - 0.5) * 0.1;
+    const z = i < 4 ? -0.3 : 0.25;
+    if (kind === 'veg') S.sphere(0.14, 6, 4, mul(M, T(x, 0.14, z, 0, r.next() * 3, 0, 1, 0.85, 1)), { color: shade(r.pick(['#7fa04a', '#9ab85a', '#e8e0c8']), 0.9 + r.next() * 0.2), noise: 0.08 });
+    else if (kind === 'pottery') {
+      const h = 0.18 + r.next() * 0.2;
+      S.add(jarGeo(h, h * 0.5, 7, true), mul(M, T(x, 0.03, z)), { color: shade('#6b4428', 0.8 + r.next() * 0.35), noise: 0.04 });
+    } else if (kind === 'shoes') {
+      S.boxUp(0.11, 0.07, 0.26, mul(M, T(x, 0.03, z)), { color: shade('#c8ac6a', 0.85 + r.next() * 0.2), noise: 0.1 });
+      S.boxUp(0.11, 0.07, 0.26, mul(M, T(x + 0.14, 0.03, z)), { color: shade('#c8ac6a', 0.85 + r.next() * 0.2), noise: 0.1 });
+    } else if (kind === 'fruit') S.sphere(0.1, 6, 4, mul(M, T(x, 0.12, z)), { color: r.pick(['#d8701a', '#c8402a', '#e0a030']), noise: 0.08 });
+    else S.cylinder(0.05, 0.05, 0.9, 5, mul(M, T(x, 0.08 + (i % 2) * 0.1, z, 0, 0, Math.PI / 2)), { color: shade('#6e4a2a', 0.8 + r.next() * 0.3), noise: 0.1 });
+  }
+  // 지게
+  if (r.next() < 0.6) {
+    S.box(0.06, 1.4, 0.06, mul(M, T(0.85, 0.7, 0.75, -0.25, 0, 0.05)), { color: WOOD() });
+    S.box(0.06, 1.4, 0.06, mul(M, T(1.2, 0.7, 0.75, -0.25, 0, -0.05)), { color: WOOD() });
+    S.box(0.45, 0.05, 0.05, mul(M, T(1.02, 0.6, 0.7)), { color: WOOD() });
+  }
+  return { footprint: [2.2, 1.6], height: 0.4 };
+}
+
 function pJar(ctx: Ctx, M: M4): PropOut {
   const h = 0.72 + ctx.rng.next() * 0.08;
   ctx.std.add(jarGeo(h, 0.29, 9), M, { color: shade('#5a3a22', 0.9 + ctx.rng.next() * 0.2), noise: 0.03, shadeBottom: 0.2 });
@@ -1495,6 +1583,8 @@ export function buildProp(entry: AssetManifestEntry, params: AssetParams): THREE
   let out: PropOut;
   switch (kind) {
     case 'stall': out = pStall(ctx, M); break;
+    case 'gaga': out = pGaga(ctx, M); break;
+    case 'mat_goods': out = pMatGoods(ctx, M); break;
     case 'jar': out = pJar(ctx, M); break;
     case 'jangdok': out = pJangdok(ctx, M); break;
     case 'haystack': out = pHaystack(ctx, M); break;

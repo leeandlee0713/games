@@ -100,14 +100,15 @@ export class Input {
     if (e.button === 1) e.preventDefault();
     if (!this.mouse[e.button]) this.mousePressed[e.button] = true;
     this.mouse[e.button] = true;
-    if (!this.locked) this.dragging = true;
+    // 포인터 락이 없을 때: 휠 단추(조준) 누르는 동안, 또는 락 미지원이면 끌어서 시점 조작
+    if (!this.locked && (this.dragLook || e.button === 1)) this.dragging = true;
   };
 
   private onMouseUp = (e: MouseEvent): void => {
     if (e.button > 2) return;
     if (this.mouse[e.button]) this.mouseReleased[e.button] = true;
     this.mouse[e.button] = false;
-    if (!this.mouse[0] && !this.mouse[2]) this.dragging = false;
+    if (!this.mouse[0] && !this.mouse[1] && !this.mouse[2]) this.dragging = false;
   };
 
   private onMouseMove = (e: MouseEvent): void => {

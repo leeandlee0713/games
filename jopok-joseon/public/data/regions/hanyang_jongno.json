@@ -1256,6 +1256,7 @@
    "laneWidth": 3,
    "seed": 93
   },
+  { "id": "K3", "rect": [250, 160, 340, 250], "style": "hillside", "laneX": 30, "laneZ": 30, "laneWidth": 3, "seed": 108 },
   {
    "id": "I4",
    "rect": [
@@ -1355,7 +1356,8 @@
    "laneZ": 40,
    "laneWidth": 3,
    "seed": 88
-  }
+  },
+  { "id": "K2", "rect": [308, 358, 480, 410], "style": "field", "laneX": 40, "laneZ": 30, "laneWidth": 2, "seed": 107 }
  ],
  "compounds": [
   {

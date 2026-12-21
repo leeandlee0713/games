@@ -91,10 +91,15 @@ export interface Door {
   /** 이 문이 달린 건물 에셋 (실내 종류를 정함) */
   asset?: string;
   kind?: string;
+  /** 건물 가운데·방향·바닥 크기 (실내 방 크기를 맞춤) */
+  b?: { x: number; z: number; yaw: number; w: number; d: number };
 }
 
-/** 실내 바닥 (NPC 가 지형 대신 이 높이에 섬) */
+/** 실내 바닥 (NPC 가 지형 대신 이 높이에 섬). 방 기준점(ox,oz,yaw)에서 본 사각형 */
 export interface InteriorFloor {
+  ox: number;
+  oz: number;
+  yaw: number;
   x0: number;
   z0: number;
   x1: number;
@@ -153,11 +158,19 @@ export class HanyangWorld {
   /** 다리 위면 다리 상판, 아니면 지형 높이 */
   /** 집 출입(NPC 귀가)에는 쓰지 않고 실내 출입에만 쓰는 문 */
   readonly extraDoors: Door[] = [];
-  interiorFloor: InteriorFloor | null = null;
+  interiorFloors: InteriorFloor[] = [];
 
   surfaceY(x: number, z: number, yHint = 0): number {
-    const f = this.interiorFloor;
-    if (f && x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 && yHint > f.y - 1.6) return f.y;
+    if (this.interiorFloors.length) {
+      let best = -Infinity;
+      for (const f of this.interiorFloors) {
+        if (yHint < f.y - 1.6) continue;
+        const dx = x - f.ox, dz = z - f.oz, c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+        const lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (lx >= f.x0 && lx <= f.x1 && lz >= f.z0 && lz <= f.z1 && f.y > best) best = f.y;
+      }
+      if (best > -Infinity) return best;
+    }
     for (const b of this.bridges) {
       if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && yHint > b.y - 1.6) return b.y;
     }

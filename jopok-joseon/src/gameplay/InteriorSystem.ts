@@ -5,38 +5,42 @@ import type { InteractOffer } from './PlayerController';
 import type { NPC } from '../ai/NPC';
 import type { RigLocomotion } from '../engine/assets/IAssetProvider';
 import { G } from '../engine/PhysicsWorld';
-import { formatMoney, localToWorld } from '../core/MathUtil';
+import { clamp, formatMoney, localToWorld } from '../core/MathUtil';
 import { rng } from '../core/Random';
 import { openJumak } from './Interaction';
 
 /**
- * 건물 실내: 문 앞에서 E 로 들어가면 그 건물 위 높은 곳에 방 하나를 지어 옮겨 놓음.
- * 지도 위 자리(x,z)는 그 건물 그대로라 미니맵·고을·추격은 바깥과 이어짐.
- * 방은 하나만 두고, 나가면 허묾.
+ * 건물 실내: 문 앞에서 E 로 들어가면 그 건물 위 높은 곳에 건물 크기에 맞춘 방(여러 칸)을 지어 옮겨 놓음.
+ * 지도 위 자리(x,z)는 그 건물 그대로라 미니맵·고을·추격은 바깥과 이어짐. 방은 하나만 두고 나가면 허묾.
+ *
+ * 방 좌표: 앞벽 가운데가 원점, x 는 오른쪽(+), z 는 문 쪽 0 에서 안쪽(−)으로 −D 까지. 문은 (dX, 0).
  */
 export type InteriorKind = 'choga' | 'giwa' | 'shop' | 'jumak' | 'office' | 'warehouse' | 'gibang';
 
 interface RoomDef {
   label: string;
-  w: number;
-  d: number;
   h: number;
+  maxW: number;
+  maxD: number;
   floor: string;
   wall: string;
-  owner: string[];
-  pose: RigLocomotion;
-  /** 밤(해시~묘시)에도 주인이 깨어 있나 */
+  /** 밤(해시~인시)에도 깨어 있나 */
   nightOwner: boolean;
 }
 
 const ROOMS: Record<InteriorKind, RoomDef> = {
-  choga: { label: '초가', w: 6.6, d: 5.6, h: 2.7, floor: '#c39a52', wall: '#e4d8bd', owner: ['sangmin_m', 'sangmin_f'], pose: 'sit_ground', nightOwner: false },
-  giwa: { label: '기와집', w: 9.0, d: 6.6, h: 3.2, floor: '#c9a35a', wall: '#ece4d0', owner: ['yangban', 'yangban_f'], pose: 'sit_ground', nightOwner: false },
-  shop: { label: '가게', w: 7.6, d: 6.0, h: 3.0, floor: '#8e6236', wall: '#d9caa8', owner: ['merchant'], pose: 'rest_front', nightOwner: false },
-  jumak: { label: '주막', w: 9.0, d: 7.0, h: 3.0, floor: '#8a7357', wall: '#c9b08a', owner: ['sangmin_f'], pose: 'rest_hips', nightOwner: true },
-  office: { label: '관아', w: 12.0, d: 8.0, h: 4.2, floor: '#7d5630', wall: '#e8dfca', owner: ['saryeong'], pose: 'rest_behind', nightOwner: true },
-  warehouse: { label: '곳간', w: 10.0, d: 7.0, h: 3.4, floor: '#7e6a52', wall: '#a8916e', owner: ['nobi'], pose: 'squat', nightOwner: false },
-  gibang: { label: '기방', w: 9.0, d: 6.0, h: 3.0, floor: '#c9a35a', wall: '#efe6d2', owner: ['yangban_f'], pose: 'sit_ground', nightOwner: true },
+  choga: { label: '초가', h: 2.7, maxW: 9, maxD: 5.2, floor: '#c39a52', wall: '#e4d8bd', nightOwner: false },
+  giwa: { label: '기와집', h: 3.2, maxW: 14.5, maxD: 7.4, floor: '#c9a35a', wall: '#ece4d0', nightOwner: false },
+  shop: { label: '가게', h: 3.0, maxW: 8, maxD: 8.2, floor: '#8e6236', wall: '#d9caa8', nightOwner: false },
+  jumak: { label: '주막', h: 3.0, maxW: 12, maxD: 8.4, floor: '#8a7357', wall: '#c9b08a', nightOwner: true },
+  office: { label: '관아', h: 4.2, maxW: 19, maxD: 9.2, floor: '#7d5630', wall: '#e8dfca', nightOwner: true },
+  warehouse: { label: '곳간', h: 3.4, maxW: 12, maxD: 9.2, floor: '#7e6a52', wall: '#a8916e', nightOwner: false },
+  gibang: { label: '기방', h: 3.0, maxW: 10, maxD: 7, floor: '#c9a35a', wall: '#efe6d2', nightOwner: true },
+};
+
+const C = {
+  wood: '#5b3b20', woodDark: '#4a2a18', woodMid: '#6b4423', woodLight: '#7d5230', maru: '#9a6a3a', ondol: '#c39a52',
+  earth: '#8a7357', paper: '#f3ecd6', brass: '#b08d3c', quiltR: '#9b3b3b', quiltB: '#34557d', cotton: '#d8c79c', white: '#e8e1cf',
 };
 
 /** 들어갈 수 없는 건물 (문만 달린 장식·굴 입구 등) */
@@ -54,15 +58,25 @@ export function interiorKindOf(d: Door): InteriorKind | null {
   return 'choga';
 }
 
+type PromptT = { text: string; detail?: string; disabled?: boolean };
+
 interface Spot {
   lx: number;
   lz: number;
   r: number;
-  prompt: () => { text: string; detail?: string; disabled?: boolean };
+  prompt: () => PromptT;
   run: () => void;
 }
 
 type Collider = ReturnType<GameContext['physics']['addBox']>;
+
+type Role = 'owner' | 'wife' | 'servant' | 'guest' | 'clerk' | 'guard' | 'gisaeng' | 'apprentice';
+
+/** 집안 사람 */
+interface Member {
+  npc: NPC;
+  role: Role;
+}
 
 interface Room {
   door: Door;
@@ -70,15 +84,26 @@ interface Room {
   def: RoomDef;
   key: string;
   name: string;
+  /** 방 원점(앞벽 가운데)과 방향 */
+  ox: number;
+  oz: number;
+  yaw: number;
+  W: number;
+  D: number;
+  dX: number;
   root: THREE.Group;
   colliders: Collider[];
   spots: Spot[];
-  owner: NPC | null;
-  ownerAwake: boolean;
+  members: Member[];
+  awake: boolean;
+  night: boolean;
   floorY: number;
   windows: THREE.MeshStandardMaterial[];
-  lights: THREE.PointLight[];
   stormT: number;
+  /** 주인이 숨겨 주기로 함 */
+  sheltered: boolean;
+  /** 잠든 사람이 누운 자리 (훔칠 때 깰 확률) */
+  sleepers: [number, number][];
 }
 
 const ROOM_LIFT = 240;
@@ -95,40 +120,49 @@ function mat(color: string, emissive?: string, rough = 0.88): THREE.MeshStandard
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
 
-const TALK: Record<InteriorKind, { day: string[]; night: string[] }> = {
-  choga: {
-    day: ['"보리밥이라도 드시고 가시려오?"', '"요새 쌀값이 금값이라 살기가 팍팍하오."', '"우리 집 양반은 장에 나갔소."', '"포졸들이 골목을 들쑤시고 다녀서 무섭다오."'],
+const TALK: Record<Role, { day: string[]; night: string[] }> = {
+  owner: {
+    day: ['"보리밥이라도 드시고 가시려오?"', '"요새 쌀값이 금값이라 살기가 팍팍하오."', '"포졸들이 골목을 들쑤시고 다녀서 무섭다오."', '"과거가 머지않았는데 글이 손에 잡히질 않는구나."', '"요즘 장안에 왈자들이 설쳐서 큰일이로다."'],
     night: ['"이 밤중에 뉘시오?"', '"통금인데 어쩌자고 돌아다니시오."'],
   },
-  giwa: {
-    day: ['"어디서 온 뉘시기에 남의 사랑채에 함부로 드는가."', '"요즘 장안에 왈자들이 설쳐서 큰일이로다."', '"과거가 머지않았는데 글이 손에 잡히질 않는구나."', '"우리 집 청지기가 곧 올 터이니 용건이나 말하게."'],
-    night: ['"이 야심한 밤에 무슨 일인가."'],
+  wife: {
+    day: ['"바깥양반은 사랑에 계시오."', '"안방에 함부로 드시면 아니 되오."', '"오늘 장 담그는 날이라 바쁘오."'],
+    night: ['"쉿, 아이들 깨겠소."'],
   },
-  shop: {
-    day: ['"구경하고 가시오. 값은 흥정하기 나름이오."', '"요새 송상 물건이 많이 들어왔소."', '"외상은 사절이오."'],
-    night: ['"문 닫았소. 내일 오시오."'],
-  },
-  jumak: {
-    day: ['"국밥 한 그릇 하고 가시오!"', '"저 구석 손님은 사흘째 외상이라오."', '"보부상들이 어젯밤 이 고개에 도적이 났다 합디다."'],
-    night: ['"늦었어도 탁주는 있소."', '"방은 없어도 평상은 비었소."'],
-  },
-  office: {
-    day: ['"무슨 일로 관아에 들었느냐."', '"사또께서는 지금 송사를 듣고 계시다."', '"억울한 일이 있으면 아뢰어라."'],
-    night: ['"밤에는 숙직 사령뿐이다. 날 밝거든 오너라."'],
-  },
-  warehouse: {
-    day: ['"주인 나리 곳간이오. 함부로 손대면 경을 치오."', '"쌀가마 세다가 날 새겠소."'],
+  servant: {
+    day: ['"쇤네는 시키는 일만 하옵니다."', '"나으리께서 곳간 열쇠는 늘 허리에 차고 계시지요."', '"물 길어 오다 다리가 다 붓겠소."'],
     night: ['"…누구요?"'],
   },
-  gibang: {
+  guest: {
+    day: ['"이 고개 너머에 도적 떼가 나온답디다."', '"송파장 날이면 장꾼이 구름같이 몰리오."', '"어제 개성 송상이 큰 거래를 텄다더군."', '"역참 말을 빌리면 평양도 사흘이면 가오."', '"관아 곳간이 털렸다는 소문이 돌더이다."'],
+    night: ['"한잔 더 하시려오?"', '"내일 새벽같이 길을 떠야 하오."'],
+  },
+  clerk: {
+    day: ['"사또께서 송사를 듣고 계시다."', '"억울한 일이 있으면 아뢰어라."', '"속전을 바치면 죄를 덜어 주기도 한다."'],
+    night: ['"밤에는 숙직뿐이다. 날 밝거든 오너라."'],
+  },
+  guard: { day: ['"함부로 기웃거리지 마라."'], night: ['"수상한 자로구나."'] },
+  gisaeng: {
     day: ['"나으리, 한 곡조 들려 드릴까요?"', '"오늘은 별감 나리들이 오신다 하였사옵니다."'],
     night: ['"밤이 깊었사옵니다. 술상을 내올까요?"'],
   },
+  apprentice: { day: ['"주인 어른은 앞에 계시오."', '"창고 물건 세느라 바쁘오."'], night: ['"…"'] },
+};
+
+const ROLE_TYPES: Record<Role, string[]> = {
+  owner: ['sangmin_m'],
+  wife: ['sangmin_f'],
+  servant: ['nobi'],
+  guest: ['bobusang', 'sangmin_m', 'merchant'],
+  clerk: ['saryeong'],
+  guard: ['pojol'],
+  gisaeng: ['yangban_f'],
+  apprentice: ['sangmin_m', 'nobi'],
 };
 
 export class InteriorSystem {
   private room: Room | null = null;
-  /** 문 키 → 털린 날 */
+  /** 자리 키 → 털린 날 */
   private looted = new Map<string, number>();
   private petitioned = -1;
   private talked = new Map<string, number>();
@@ -152,6 +186,10 @@ export class InteriorSystem {
     return [x, this.ctx.world.surfaceY(x, z, 50), z];
   }
 
+  private W(r: Room, lx: number, lz: number): [number, number] {
+    return localToWorld(lx, lz, r.ox, r.oz, r.yaw);
+  }
+
   // ───────────────────────── 상호작용 ─────────────────────────
 
   private offer(pos: THREE.Vector3): InteractOffer | null {
@@ -162,10 +200,10 @@ export class InteriorSystem {
       let best: Spot | null = null;
       let bd = Infinity;
       for (const s of r.spots) {
-        const [wx, wz] = localToWorld(s.lx, s.lz, r.door.x, r.door.z, r.door.yaw);
+        const [wx, wz] = this.W(r, s.lx, s.lz);
         const d = Math.hypot(wx - pos.x, wz - pos.z);
-        if (d < s.r && d < bd) {
-          bd = d;
+        if (d < s.r && d / s.r < bd) {
+          bd = d / s.r;
           best = s;
         }
       }
@@ -194,7 +232,7 @@ export class InteriorSystem {
     const def = ROOMS[kind];
     const night = this.isNight();
     const awake = !night || def.nightOwner;
-    const detail = kind === 'shop' && night ? '문이 닫혔다 — 몰래 들어간다' : !awake ? '모두 잠들었다 — 조용히 들어간다' : kind === 'office' ? '벌금·격쟁·관아 소식' : kind === 'jumak' ? '국밥·탁주·잠자리' : undefined;
+    const detail = kind === 'shop' && night ? '문이 닫혔다 — 몰래 들어간다' : !awake ? '모두 잠들었다 — 조용히 들어간다' : kind === 'office' ? '벌금·격쟁·관아 소식' : kind === 'jumak' ? '국밥·탁주·잠자리·나그네 소문' : undefined;
     return { dist: bd, prompt: { key: 'E', text: `${def.label}에 들어가기`, detail }, run: () => this.enter(door, kind) };
   }
 
@@ -209,33 +247,44 @@ export class InteriorSystem {
 
   // ───────────────────────── 출입 ─────────────────────────
 
+  /** 건물 크기에서 방 크기와 문 자리를 정함 */
+  private layout(door: Door, def: RoomDef): { W: number; D: number; cx: number } {
+    const b = door.b;
+    if (!b) return { W: Math.min(def.maxW, 7), D: Math.min(def.maxD, 5.5), cx: 0 };
+    const side = Math.abs(Math.sin(door.yaw - b.yaw)) > 0.7;
+    const bw = side ? b.d : b.w, bd = side ? b.w : b.d;
+    // 문 자리에서 본 건물 가운데 (옆으로 얼마나 비켜 있나)
+    const dx = b.x - door.x, dz = b.z - door.z, c = Math.cos(door.yaw), s = Math.sin(door.yaw);
+    let cx = dx * c - dz * s;
+    const W = clamp(bw - 0.8, 4.2, def.maxW);
+    const D = clamp(bd - 0.8, 4.0, def.maxD);
+    cx = clamp(cx, -(W / 2 - 1.0), W / 2 - 1.0);
+    return { W, D, cx };
+  }
+
   enter(door: Door, kind: InteriorKind): void {
     const ctx = this.ctx;
     if (this.room) this.dispose();
     const def = ROOMS[kind];
+    const { W, D, cx } = this.layout(door, def);
     const floorY = ctx.terrain.heightAt(door.x, door.z) + ROOM_LIFT;
+    const [ox, oz] = localToWorld(cx, 0, door.x, door.z, door.yaw);
     const root = new THREE.Group();
     root.name = `interior_${kind}`;
-    root.position.set(door.x, floorY, door.z);
+    root.position.set(ox, floorY, oz);
     root.rotation.y = door.yaw;
     root.updateMatrixWorld(true);
+    const night = this.isNight();
     const room: Room = {
-      door, kind, def, key: this.doorKey(door), name: def.label, root, colliders: [], spots: [], owner: null,
-      ownerAwake: !this.isNight() || def.nightOwner, floorY, windows: [], lights: [], stormT: 0,
+      door, kind, def, key: this.doorKey(door), name: def.label, ox, oz, yaw: door.yaw, W, D, dX: -cx, root, colliders: [], spots: [], members: [],
+      awake: !night || def.nightOwner, night, floorY, windows: [], stormT: 0, sheltered: false, sleepers: [],
     };
     this.room = room;
+    ctx.world.interiorFloors = [{ ox, oz, yaw: door.yaw, x0: -W / 2, x1: W / 2, z0: -D, z1: 0, y: floorY }];
     this.buildShell(room);
     this.furnish(room);
     ctx.renderer.scene.add(root);
-    // 바닥 (NPC 용)
-    const cs = [[-def.w / 2, -def.d], [def.w / 2, -def.d], [-def.w / 2, 0], [def.w / 2, 0]].map(([lx, lz]) => localToWorld(lx, lz, door.x, door.z, door.yaw));
-    ctx.world.interiorFloor = {
-      x0: Math.min(...cs.map((c) => c[0])), x1: Math.max(...cs.map((c) => c[0])),
-      z0: Math.min(...cs.map((c) => c[1])), z1: Math.max(...cs.map((c) => c[1])), y: floorY,
-    };
-    if (room.ownerAwake) this.spawnOwner(room);
-    // 플레이어를 문 안쪽으로
-    const [px, pz] = localToWorld(0, -1.7, door.x, door.z, door.yaw);
+    const [px, pz] = this.W(room, room.dX, -1.7);
     ctx.player.teleport(px, pz, floorY + 0.02);
     ctx.player.actor.yaw = door.yaw + Math.PI;
     ctx.camera.yaw = door.yaw + Math.PI;
@@ -245,7 +294,7 @@ export class InteriorSystem {
     ctx.audio.uiConfirm();
     ctx.hud.setFade(0.6);
     setTimeout(() => ctx.hud.setFade(0), 260);
-    ctx.hud.notify(`${room.name}에 들었다${room.ownerAwake ? '' : ' — 집안이 잠들어 있다'}`, 'quiet', 2.2);
+    ctx.hud.notify(`${room.name}에 들었다${room.awake ? '' : ' — 집안이 잠들어 있다'}`, 'quiet', 2.2);
   }
 
   exit(forced = false): void {
@@ -274,10 +323,10 @@ export class InteriorSystem {
       if (l.isPointLight) l.dispose();
     });
     for (const c of r.colliders) ctx.physics.removeCollider(c);
+    for (const m of r.members) if (!m.npc.removed) ctx.npcs.despawn(m.npc);
     if (this.savedDist !== null) ctx.camera.distance = this.savedDist;
     this.savedDist = null;
-    if (r.owner && !r.owner.removed) ctx.npcs.despawn(r.owner);
-    ctx.world.interiorFloor = null;
+    ctx.world.interiorFloors = [];
   }
 
   // ───────────────────────── 매 프레임 ─────────────────────────
@@ -288,21 +337,20 @@ export class InteriorSystem {
     if (!r) return;
     const p = ctx.player.actor.pos;
     // 체포·사망·순간이동 등으로 방을 벗어났으면 허묾
-    const [cx, cz] = localToWorld(0, -r.def.d / 2, r.door.x, r.door.z, r.door.yaw);
-    if (Math.abs(p.y - r.floorY) > 6 || Math.hypot(p.x - cx, p.z - cz) > r.def.w + r.def.d) {
+    const [cx, cz] = this.W(r, 0, -r.D / 2);
+    if (Math.abs(p.y - r.floorY) > 6 || Math.hypot(p.x - cx, p.z - cz) > r.W + r.D) {
       this.dispose();
       return;
     }
-    // 창호지 밝기 (낮엔 밝고 밤엔 어둑)
     const day = 1 - ctx.time.night01;
     for (const m of r.windows) m.emissiveIntensity = 0.08 + 0.75 * day;
-    // 수배 중이면 포졸이 문 앞에 모여 들이닥침
-    if (ctx.wanted.level > 0) {
+    // 수배 중이면 포졸이 문 앞에 모여 들이닥침 (숨겨 준 집은 그냥 지나침)
+    if (ctx.wanted.level > 0 && !r.sheltered) {
       let near = false;
       ctx.actors.query(r.door.x, r.door.z, 9, (a) => {
         if (a.faction === 'law' && !a.dead && Math.abs(a.pos.y - r.floorY) > 20 && !a.isDowned(ctx.now)) near = true;
       });
-      r.stormT = near ? r.stormT + dt : Math.max(0, r.stormT - dt);
+      r.stormT = near ? r.stormT + dt : Math.max(0, r.stormT - dt * 0.3);
       if (r.stormT > 2.5) {
         ctx.hud.notify('포졸들이 문을 박차고 들이닥쳤다!', 'warn', 2.5);
         this.exit(true);
@@ -311,11 +359,11 @@ export class InteriorSystem {
         a.rig?.play('stagger', { duration: 0.9 });
       }
     } else r.stormT = 0;
+    if (ctx.wanted.level === 0) r.sheltered = false;
   }
 
-  // ───────────────────────── 방 짓기 ─────────────────────────
+  // ───────────────────────── 짓기 도구 ─────────────────────────
 
-  /** 방 안 좌표(x 오른쪽, y 바닥에서 위, z 문 쪽 0 → 안쪽 −)에 상자 */
   private box(r: Room, lx: number, ly: number, lz: number, w: number, h: number, d: number, color: string | THREE.Material, collide = true, cast = true): THREE.Mesh {
     const m = new THREE.Mesh(BOX, typeof color === 'string' ? mat(color) : color);
     m.scale.set(w, h, d);
@@ -324,13 +372,13 @@ export class InteriorSystem {
     m.receiveShadow = true;
     r.root.add(m);
     if (collide) {
-      const base = new THREE.Vector3(r.door.x, r.floorY, r.door.z);
-      r.colliders.push(this.ctx.physics.addBoxLocal(base, r.door.yaw, [lx, ly + h / 2, lz], [w / 2, h / 2, d / 2], undefined, G.STATIC, 'interior'));
+      const base = new THREE.Vector3(r.ox, r.floorY, r.oz);
+      r.colliders.push(this.ctx.physics.addBoxLocal(base, r.yaw, [lx, ly + h / 2, lz], [w / 2, h / 2, d / 2], undefined, G.STATIC, 'interior'));
     }
     return m;
   }
 
-  private cyl(r: Room, lx: number, ly: number, lz: number, rad: number, h: number, color: string, collide = true): THREE.Mesh {
+  private cyl(r: Room, lx: number, ly: number, lz: number, rad: number, h: number, color: string, collide = true): void {
     const m = new THREE.Mesh(CYL, mat(color, undefined, 0.6));
     m.scale.set(rad * 2, h, rad * 2);
     m.position.set(lx, ly + h / 2, lz);
@@ -338,17 +386,16 @@ export class InteriorSystem {
     m.receiveShadow = true;
     r.root.add(m);
     if (collide) {
-      const base = new THREE.Vector3(r.door.x, r.floorY, r.door.z);
-      r.colliders.push(this.ctx.physics.addBoxLocal(base, r.door.yaw, [lx, ly + h / 2, lz], [rad * 0.8, h / 2, rad * 0.8], undefined, G.STATIC, 'interior'));
+      const base = new THREE.Vector3(r.ox, r.floorY, r.oz);
+      r.colliders.push(this.ctx.physics.addBoxLocal(base, r.yaw, [lx, ly + h / 2, lz], [rad * 0.8, h / 2, rad * 0.8], undefined, G.STATIC, 'interior'));
     }
-    return m;
   }
 
-  private asset(r: Room, id: string, lx: number, lz: number, yaw = 0, scale = 1): void {
+  private asset(r: Room, id: string, lx: number, lz: number, yaw = 0, scale = 1, ly = 0): void {
     const ctx = this.ctx;
     if (!ctx.assets.entry(id)) return;
     const o = ctx.assets.create(id, {});
-    o.position.set(lx, 0, lz);
+    o.position.set(lx, ly, lz);
     o.rotation.y = yaw;
     o.scale.setScalar(scale);
     o.traverse((c) => {
@@ -365,219 +412,390 @@ export class InteriorSystem {
     this.box(r, lx, 0, lz, 0.22, 0.05, 0.22, '#3a2a1a', false);
     this.box(r, lx, 0.05, lz, 0.05, standH, 0.05, '#4a3420', false);
     this.box(r, lx, standH + 0.05, lz, 0.16, 0.08, 0.16, mat('#ffd28a', '#ffb54a'), false, false);
-    const l = new THREE.PointLight(0xffc27a, 9 * power, 9 + 3 * power, 1.6);
+    const l = new THREE.PointLight(0xffc27a, (r.night ? 11 : 6) * power, 8 + 3 * power, 1.6);
     l.position.set(lx, standH + 0.35, lz);
     r.root.add(l);
-    r.lights.push(l);
   }
 
   private window(r: Room, lx: number, lz: number, w: number, side: 'L' | 'R' | 'B'): void {
-    const m = mat('#f3ecd6', '#fff3d6');
-    const mm = m.clone();
+    const mm = mat(C.paper, '#fff3d6').clone();
     r.windows.push(mm);
     const y = 0.9, h = 1.0;
     if (side === 'B') this.box(r, lx, y, lz, w, h, 0.04, mm, false, false);
     else this.box(r, lx, y, lz, 0.04, h, w, mm, false, false);
-    // 살
     const n = Math.max(2, Math.round(w / 0.28));
     for (let i = 1; i < n; i++) {
       const t = -w / 2 + (w * i) / n;
-      if (side === 'B') this.box(r, lx + t, y, lz + 0.02, 0.025, h, 0.02, '#6b4a2a', false, false);
-      else this.box(r, lx + (side === 'L' ? 0.02 : -0.02), y, lz + t, 0.02, h, 0.025, '#6b4a2a', false, false);
+      if (side === 'B') this.box(r, lx + t, y, lz - 0.025, 0.025, h, 0.02, '#6b4a2a', false, false);
+      else this.box(r, lx + (side === 'L' ? 0.025 : -0.025), y, lz + t, 0.02, h, 0.025, '#6b4a2a', false, false);
     }
-    this.box(r, lx, y + h / 2, lz, side === 'B' ? w : 0.06, 0.03, side === 'B' ? 0.06 : w, '#6b4a2a', false, false);
+  }
+
+  /** 바닥 덧깔기 (마루·흙바닥 구분) */
+  private floorPatch(r: Room, x0: number, x1: number, z0: number, z1: number, color: string, planks = false): void {
+    this.box(r, (x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, 0.015, z1 - z0, color, false, false);
+    if (planks) for (let x = x0 + 0.3; x < x1; x += 0.3) this.box(r, x, 0.015, (z0 + z1) / 2, 0.012, 0.004, z1 - z0, '#6e4a28', false, false);
+  }
+
+  /** 앞뒤로 뻗은 칸막이 벽 (x 자리, 문틀 가운데 doorZ) */
+  private partitionZ(r: Room, x: number, doorZ: number): void {
+    const h = r.def.h, D = r.D, dw = 1.0;
+    const a = doorZ + dw / 2, b = doorZ - dw / 2;
+    if (-a > 0.05) this.box(r, x, 0, a / 2, 0.14, h, -a, r.def.wall);
+    this.box(r, x, 0, (b - D) / 2, 0.14, h, b + D, r.def.wall);
+    this.box(r, x, 2.0, doorZ, 0.16, h - 2.0, dw, C.wood, false);
+    this.box(r, x, 0, a - 0.05, 0.18, 2.0, 0.1, C.wood, false, false);
+    this.box(r, x, 0, b + 0.05, 0.18, 2.0, 0.1, C.wood, false, false);
+  }
+
+  /** 옆으로 뻗은 칸막이 벽 (z 자리, 문틀 가운데 doorX) */
+  private partitionX(r: Room, z: number, doorX: number): void {
+    const h = r.def.h, W = r.W, dw = 1.0;
+    const a = doorX - dw / 2, b = doorX + dw / 2;
+    if (a + W / 2 > 0.05) this.box(r, (a - W / 2) / 2, 0, z, a + W / 2, h, 0.14, r.def.wall);
+    if (W / 2 - b > 0.05) this.box(r, (b + W / 2) / 2, 0, z, W / 2 - b, h, 0.14, r.def.wall);
+    this.box(r, doorX, 2.0, z, dw, h - 2.0, 0.16, C.wood, false);
+  }
+
+  /** 높은 바닥 (평상·대청 단). NPC 도 그 위에 섬 */
+  private platform(r: Room, x0: number, x1: number, z0: number, z1: number, h: number, color: string): void {
+    this.box(r, (x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, h, z1 - z0, color);
+    this.ctx.world.interiorFloors.push({ ox: r.ox, oz: r.oz, yaw: r.yaw, x0, x1, z0, z1, y: r.floorY + h });
   }
 
   private buildShell(r: Room): void {
-    const { w, d, h } = r.def;
+    const { W, D } = r;
+    const h = r.def.h;
     const T = 0.25;
-    const wood = '#5b3b20';
-    // 바닥·천장·벽
-    this.box(r, 0, -0.3, -d / 2, w + 2 * T, 0.3, d + 2 * T, r.def.floor);
-    this.box(r, 0, h, -d / 2, w + 2 * T, 0.25, d + 2 * T, '#6e4b2c');
-    this.box(r, -w / 2 - T / 2, 0, -d / 2, T, h, d, r.def.wall);
-    this.box(r, w / 2 + T / 2, 0, -d / 2, T, h, d, r.def.wall);
-    this.box(r, 0, 0, -d - T / 2, w, h, T, r.def.wall);
-    this.box(r, 0, 0, T / 2, w, h, T, r.def.wall);
-    // 서까래·대들보
-    for (let x = -w / 2 + 0.6; x < w / 2; x += 0.9) this.box(r, x, h - 0.12, -d / 2, 0.1, 0.1, d, '#4e321b', false, false);
-    this.box(r, 0, h - 0.3, -d / 2, w, 0.22, 0.24, wood, false, false);
-    // 기둥
-    for (const sx of [-1, 1]) for (const z of [-0.12, -d + 0.12]) this.box(r, sx * (w / 2 - 0.12), 0, z, 0.24, h, 0.24, r.kind === 'office' ? '#8e2a1e' : wood, false, false);
-    // 문짝 (안쪽에서 본 문)
-    this.box(r, 0, 0, -0.02, 1.2, 2.1, 0.06, '#6b4a2a', false, false);
-    const dm = mat('#f3ecd6', '#fff3d6').clone();
+    this.box(r, 0, -0.3, -D / 2, W + 2 * T, 0.3, D + 2 * T, r.def.floor);
+    this.box(r, 0, h, -D / 2, W + 2 * T, 0.25, D + 2 * T, '#6e4b2c');
+    this.box(r, -W / 2 - T / 2, 0, -D / 2, T, h, D, r.def.wall);
+    this.box(r, W / 2 + T / 2, 0, -D / 2, T, h, D, r.def.wall);
+    this.box(r, 0, 0, -D - T / 2, W, h, T, r.def.wall);
+    this.box(r, 0, 0, T / 2, W, h, T, r.def.wall);
+    for (let x = -W / 2 + 0.6; x < W / 2; x += 0.9) this.box(r, x, h - 0.12, -D / 2, 0.1, 0.1, D, '#4e321b', false, false);
+    this.box(r, 0, h - 0.3, -D / 2, W, 0.22, 0.24, C.wood, false, false);
+    for (const sx of [-1, 1]) for (const z of [-0.12, -D + 0.12]) this.box(r, sx * (W / 2 - 0.12), 0, z, 0.24, h, 0.24, r.kind === 'office' ? '#8e2a1e' : C.wood, false, false);
+    // 문짝
+    const dX = r.dX;
+    this.box(r, dX, 0, -0.02, 1.2, 2.1, 0.06, '#6b4a2a', false, false);
+    const dm = mat(C.paper, '#fff3d6').clone();
     r.windows.push(dm);
-    this.box(r, 0, 0.9, -0.06, 1.0, 1.0, 0.02, dm, false, false);
-    for (let i = 1; i < 4; i++) this.box(r, -0.5 + i * 0.25, 0.9, -0.075, 0.02, 1.0, 0.02, '#6b4a2a', false, false);
+    this.box(r, dX, 0.9, -0.06, 1.0, 1.0, 0.02, dm, false, false);
+    for (let i = 1; i < 4; i++) this.box(r, dX - 0.5 + i * 0.25, 0.9, -0.075, 0.02, 1.0, 0.02, '#6b4a2a', false, false);
     // 창
     if (r.kind !== 'warehouse') {
-      this.window(r, -w / 2 + 0.03, -d * 0.45, Math.min(1.6, d * 0.35), 'L');
-      this.window(r, w / 2 - 0.03, -d * 0.45, Math.min(1.6, d * 0.35), 'R');
+      for (const s of [-1, 1]) {
+        const x = s * W * 0.3;
+        if (Math.abs(x - dX) > 1.6 && W > 6) this.window(r, x, -0.03, Math.min(1.4, W * 0.15), 'B');
+      }
+      this.window(r, -W / 2 + 0.03, -D * 0.5, Math.min(1.6, D * 0.3), 'L');
+      this.window(r, W / 2 - 0.03, -D * 0.5, Math.min(1.6, D * 0.3), 'R');
     }
-    // 나가는 자리
-    r.spots.push({ lx: 0, lz: -0.6, r: 0.85, prompt: () => ({ text: '밖으로 나가기' }), run: () => this.exit() });
+    r.spots.push({ lx: dX, lz: -0.6, r: 0.85, prompt: () => ({ text: '밖으로 나가기' }), run: () => this.exit() });
   }
 
-  private ownerSpot(r: Room, lx: number, lz: number): void {
-    r.spots.push({
-      lx, lz, r: 1.8,
-      prompt: () => (r.owner && !r.owner.dead ? { text: `${r.owner.def2.label}과(와) 이야기하기` } : { text: '아무도 없다', disabled: true }),
-      run: () => this.talk(r),
-    });
-  }
+  // ───────────────────────── 꾸미기 ─────────────────────────
 
   private furnish(r: Room): void {
-    const { w, d } = r.def;
-    const kind = r.kind;
-    if (kind === 'choga' || kind === 'giwa' || kind === 'gibang') {
-      // 이부자리
-      this.box(r, -w / 2 + 0.8, 0, -d + 0.55, 1.2, 0.18, 0.7, '#9b3b3b');
-      this.box(r, -w / 2 + 0.8, 0.18, -d + 0.55, 1.15, 0.16, 0.68, '#34557d', false);
-      this.box(r, -w / 2 + 0.8, 0.34, -d + 0.55, 1.1, 0.12, 0.66, '#d8c79c', false);
-      r.spots.push({ lx: -w / 2 + 0.8, lz: -d + 1.3, r: 1.1, prompt: () => this.sleepPrompt(r), run: () => this.sleep(r) });
-      // 반닫이
-      const cx = w / 2 - 0.9;
-      this.box(r, cx, 0, -d + 0.4, 1.2, 0.72, 0.5, kind === 'choga' ? '#6b4423' : '#5a2f1a');
-      this.box(r, cx, 0.45, -d + 0.14, 0.3, 0.18, 0.02, mat('#b08d3c', undefined, 0.4), false, false);
-      if (kind === 'giwa') this.box(r, cx, 0.72, -d + 0.4, 1.1, 0.5, 0.45, '#5a2f1a');
-      r.spots.push({ lx: cx, lz: -d + 1.1, r: 1.0, prompt: () => this.stealPrompt(r, '반닫이 뒤지기'), run: () => this.steal(r) });
-      // 소반
-      this.box(r, 0.2, 0, -d / 2 - 0.2, 0.5, 0.22, 0.5, '#6b4423');
-      this.box(r, 0.2, 0.22, -d / 2 - 0.2, 0.75, 0.05, 0.75, '#7a5230', false);
-      this.cyl(r, 0.05, 0.27, -d / 2 - 0.3, 0.09, 0.08, '#b08d3c', false);
-      this.cyl(r, 0.35, 0.27, -d / 2 - 0.1, 0.08, 0.06, '#e8e1cf', false);
-      this.lamp(r, -w / 2 + 0.45, -1.1, 0.8, kind === 'choga' ? 0.8 : 1.1);
-      if (kind === 'choga') {
-        this.asset(r, 'prop_jar', w / 2 - 0.55, -0.9, 0.4, 0.9);
-        r.spots.push({ lx: w / 2 - 0.9, lz: -0.9, r: 0.9, prompt: () => ({ text: '물독에서 물 마시기', detail: '기력 회복' }), run: () => this.ctx.player.drinkWell() });
-      }
-      if (kind === 'giwa' || kind === 'gibang') {
-        // 병풍
-        const pw = Math.min(3.6, w * 0.45), n = 8;
-        for (let i = 0; i < n; i++) {
-          const x = -pw / 2 + (pw * (i + 0.5)) / n;
-          this.box(r, x + 0.8, 0, -d + 0.1 + (i % 2) * 0.06, pw / n - 0.02, 1.5, 0.03, i % 2 ? '#d9c79b' : '#cdb88a', false);
-          this.box(r, x + 0.8, 0.45, -d + 0.08 + (i % 2) * 0.06, pw / n - 0.15, 0.6, 0.01, ['#5c7a52', '#8c3b2e', '#3f5a7a', '#6b6b40'][i % 4], false, false);
-        }
-        this.lamp(r, w / 2 - 0.5, -1.2, 0.8, 0.9);
-      }
-      if (kind === 'giwa') {
-        // 책장·서안
-        this.box(r, w / 2 - 0.3, 0, -d / 2 + 0.6, 0.4, 1.6, 1.2, '#5a3a20');
-        for (let i = 0; i < 4; i++) this.box(r, w / 2 - 0.52, 0.2 + i * 0.38, -d / 2 + 0.6, 0.02, 0.25, 1.0, ['#3a4a6a', '#7a3a2a', '#c8b68a', '#4a5a3a'][i], false, false);
-        this.box(r, -0.6, 0, -1.6, 1.1, 0.32, 0.5, '#5a3a20');
-        this.box(r, -0.6, 0.32, -1.6, 0.6, 0.01, 0.35, '#f2ecdc', false, false);
-        r.spots.push({ lx: -0.6, lz: -1.0, r: 0.9, prompt: () => ({ text: '서책 펼쳐 보기', detail: '한 시진이 흐른다' }), run: () => this.read() });
-      }
-      if (kind === 'gibang') {
-        this.box(r, -1.2, 0, -2.2, 1.2, 0.12, 0.4, '#7a4a28');
-        for (let i = 0; i < 12; i++) this.box(r, -1.7 + i * 0.09, 0.12, -2.2, 0.01, 0.06, 0.36, '#e8d9b0', false, false);
-        r.spots.push({ lx: 0.2, lz: -d / 2 + 0.6, r: 1.2, prompt: () => this.gibangPrompt(), run: () => this.gibang() });
-      }
-      this.ownerAt(r, 1.4, -d / 2 - 0.3);
-      return;
+    switch (r.kind) {
+      case 'choga':
+        return this.furnishChoga(r);
+      case 'giwa':
+      case 'gibang':
+        return this.furnishGiwa(r);
+      case 'shop':
+        return this.furnishShop(r);
+      case 'jumak':
+        return this.furnishJumak(r);
+      case 'office':
+        return this.furnishOffice(r);
+      default:
+        return this.furnishWarehouse(r);
     }
-    if (kind === 'shop') {
-      this.box(r, 0, 0, -2.1, w - 2.0, 0.9, 0.6, '#6b4423');
-      this.box(r, 0, 0.9, -2.1, w - 1.9, 0.05, 0.7, '#7d5230', false);
-      // 선반과 물건
-      for (let i = 0; i < 3; i++) this.box(r, 0, 0.5 + i * 0.6, -d + 0.25, w - 1.0, 0.04, 0.4, '#5a3a20', false);
-      this.box(r, 0, 0, -d + 0.25, w - 1.0, 0.04, 0.4, '#5a3a20');
-      const goods = ['#8c3b2e', '#3f5a7a', '#c8b68a', '#5c7a52', '#b08d3c', '#e8e1cf'];
-      for (let i = 0; i < 3; i++)
-        for (let x = -w / 2 + 0.9; x < w / 2 - 0.9; x += 0.45) {
-          const hh = 0.18 + ((x * 7 + i) % 3) * 0.06;
-          this.box(r, x, 0.54 + i * 0.6, -d + 0.25, 0.32, hh, 0.3, goods[Math.abs(Math.round(x * 3 + i)) % goods.length], false);
-        }
-      this.asset(r, 'prop_jar', -w / 2 + 0.6, -1.0, 0, 1);
-      this.asset(r, 'prop_jar', -w / 2 + 0.6, -1.7, 1, 0.8);
-      this.box(r, w / 2 - 1.6, 0.95, -2.1, 0.35, 0.18, 0.25, '#4a2a18', false);
-      this.lamp(r, w / 2 - 0.5, -1.0, 0.9, 1.1);
-      r.spots.push({ lx: -0.6, lz: -1.4, r: 1.2, prompt: () => this.shopPrompt(r), run: () => this.shop(r) });
-      r.spots.push({ lx: w / 2 - 1.6, lz: -1.45, r: 0.8, prompt: () => this.stealPrompt(r, '돈궤 털기'), run: () => this.steal(r) });
-      this.ownerAt(r, 0, -3.1);
-      return;
+  }
+
+  /** 잠자는 방 한 칸: 이부자리·반닫이·소반·등잔 (x0~x1) */
+  private bedroom(r: Room, x0: number, x1: number, opts: { chest: string; sleepers: number; screen?: boolean; tag: string }): void {
+    const D = r.D;
+    const w = x1 - x0;
+    const bx = x0 + Math.min(1.0, w * 0.25);
+    if (r.night && opts.sleepers > 0) {
+      // 깔아 둔 이부자리와 잠든 사람
+      for (let i = 0; i < opts.sleepers; i++) {
+        const x = x0 + 0.9 + i * 1.05;
+        if (x > x1 - 0.6) break;
+        this.box(r, x, 0, -D + 1.2, 0.9, 0.06, 2.0, C.cotton, false);
+        this.box(r, x, 0.06, -D + 1.35, 0.85, 0.22, 1.5, i % 2 ? C.quiltB : C.quiltR, false);
+        this.box(r, x, 0.06, -D + 0.38, 0.4, 0.14, 0.22, C.white, false, false);
+        this.box(r, x, 0.12, -D + 0.55, 0.22, 0.18, 0.22, '#2a2018', false, false);
+        r.sleepers.push([x, -D + 1.2]);
+      }
+    } else {
+      this.box(r, bx, 0, -D + 0.5, 1.2, 0.18, 0.7, C.quiltR);
+      this.box(r, bx, 0.18, -D + 0.5, 1.15, 0.16, 0.68, C.quiltB, false);
+      this.box(r, bx, 0.34, -D + 0.5, 1.1, 0.12, 0.66, C.cotton, false);
     }
-    if (kind === 'jumak') {
-      // 평상 둘
-      for (const x of [-w / 2 + 1.6, -w / 2 + 1.6]) void x;
-      this.box(r, -w / 2 + 1.5, 0, -2.4, 2.4, 0.45, 1.8, '#7a5230');
-      this.box(r, -w / 2 + 1.5, 0, -5.0, 2.4, 0.45, 1.8, '#7a5230');
-      this.box(r, -w / 2 + 1.5, 0.45, -2.4, 0.7, 0.25, 0.7, '#6b4423', false);
-      this.cyl(r, -w / 2 + 1.4, 0.7, -2.5, 0.12, 0.1, '#e8e1cf', false);
-      this.cyl(r, -w / 2 + 1.7, 0.7, -2.3, 0.1, 0.14, '#8a6a4a', false);
-      // 부뚜막과 가마솥
-      this.box(r, w / 2 - 1.3, 0, -d + 1.0, 2.2, 0.8, 1.4, '#8a6a4a');
-      this.cyl(r, w / 2 - 1.3, 0.75, -d + 1.0, 0.5, 0.35, '#222222', false);
-      const fire = new THREE.PointLight(0xff8a3a, 6, 7, 1.8);
-      fire.position.set(w / 2 - 1.3, 0.5, -d + 0.2);
+    r.spots.push({ lx: bx, lz: -D + 1.4, r: 1.1, prompt: () => this.sleepPrompt(r), run: () => this.sleep(r) });
+    // 반닫이
+    const cx = x1 - 0.8;
+    this.box(r, cx, 0, -D + 0.35, 1.1, 0.72, 0.5, C.woodMid);
+    this.box(r, cx, 0.45, -D + 0.09, 0.3, 0.18, 0.02, mat(C.brass, undefined, 0.4), false, false);
+    r.spots.push({ lx: cx, lz: -D + 1.1, r: 1.0, prompt: () => this.stealPrompt(r, opts.tag, opts.chest), run: () => this.steal(r, opts.tag, opts.chest) });
+    if (opts.screen && w > 3) {
+      const pw = Math.min(2.4, w * 0.45), n = 6;
+      for (let i = 0; i < n; i++) {
+        const x = (x0 + x1) / 2 - 0.4 - pw / 2 + (pw * (i + 0.5)) / n;
+        this.box(r, x, 0, -D + 0.08 + (i % 2) * 0.05, pw / n - 0.02, 1.4, 0.03, i % 2 ? '#d9c79b' : '#cdb88a', false);
+        this.box(r, x, 0.45, -D + 0.11 + (i % 2) * 0.05, pw / n - 0.12, 0.6, 0.01, ['#5c7a52', '#8c3b2e', '#3f5a7a'][i % 3], false, false);
+      }
+    }
+    // 소반
+    if (!r.night) {
+      const tx = (x0 + x1) / 2 + 0.3, tz = -D / 2 - 0.2;
+      this.box(r, tx, 0, tz, 0.45, 0.22, 0.45, C.woodMid);
+      this.box(r, tx, 0.22, tz, 0.7, 0.05, 0.7, C.woodLight, false);
+      this.cyl(r, tx - 0.15, 0.27, tz - 0.1, 0.09, 0.08, C.brass, false);
+      this.cyl(r, tx + 0.15, 0.27, tz + 0.1, 0.08, 0.06, C.white, false);
+    }
+    this.lamp(r, x0 + 0.35, -1.0, 0.8, r.night ? 0.5 : 0.9);
+  }
+
+  private furnishChoga(r: Room): void {
+    const { W, D, dX } = r;
+    let mx0 = -W / 2, mx1 = W / 2;
+    const side = dX <= 0 ? 1 : -1;
+    if (W >= 6.5) {
+      // 부엌: 문에서 먼 쪽 끝 (흙바닥, 부뚜막, 물독)
+      const kw = 2.4;
+      const px = side * (W / 2 - kw);
+      this.partitionZ(r, px, -1.0);
+      const k0 = side > 0 ? px : -W / 2, k1 = side > 0 ? W / 2 : px;
+      this.floorPatch(r, k0 + 0.07, k1 - 0.07, -D, 0, C.earth);
+      const hx = side * (W / 2 - 1.0);
+      this.box(r, hx, 0, -D + 0.6, 1.6, 0.75, 1.0, '#8a6a4a');
+      this.cyl(r, hx, 0.72, -D + 0.6, 0.42, 0.3, '#222222', false);
+      const fire = new THREE.PointLight(0xff8a3a, r.night ? 2 : 4, 5, 1.8);
+      fire.position.set(hx, 0.35, -D + 1.2);
       r.root.add(fire);
-      r.lights.push(fire);
-      for (let i = 0; i < 4; i++) this.asset(r, 'prop_jangdok', w / 2 - 0.55, -1.0 - i * 0.9, i, 0.75);
-      this.lamp(r, 0, -d / 2, 1.4, 1.4);
-      r.spots.push({ lx: w / 2 - 1.3, lz: -d + 2.3, r: 1.3, prompt: () => ({ text: '주모에게 주문하기', detail: '국밥·탁주·장죽', disabled: this.ctx.wanted.level > 0 }), run: () => void openJumak(this.ctx, { ref: '주막' } as never) });
-      r.spots.push({ lx: -w / 2 + 2.9, lz: -5.0, r: 1.2, prompt: () => this.sleepPrompt(r), run: () => this.sleep(r) });
-      this.ownerAt(r, w / 2 - 2.6, -d + 1.6);
-      return;
+      this.asset(r, 'prop_jar', side * (W / 2 - 0.45), -1.4, 0.4, 0.9);
+      this.asset(r, 'prop_jar', side * (W / 2 - 0.5), -2.3, 1.2, 0.7);
+      r.spots.push({ lx: side * (W / 2 - 1.0), lz: -1.6, r: 1.0, prompt: () => ({ text: '물독에서 물 마시기', detail: '기력 회복' }), run: () => this.ctx.player.drinkWell() });
+      r.spots.push({ lx: hx, lz: -D + 1.5, r: 1.0, prompt: () => this.potPrompt(r), run: () => this.pot(r) });
+      if (side > 0) mx1 = px;
+      else mx0 = px;
+    } else {
+      this.asset(r, 'prop_jar', W / 2 - 0.5, -1.0, 0.4, 0.9);
+      r.spots.push({ lx: W / 2 - 0.9, lz: -1.0, r: 0.9, prompt: () => ({ text: '물독에서 물 마시기', detail: '기력 회복' }), run: () => this.ctx.player.drinkWell() });
     }
-    if (kind === 'office') {
-      // 대청 단과 사또 자리
-      this.box(r, 0, 0, -d + 1.3, w - 2, 0.5, 2.4, '#7d5230');
-      this.box(r, 0, 0.5, -d + 1.0, 2.2, 0.7, 0.9, '#5a2f1a');
-      this.box(r, 0, 0.5, -d + 0.4, 0.9, 1.2, 0.5, '#8e2a1e');
-      // 일월오봉도
-      this.box(r, 0, 0.5, -d + 0.1, 4.2, 2.6, 0.04, '#2f5a6a', false);
-      this.box(r, -1.2, 2.3, -d + 0.13, 0.5, 0.5, 0.02, '#c8322a', false, false);
-      this.box(r, 1.2, 2.3, -d + 0.13, 0.5, 0.5, 0.02, '#ecebe6', false, false);
-      for (let i = 0; i < 5; i++) this.box(r, -1.6 + i * 0.8, 0.5, -d + 0.12, 0.6, 1.0 + (i % 2 ? 0.2 : 0.6), 0.02, '#3d6b4a', false, false);
-      // 붉은 기둥 줄
-      for (const sx of [-1, 1]) for (const z of [-2.2, -4.6]) this.box(r, sx * (w / 2 - 1.6), 0, z, 0.32, r.def.h, 0.32, '#8e2a1e');
-      // 깃발·형틀
-      this.box(r, -w / 2 + 0.8, 0, -2.0, 0.08, 2.6, 0.08, '#4a3420', false);
-      this.box(r, -w / 2 + 0.8, 1.6, -1.6, 0.02, 0.9, 0.7, '#c8a02a', false, false);
-      this.lamp(r, -2.2, -d + 2.0, 1.3, 1.6);
-      this.lamp(r, 2.2, -d + 2.0, 1.3, 1.6);
-      this.lamp(r, -w / 2 + 1.0, -1.4, 1.3, 1.2);
-      // 관아 궤
-      this.box(r, w / 2 - 0.9, 0, -2.2, 1.1, 0.8, 0.6, '#4a2a18');
-      r.spots.push({ lx: 0, lz: -d + 3.2, r: 1.6, prompt: () => ({ text: '관원에게 아뢰기', detail: '벌금·격쟁·고을 소식' }), run: () => void this.office(r) });
-      r.spots.push({ lx: w / 2 - 0.9, lz: -1.5, r: 0.9, prompt: () => this.stealPrompt(r, '관아 궤짝 뒤지기'), run: () => this.steal(r) });
-      this.ownerAt(r, 1.6, -d + 3.0);
-      return;
+    this.bedroom(r, mx0 + 0.07, mx1 - 0.07, { chest: '반닫이 뒤지기', sleepers: 2, tag: 'chest' });
+    if (r.awake) {
+      const mid = (mx0 + mx1) / 2;
+      this.member(r, 'owner', mid - 0.6, -D / 2 - 0.2, 'sit_ground');
+      if (W >= 6.5) this.member(r, 'wife', side * (W / 2 - 1.6), -D + 1.6, 'kneel_work');
     }
-    // 곳간
-    for (let i = 0; i < 6; i++) {
-      const x = -w / 2 + 1.0 + (i % 3) * 1.1, z = -d + 0.8 + Math.floor(i / 3) * 1.4;
-      for (let k = 0; k < 3; k++) this.box(r, x, k * 0.42, z, 1.0, 0.42, 0.7, k % 2 ? '#c8b58a' : '#d4c298', k === 0);
-    }
-    for (let i = 0; i < 3; i++) this.box(r, w / 2 - 1.0, 0, -d + 1.0 + i * 1.2, 1.0, 0.8 + (i % 2) * 0.3, 1.0, '#6b4a2a');
-    this.lamp(r, -w / 2 + 0.6, -1.2, 1.2, 1.0);
-    r.spots.push({ lx: -w / 2 + 2.1, lz: -d + 3.2, r: 1.3, prompt: () => this.stealPrompt(r, '쌀가마 짊어지기'), run: () => this.steal(r) });
-    this.ownerAt(r, 0.8, -d / 2);
   }
 
-  private ownerAt(r: Room, lx: number, lz: number): void {
-    (r as Room & { ownerLX?: number; ownerLZ?: number }).ownerLX = lx;
-    (r as Room & { ownerLX?: number; ownerLZ?: number }).ownerLZ = lz;
-    this.ownerSpot(r, lx, lz);
+  private furnishGiwa(r: Room): void {
+    const { W, D, dX } = r;
+    const gibang = r.kind === 'gibang';
+    if (W < 9.5) {
+      this.bedroom(r, -W / 2, W / 2, { chest: '반닫이 뒤지기', sleepers: 2, screen: true, tag: 'chest' });
+      this.study(r, W / 2 - 0.3, -D / 2 + 0.6);
+      if (r.awake) this.member(r, gibang ? 'gisaeng' : 'owner', 0.8, -D / 2 - 0.2, 'sit_ground', gibang ? undefined : 'yangban');
+      if (gibang) this.gibangSpot(r, 0, -D / 2 + 0.6);
+      return;
+    }
+    // 안방 | 대청 | 사랑방
+    let a = Math.min(3.8, W * 0.3);
+    if (Math.abs(dX) > W / 2 - a - 0.7) a = Math.max(2.4, W / 2 - Math.abs(dX) - 0.7);
+    const lx = -W / 2 + a, rx = W / 2 - a;
+    this.partitionZ(r, lx, -1.3);
+    this.partitionZ(r, rx, -1.3);
+    this.floorPatch(r, lx + 0.07, rx - 0.07, -D, 0, C.maru, true);
+    const mid = (lx + rx) / 2;
+    // 대청: 뒤주·장독·찬장
+    this.box(r, mid - 1.0, 0, -D + 0.5, 1.2, 0.9, 0.7, C.woodDark);
+    this.box(r, mid - 1.0, 0.9, -D + 0.5, 1.25, 0.06, 0.75, C.woodMid, false);
+    r.spots.push({ lx: mid - 1.0, lz: -D + 1.3, r: 1.0, prompt: () => this.stealPrompt(r, 'rice', '뒤주에서 쌀 퍼 담기'), run: () => this.steal(r, 'rice', '뒤주') });
+    this.asset(r, 'prop_jar', mid + 1.0, -D + 0.5, 0.3, 0.9);
+    this.asset(r, 'prop_jar', mid + 1.7, -D + 0.55, 1.3, 0.75);
+    this.box(r, rx - 0.4, 0, -D / 2, 0.5, 1.3, 1.0, C.wood);
+    for (let i = 0; i < 3; i++) this.box(r, rx - 0.4, 0.3 + i * 0.35, -D / 2, 0.45, 0.04, 0.6, C.woodLight, false, false);
+    this.lamp(r, mid + 1.4, -1.2, 1.1, 1.0);
+    // 안방 (왼쪽)
+    this.bedroom(r, -W / 2, lx, { chest: '안방 반닫이 뒤지기', sleepers: 2, screen: true, tag: 'chest' });
+    // 사랑방 (오른쪽): 서안·책장·바둑판·문갑
+    this.study(r, W / 2 - 0.3, -D / 2 + 0.6);
+    const bx = (rx + W / 2) / 2;
+    this.box(r, bx, 0, -D / 2 - 0.6, 0.5, 0.2, 0.5, C.woodLight);
+    for (let i = 0; i < 5; i++) this.box(r, bx - 0.24 + i * 0.12, 0.2, -D / 2 - 0.6, 0.005, 0.003, 0.48, '#2a2018', false, false);
+    if (r.night) {
+      this.box(r, bx, 0, -D + 1.2, 0.9, 0.06, 2.0, C.cotton, false);
+      this.box(r, bx, 0.06, -D + 1.35, 0.85, 0.22, 1.5, C.quiltB, false);
+      r.sleepers.push([bx, -D + 1.2]);
+    } else r.spots.push({ lx: bx, lz: -D / 2 + 0.1, r: 1.0, prompt: () => this.badukPrompt(r), run: () => this.baduk(r) });
+    this.box(r, rx + 0.7, 0, -D + 0.3, 1.0, 0.7, 0.4, C.woodDark);
+    r.spots.push({ lx: rx + 0.7, lz: -D + 1.0, r: 0.9, prompt: () => this.stealPrompt(r, 'mungap', '문갑 서랍 뒤지기'), run: () => this.steal(r, 'mungap', '문갑') });
+    if (gibang) this.gibangSpot(r, mid, -D / 2);
+    if (r.awake) {
+      this.member(r, gibang ? 'gisaeng' : 'owner', bx - 0.2, -D / 2 - 1.2, 'sit_ground', gibang ? undefined : 'yangban');
+      this.member(r, gibang ? 'gisaeng' : 'wife', (-W / 2 + lx) / 2 + 0.3, -D / 2, 'sit_ground', gibang ? undefined : 'yangban_f');
+      this.member(r, 'servant', mid - 0.2, -D + 1.6, 'squat');
+    }
   }
 
-  private spawnOwner(r: Room): void {
+  /** 책장과 서안 (서책 보기) */
+  private study(r: Room, bookX: number, bookZ: number): void {
+    const D = r.D;
+    this.box(r, bookX, 0, bookZ, 0.4, 1.6, 1.2, '#5a3a20');
+    for (let i = 0; i < 4; i++) this.box(r, bookX - 0.22, 0.2 + i * 0.38, bookZ, 0.02, 0.25, 1.0, ['#3a4a6a', '#7a3a2a', '#c8b68a', '#4a5a3a'][i], false, false);
+    this.box(r, bookX - 1.4, 0, -D + 0.6, 1.1, 0.32, 0.5, '#5a3a20');
+    this.box(r, bookX - 1.4, 0.32, -D + 0.6, 0.6, 0.01, 0.35, '#f2ecdc', false, false);
+    r.spots.push({ lx: bookX - 1.4, lz: -D + 1.2, r: 0.9, prompt: () => ({ text: '서책 펼쳐 보기', detail: '한 시진이 흐른다' }), run: () => this.read() });
+    this.lamp(r, bookX - 0.3, -D + 0.4, 0.8, 0.8);
+  }
+
+  private furnishShop(r: Room): void {
+    const { W, D } = r;
+    const front = D >= 7 ? 4.6 : D;
+    const cz = -Math.min(2.1, front * 0.45);
+    this.box(r, 0, 0, cz, W - 2.0, 0.9, 0.6, C.woodMid);
+    this.box(r, 0, 0.9, cz, W - 1.9, 0.05, 0.7, C.woodLight, false);
+    const back = -front + 0.25;
+    this.box(r, 0, 0, back, W - 1.0, 0.04, 0.4, C.wood);
+    for (let i = 0; i < 3; i++) this.box(r, 0, 0.5 + i * 0.6, back, W - 1.0, 0.04, 0.4, C.wood, false);
+    const goods = ['#8c3b2e', '#3f5a7a', '#c8b68a', '#5c7a52', C.brass, C.white];
+    for (let i = 0; i < 3; i++)
+      for (let x = -W / 2 + 0.9; x < W / 2 - 0.9; x += 0.45) {
+        const hh = 0.18 + (Math.abs(Math.round(x * 7 + i)) % 3) * 0.06;
+        this.box(r, x, 0.54 + i * 0.6, back, 0.32, hh, 0.3, goods[Math.abs(Math.round(x * 3 + i)) % goods.length], false);
+      }
+    this.asset(r, 'prop_jar', -W / 2 + 0.6, -1.0, 0, 1);
+    this.box(r, W / 2 - 1.6, 0.95, cz, 0.35, 0.18, 0.25, C.woodDark, false);
+    this.lamp(r, W / 2 - 0.5, -1.0, 0.9, 1.1);
+    r.spots.push({ lx: -0.6, lz: cz + 0.7, r: 1.2, prompt: () => this.shopPrompt(r), run: () => this.shop(r) });
+    r.spots.push({ lx: W / 2 - 1.6, lz: cz + 0.65, r: 0.8, prompt: () => this.stealPrompt(r, 'till', '돈궤 털기'), run: () => this.steal(r, 'till', '돈궤') });
+    if (D >= 7) {
+      // 뒷방 창고 (비단·포목 더미)
+      const dx = W / 2 - 1.0;
+      this.partitionX(r, -front, dx);
+      for (let i = 0; i < 4; i++) {
+        const x = -W / 2 + 0.8 + i * 1.2;
+        if (x > W / 2 - 2) break;
+        for (let k = 0; k < 2; k++) this.box(r, x, k * 0.5, -D + 0.6, 1.0, 0.5, 0.8, k ? '#c8b58a' : '#a88a5c', k === 0);
+      }
+      this.box(r, -W / 2 + 0.7, 0, -front - 1.2, 0.9, 0.9, 0.9, C.woodDark);
+      r.spots.push({ lx: -W / 2 + 1.5, lz: -front - 1.2, r: 1.0, prompt: () => this.stealPrompt(r, 'store', '창고 비단 챙기기'), run: () => this.steal(r, 'store', '창고') });
+      this.lamp(r, W / 2 - 0.5, -front - 0.8, 0.9, 0.6);
+      if (r.awake) this.member(r, 'apprentice', 0.6, -D + 1.6, 'squat');
+    }
+    if (r.awake) this.member(r, 'owner', 0, cz - 0.9, 'rest_front', 'merchant');
+  }
+
+  private furnishJumak(r: Room): void {
+    const { W, D } = r;
+    // 부엌 (뒤쪽 오른편): 부뚜막과 가마솥
+    const kx = W / 2 - 1.5;
+    this.box(r, kx, 0, -D + 0.8, 2.4, 0.8, 1.3, '#8a6a4a');
+    this.cyl(r, kx - 0.5, 0.75, -D + 0.8, 0.5, 0.35, '#222222', false);
+    this.cyl(r, kx + 0.6, 0.75, -D + 0.8, 0.35, 0.3, '#2a2a2a', false);
+    const fire = new THREE.PointLight(0xff8a3a, 6, 7, 1.8);
+    fire.position.set(kx, 0.5, -D + 1.6);
+    r.root.add(fire);
+    for (let i = 0; i < 3; i++) this.asset(r, 'prop_jar', W / 2 - 0.5, -1.0 - i * 0.8, i, 0.85 - i * 0.08);
+    r.spots.push({ lx: kx, lz: -D + 2.1, r: 1.3, prompt: () => ({ text: '주모에게 주문하기', detail: this.ctx.wanted.level > 0 ? '수배 중에는 상대해 주지 않는다' : '국밥·탁주·장죽', disabled: this.ctx.wanted.level > 0 }), run: () => void openJumak(this.ctx, { ref: '주막' } as never) });
+    // 방 한 칸 (왼쪽 끝)
+    const px = -W / 2 + 3.0;
+    this.partitionZ(r, px, -1.2);
+    this.floorPatch(r, -W / 2 + 0.07, px - 0.07, -D, 0, C.ondol);
+    this.bedroom(r, -W / 2, px, { chest: '나그네 봇짐 뒤지기', sleepers: 2, tag: 'bundle' });
+    // 평상과 손님
+    const p0 = px + 0.6, p1 = Math.min(kx - 1.6, px + 3.2);
+    const rows = [-2.6, -D + 3.4].filter((z, i) => i === 0 || z < -4.6);
+    rows.forEach((z, i) => {
+      this.platform(r, p0, p1, z - 0.9, z + 0.9, 0.45, C.woodLight);
+      this.box(r, (p0 + p1) / 2, 0.45, z, 0.7, 0.25, 0.7, C.woodMid, false);
+      this.cyl(r, (p0 + p1) / 2 - 0.1, 0.7, z - 0.1, 0.12, 0.1, C.white, false);
+      this.cyl(r, (p0 + p1) / 2 + 0.2, 0.7, z + 0.1, 0.1, 0.14, '#8a6a4a', false);
+      if (r.awake && (!r.night || i === 0)) this.member(r, 'guest', p0 + 0.5, z, 'sit_ground');
+      if (r.awake && !r.night && rng.chance(0.6)) this.member(r, 'guest', p1 - 0.5, z + 0.2, 'talk');
+    });
+    this.lamp(r, (p0 + p1) / 2, -D / 2, 1.4, 1.4);
+    if (r.awake) this.member(r, 'owner', kx - 1.4, -D + 1.8, 'rest_hips', 'sangmin_f');
+  }
+
+  private furnishOffice(r: Room): void {
+    const { W, D } = r;
+    // 형방 (오른쪽 끝 칸): 문서 선반과 관아 궤
+    const px = W / 2 - 3.6;
+    this.partitionZ(r, px, -1.4);
+    for (let i = 0; i < 3; i++) this.box(r, W / 2 - 0.3, 0, -D + 1.0 + i * 1.6, 0.45, 2.0, 1.3, C.wood);
+    for (let i = 0; i < 9; i++) this.box(r, W / 2 - 0.55, 0.3 + (i % 3) * 0.6, -D + 0.6 + Math.floor(i / 3) * 1.6, 0.02, 0.3, 0.9, '#e8dcb8', false, false);
+    this.box(r, px + 1.2, 0, -D + 0.5, 1.1, 0.8, 0.6, C.woodDark);
+    r.spots.push({ lx: px + 1.2, lz: -D + 1.3, r: 0.9, prompt: () => this.stealPrompt(r, 'gwe', '관아 궤짝 뒤지기'), run: () => this.steal(r, 'gwe', '관아 궤') });
+    this.lamp(r, px + 0.5, -1.0, 1.2, 0.8);
+    // 동헌 대청: 단 위 사또 자리, 일월오봉도
+    const cx = (-W / 2 + px) / 2;
+    const dw = Math.min(8, px + W / 2 - 2);
+    this.platform(r, cx - dw / 2, cx + dw / 2, -D, -D + 2.6, 0.5, C.woodLight);
+    this.box(r, cx, 0.5, -D + 1.2, 2.2, 0.6, 0.8, '#5a2f1a');
+    this.box(r, cx, 0.5, -D + 0.1, 4.2, 2.6, 0.04, '#2f5a6a', false);
+    this.box(r, cx - 1.2, 2.3, -D + 0.13, 0.5, 0.5, 0.02, '#c8322a', false, false);
+    this.box(r, cx + 1.2, 2.3, -D + 0.13, 0.5, 0.5, 0.02, '#ecebe6', false, false);
+    for (let i = 0; i < 5; i++) this.box(r, cx - 1.6 + i * 0.8, 0.5, -D + 0.12, 0.6, 1.0 + (i % 2 ? 0.2 : 0.6), 0.02, '#3d6b4a', false, false);
+    for (const sx of [-1, 1]) for (const z of [-2.4, -D + 3.2]) if (z < -1.6) this.box(r, cx + sx * (dw / 2 + 0.6), 0, z, 0.32, r.def.h, 0.32, '#8e2a1e');
+    // 형구
+    this.asset(r, 'prop_hyeongteul', -W / 2 + 1.6, -D + 3.6, 0.4, 0.9);
+    this.lamp(r, cx - dw / 2 + 0.4, -D + 2.9, 1.3, 1.6);
+    this.lamp(r, cx + dw / 2 - 0.4, -D + 2.9, 1.3, 1.6);
+    r.spots.push({ lx: cx, lz: -D + 3.4, r: 1.6, prompt: () => ({ text: '관원에게 아뢰기', detail: '속전·격쟁·고을 소식' }), run: () => void this.office(r) });
+    if (r.awake) {
+      if (!r.night) this.member(r, 'owner', cx, -D + 1.9, 'sit_ground', 'yangban');
+      this.member(r, 'clerk', cx + 1.8, -D + 3.2, 'rest_behind');
+      this.member(r, 'guard', r.dX + 1.3, -1.0, 'idle');
+      if (!r.night) this.member(r, 'clerk', px + 1.5, -D / 2, 'kneel_work');
+    }
+  }
+
+  private furnishWarehouse(r: Room): void {
+    const { W, D } = r;
+    const cols = Math.max(2, Math.floor((W - 3) / 1.15));
+    for (let row = 0; row < 3; row++) {
+      const z = -D + 0.8 + row * 1.5;
+      if (z > -2.4) break;
+      for (let i = 0; i < cols; i++) {
+        const x = -W / 2 + 1.0 + i * 1.15;
+        for (let k = 0; k < 3; k++) this.box(r, x, k * 0.42, z, 1.0, 0.42, 0.7, k % 2 ? '#c8b58a' : '#d4c298', k === 0);
+      }
+    }
+    for (let i = 0; i < 3; i++) this.box(r, W / 2 - 1.0, 0, -D + 1.0 + i * 1.2, 1.0, 0.8 + (i % 2) * 0.3, 1.0, '#6b4a2a');
+    this.lamp(r, -W / 2 + 0.6, -1.2, 1.2, 1.0);
+    r.spots.push({ lx: -W / 2 + 2.1, lz: -2.0, r: 1.3, prompt: () => this.stealPrompt(r, 'sack', '쌀가마 짊어지기'), run: () => this.steal(r, 'sack', '쌀가마') });
+    if (r.awake) this.member(r, 'servant', 0.8, -1.9, 'squat');
+  }
+
+  private gibangSpot(r: Room, lx: number, lz: number): void {
+    this.box(r, lx - 1.2, 0, lz - 0.4, 1.2, 0.12, 0.4, '#7a4a28');
+    for (let i = 0; i < 12; i++) this.box(r, lx - 1.7 + i * 0.09, 0.12, lz - 0.4, 0.01, 0.06, 0.36, '#e8d9b0', false, false);
+    r.spots.push({ lx, lz: lz + 0.4, r: 1.2, prompt: () => this.gibangPrompt(), run: () => this.gibang() });
+  }
+
+  // ───────────────────────── 집안 사람 ─────────────────────────
+
+  private member(r: Room, role: Role, lx: number, lz: number, pose: RigLocomotion, type?: string): void {
     const ctx = this.ctx;
-    const ex = r as Room & { ownerLX?: number; ownerLZ?: number };
-    if (ex.ownerLX === undefined || ex.ownerLZ === undefined) return;
-    const [x, z] = localToWorld(ex.ownerLX, ex.ownerLZ, r.door.x, r.door.z, r.door.yaw);
-    const types = r.def.owner.filter((t) => ctx.data.npc.types[t]);
+    const types = (type ? [type] : ROLE_TYPES[role]).filter((t) => ctx.data.npc.types[t]);
     if (!types.length) return;
+    const [x, z] = this.W(r, lx, lz);
     const n = ctx.npcs.spawn(rng.pick(types), x, z, 'ambient');
     if (!n) return;
-    n.pos.set(x, r.floorY, z);
-    const face = r.door.yaw;
+    n.pos.set(x, ctx.world.surfaceY(x, z, r.floorY + 2), z);
+    const [fx, fz] = this.W(r, r.dX, -1.7);
+    const face = Math.atan2(fx - x, fz - z);
     n.yaw = face;
     n.keepUntil = Infinity;
     n.home.set(x, 0, z);
-    const pose = r.def.pose;
     let cried = false;
     n.brain = {
       state: 'interior',
@@ -589,41 +807,101 @@ export class InteriorSystem {
       onHurt: () => {
         if (cried) return;
         cried = true;
-        ctx.bus.emit('bark', { actorId: n.id, text: '"사람 살려! 강도야!"', duration: 2.5 });
-        ctx.wanted.forceCrime(r.kind === 'giwa' ? 'assault_yangban' : 'assault_citizen', new THREE.Vector3(r.door.x, 0, r.door.z));
+        const official = role === 'guard' || role === 'clerk';
+        ctx.bus.emit('bark', { actorId: n.id, text: official ? '"이놈! 관아에서 행패냐!"' : '"사람 살려! 강도야!"', duration: 2.5 });
+        const crime = official ? 'gwana_assault' : n.type.startsWith('yangban') ? 'assault_yangban' : 'assault_citizen';
+        ctx.wanted.forceCrime(crime, new THREE.Vector3(r.door.x, 0, r.door.z));
+        for (const m of r.members) m.npc.locoOverride = null;
       },
     };
-    r.owner = n;
+    const m: Member = { npc: n, role };
+    r.members.push(m);
+    r.spots.push({ lx, lz: lz + 0.4, r: 1.5, prompt: () => this.talkPrompt(r, m), run: () => this.talk(r, m) });
+  }
+
+  private ownerOf(r: Room): Member | undefined {
+    return r.members.find((m) => !m.npc.dead && !m.npc.isDowned(this.ctx.now) && (m.role === 'owner' || m.role === 'gisaeng'));
+  }
+
+  private canShelter(r: Room, m: Member): boolean {
+    return this.ctx.wanted.level > 0 && (m.role === 'owner' || m.role === 'wife' || m.role === 'gisaeng') && !r.sheltered && r.kind !== 'office';
+  }
+
+  private canHeal(r: Room, m: Member): boolean {
+    const a = this.ctx.player.actor;
+    return a.hp < a.hpMax * 0.6 && (m.role === 'wife' || m.role === 'owner' || m.role === 'gisaeng') && this.talked.get(`${r.key}:heal`) !== this.ctx.time.day && r.kind !== 'office' && r.kind !== 'shop';
+  }
+
+  private talkPrompt(r: Room, m: Member): PromptT {
+    const ctx = this.ctx;
+    const n = m.npc;
+    if (n.dead || n.isDowned(ctx.now)) return { text: '쓰러져 있다', disabled: true };
+    const name = n.def2.label;
+    if (this.canShelter(r, m)) {
+      const fee = this.shelterFee(r);
+      return { text: `${name}에게 숨겨 달라고 하기 — ${formatMoney(fee)}`, detail: '포졸이 와도 모른 척해 준다', disabled: ctx.player.money < fee };
+    }
+    if (this.canHeal(r, m)) return { text: `${name}에게 상처 동여매 달라고 하기`, detail: '하루 한 번' };
+    const code = name.charCodeAt(name.length - 1) - 0xac00;
+    const josa = code >= 0 && code < 11172 && code % 28 ? '과' : '와';
+    return { text: `${name}${josa} 이야기하기` };
+  }
+
+  private shelterFee(r: Room): number {
+    const lvl = this.ctx.wanted.level;
+    return (r.kind === 'giwa' || r.kind === 'gibang' ? 40 : r.kind === 'jumak' ? 15 : 10) * lvl;
+  }
+
+  private talk(r: Room, m: Member): void {
+    const ctx = this.ctx;
+    const n = m.npc;
+    const p = ctx.player;
+    p.actor.rig?.play('interact', { duration: 0.5 });
+    if (this.canShelter(r, m)) {
+      const fee = this.shelterFee(r);
+      const chance = clamp((r.kind === 'giwa' ? 0.35 : 0.75) - 0.12 * ctx.wanted.level, 0.05, 0.9);
+      if (rng.chance(chance)) {
+        p.addMoney(-fee);
+        r.sheltered = true;
+        ctx.bus.emit('bark', { actorId: n.id, text: '"어서 안쪽으로 드시오. 아무도 못 봤소."', duration: 3 });
+        ctx.hud.notify('주인이 숨겨 주기로 했다 — 포졸이 와도 들이닥치지 않는다', 'seal', 3);
+      } else {
+        ctx.bus.emit('bark', { actorId: n.id, text: '"쫓기는 사람은 못 들이오! 나가시오!"', duration: 3 });
+        ctx.hud.notify('거절당했다 — 주인이 소리를 지른다', 'warn', 2.4);
+        r.stormT = 1.5;
+      }
+      return;
+    }
+    if (this.canHeal(r, m)) {
+      this.talked.set(`${r.key}:heal`, ctx.time.day);
+      const a = p.actor;
+      a.hp = Math.min(a.hpMax, a.hp + 30);
+      ctx.bus.emit('bark', { actorId: n.id, text: '"쯧쯧, 어디서 이리 다치셨소. 이리 대 보시오."', duration: 3 });
+      ctx.hud.notify('상처를 동여맸다 (혈기 +30)', 'quiet', 2.4);
+      return;
+    }
+    const lines = TALK[m.role][r.night ? 'night' : 'day'];
+    ctx.bus.emit('bark', { actorId: n.id, text: rng.pick(lines), duration: 3.2 });
+    const tk = `${r.key}:treat`;
+    if (this.talked.get(tk) !== ctx.time.day && (r.kind === 'choga' || r.kind === 'jumak') && m.role !== 'guest' && rng.chance(0.5)) {
+      this.talked.set(tk, ctx.time.day);
+      p.stamina = Math.min(p.staminaMax, p.stamina + 30);
+      setTimeout(() => ctx.hud.notify('숭늉 한 사발을 얻어 마셨다 (기력 +30)', 'quiet', 2.4), 900);
+    }
   }
 
   // ───────────────────────── 행동 ─────────────────────────
 
-  private talk(r: Room): void {
-    const ctx = this.ctx;
-    const n = r.owner;
-    if (!n || n.dead) return;
-    const lines = TALK[r.kind][this.isNight() ? 'night' : 'day'];
-    ctx.bus.emit('bark', { actorId: n.id, text: rng.pick(lines), duration: 3.2 });
-    ctx.player.actor.rig?.play('interact', { duration: 0.5 });
-    // 하루 한 번 대접
-    if (this.talked.get(r.key) !== ctx.time.day && (r.kind === 'choga' || r.kind === 'jumak') && rng.chance(0.5)) {
-      this.talked.set(r.key, ctx.time.day);
-      const p = ctx.player;
-      p.stamina = Math.min(p.staminaMax, p.stamina + 30);
-      setTimeout(() => ctx.hud.notify('주인이 숭늉 한 사발을 내주었다 (기력 +30)', 'quiet', 2.4), 900);
-    }
-  }
-
-  private sleepPrompt(r: Room): { text: string; detail?: string; disabled?: boolean } {
+  private sleepPrompt(r: Room): PromptT {
     const ctx = this.ctx;
     const fee = this.sleepFee(r);
-    if (ctx.wanted.level > 0) return { text: '눈 붙이기', detail: '쫓기는 몸으로는 잠이 오지 않는다', disabled: true };
-    if (!r.owner) return { text: '몰래 눈 붙이기', detail: '들키면 쫓겨난다' };
+    if (ctx.wanted.level > 0 && !r.sheltered) return { text: '눈 붙이기', detail: '쫓기는 몸으로는 잠이 오지 않는다', disabled: true };
+    if (!this.ownerOf(r)) return { text: '몰래 눈 붙이기', detail: '들키면 쫓겨난다' };
     return { text: fee > 0 ? `하룻밤 묵기 — ${formatMoney(fee)}` : '눈 붙이기', detail: this.isNight() ? '아침까지 잔다' : '두 시진 쉰다', disabled: ctx.player.money < fee };
   }
 
   private sleepFee(r: Room): number {
-    if (!r.owner) return 0;
+    if (!this.ownerOf(r)) return 0;
     return r.kind === 'jumak' ? 4 : r.kind === 'giwa' || r.kind === 'gibang' ? 20 : 3;
   }
 
@@ -632,7 +910,7 @@ export class InteriorSystem {
     const p = ctx.player;
     const fee = this.sleepFee(r);
     if (fee > 0) p.addMoney(-fee);
-    const caught = !r.owner && rng.chance(0.25);
+    const caught = !this.ownerOf(r) && rng.chance(0.25);
     ctx.hud.setFade(0.95);
     p.busy = true;
     setTimeout(() => {
@@ -662,77 +940,121 @@ export class InteriorSystem {
     }, 600);
   }
 
-  private stealPrompt(r: Room, text: string): { text: string; detail?: string; disabled?: boolean } {
-    const ctx = this.ctx;
-    if (this.looted.get(r.key) === ctx.time.day) return { text, detail: '이미 털었다', disabled: true };
-    const crime = r.kind === 'office' ? '관아 물건 — 큰 죄' : r.owner && !r.owner.dead && !r.owner.isDowned(ctx.now) ? '주인이 보고 있다 — 들키면 절도' : '집안이 잠들었다 — 소리 나면 들킨다';
-    return { text, detail: crime };
+  /** 부엌 솥: 주인이 있으면 누룽지 얻어먹기, 없으면 몰래 퍼 먹기 */
+  private potPrompt(r: Room): PromptT {
+    const done = this.talked.get(`${r.key}:pot`) === this.ctx.time.day;
+    return { text: this.ownerOf(r) ? '솥에서 누룽지 얻어먹기' : '솥에 남은 밥 몰래 먹기', detail: done ? '솥이 비었다' : '혈기 회복', disabled: done };
   }
 
-  private steal(r: Room): void {
+  private pot(r: Room): void {
+    const ctx = this.ctx;
+    this.talked.set(`${r.key}:pot`, ctx.time.day);
+    const a = ctx.player.actor;
+    a.hp = Math.min(a.hpMax, a.hp + 20);
+    a.rig?.play('eat', { duration: 1.4 });
+    ctx.hud.notify('식은 밥을 한술 떴다 (혈기 +20)', 'quiet', 2.2);
+  }
+
+  private stealPrompt(r: Room, tag: string, text: string): PromptT {
+    const ctx = this.ctx;
+    if (this.looted.get(`${r.key}:${tag}`) === ctx.time.day) return { text, detail: '이미 털었다', disabled: true };
+    const awake = r.members.some((m) => !m.npc.dead && !m.npc.isDowned(ctx.now));
+    const detail = r.kind === 'office' ? '관아 물건 — 큰 죄' : awake ? '집안 사람이 보고 있다 — 들키면 절도' : r.sleepers.length ? '자는 사람이 깰 수 있다' : '조용히 하면 아무도 모른다';
+    return { text, detail };
+  }
+
+  private steal(r: Room, tag: string, what: string): void {
     const ctx = this.ctx;
     const p = ctx.player;
-    this.looted.set(r.key, ctx.time.day);
+    this.looted.set(`${r.key}:${tag}`, ctx.time.day);
     p.actor.rig?.play('interact', { duration: 0.9 });
+    const pp = p.actor.pos;
     const doorPos = new THREE.Vector3(r.door.x, ctx.terrain.heightAt(r.door.x, r.door.z), r.door.z);
     let msg = '';
-    switch (r.kind) {
-      case 'choga': {
-        const m = rng.int(2, 14);
-        p.addMoney(m);
-        msg = `엽전 ${m}푼을 챙겼다`;
-        break;
+    const rich = r.kind === 'giwa' || r.kind === 'gibang';
+    if (tag === 'rice' || tag === 'sack') {
+      ctx.economy.give('stolen_rice', 1);
+      msg = '쌀가마 하나를 짊어졌다';
+    } else if (tag === 'store') {
+      ctx.economy.give('stolen_silk', 1);
+      msg = '비단 한 필을 챙겼다';
+    } else if (tag === 'gwe') {
+      const m = rng.int(60, 160);
+      p.addMoney(m);
+      msg = `관아 궤짝에서 ${m}푼`;
+      if (rng.chance(0.3)) {
+        ctx.economy.give('hopae_forged', 1);
+        msg += ' · 빈 호패';
       }
-      case 'giwa':
-      case 'gibang': {
-        const m = rng.int(15, 70);
-        p.addMoney(m);
-        msg = `엽전 ${m}푼을 챙겼다`;
-        if (rng.chance(0.4)) {
-          ctx.economy.give('brass_bowl', 1);
-          msg += ' · 놋그릇 한 벌';
-        }
-        break;
+    } else if (tag === 'till') {
+      const m = rng.int(20, 60);
+      p.addMoney(m);
+      msg = `돈궤에서 ${m}푼을 쓸어 담았다`;
+    } else {
+      const m = rich ? rng.int(15, 70) : tag === 'bundle' ? rng.int(5, 25) : rng.int(2, 14);
+      p.addMoney(m);
+      msg = `${what}에서 엽전 ${m}푼`;
+      if ((rich || tag === 'mungap') && rng.chance(0.4)) {
+        ctx.economy.give('brass_bowl', 1);
+        msg += ' · 놋그릇 한 벌';
       }
-      case 'shop': {
-        const m = rng.int(20, 60);
-        p.addMoney(m);
-        msg = `돈궤에서 ${m}푼을 쓸어 담았다`;
-        break;
-      }
-      case 'office': {
-        const m = rng.int(60, 160);
-        p.addMoney(m);
-        msg = `관아 궤짝에서 ${m}푼`;
-        if (rng.chance(0.3)) {
-          ctx.economy.give('hopae_forged', 1);
-          msg += ' · 빈 호패';
-        }
-        break;
-      }
-      case 'warehouse':
-        ctx.economy.give('stolen_rice', 1);
-        msg = '쌀가마 하나를 짊어졌다';
-        break;
-      case 'jumak':
-        break;
     }
     ctx.audio.coin();
     ctx.hud.notify(msg, 'seal', 2.6);
-    const crime = r.kind === 'office' ? 'gwana_theft' : r.kind === 'warehouse' ? 'warehouse_theft' : 'theft';
-    const owner = r.owner;
-    if (owner && !owner.dead && !owner.isDowned(ctx.now)) {
-      ctx.bus.emit('bark', { actorId: owner.id, text: r.kind === 'office' ? '"이놈! 관아 물건에 손을 대?"' : '"도둑이야! 도둑 잡아라!"', duration: 2.6 });
+    const crime = r.kind === 'office' ? 'gwana_theft' : tag === 'rice' || tag === 'sack' ? 'warehouse_theft' : 'theft';
+    // 지켜보는 사람 (가까이 깨어 있는 집안 사람)
+    let witness: Member | undefined;
+    for (const m of r.members) {
+      if (m.npc.dead || m.npc.isDowned(ctx.now)) continue;
+      if (Math.hypot(m.npc.pos.x - pp.x, m.npc.pos.z - pp.z) < 9) witness = m;
+    }
+    if (witness) {
+      ctx.bus.emit('bark', { actorId: witness.npc.id, text: r.kind === 'office' ? '"이놈! 관아 물건에 손을 대?"' : '"도둑이야! 도둑 잡아라!"', duration: 2.6 });
       ctx.wanted.forceCrime(crime, doorPos);
-    } else if (r.kind === 'office' || rng.chance(0.22)) {
-      setTimeout(() => ctx.hud.notify('안쪽에서 인기척이… "도둑이야!"', 'warn', 2.4), 700);
+      return;
+    }
+    // 잠든 사람 곁이면 깰 수 있음
+    let wake = r.kind === 'office' ? 1 : 0.12;
+    for (const [sx, sz] of r.sleepers) {
+      const [wx, wz] = this.W(r, sx, sz);
+      if (Math.hypot(wx - pp.x, wz - pp.z) < 3.2) wake += 0.25;
+    }
+    if (rng.chance(wake)) {
+      setTimeout(() => ctx.hud.notify('이불 속에서 누가 벌떡 일어났다 — "도둑이야!"', 'warn', 2.4), 700);
       ctx.wanted.forceCrime(crime, doorPos);
     }
   }
 
-  private shopPrompt(r: Room): { text: string; detail?: string; disabled?: boolean } {
+  private badukPrompt(r: Room): PromptT {
+    const o = this.ownerOf(r);
+    const done = this.talked.get(`${r.key}:baduk`) === this.ctx.time.day;
+    return { text: '바둑 한 판 두기 — 10푼 내기', detail: !o ? '상대가 없다' : done ? '오늘은 이미 두었다' : '이기면 두 배', disabled: !o || done || this.ctx.player.money < 10 };
+  }
+
+  private baduk(r: Room): void {
     const ctx = this.ctx;
-    if (!r.owner) return { text: '물건 사기', detail: '주인이 없다', disabled: true };
+    this.talked.set(`${r.key}:baduk`, ctx.time.day);
+    ctx.hud.setFade(0.6);
+    setTimeout(() => {
+      ctx.time.jumpToHour((ctx.time.hour + 1) % 24);
+      ctx.hud.setFade(0);
+      const o = this.ownerOf(r);
+      if (rng.chance(0.45)) {
+        ctx.player.addMoney(10);
+        ctx.audio.coin();
+        if (o) ctx.bus.emit('bark', { actorId: o.npc.id, text: '"허허, 내가 졌네. 수가 깊구먼."', duration: 3 });
+        ctx.hud.notify('바둑을 이겼다 (+10푼)', 'seal', 2.4);
+      } else {
+        ctx.player.addMoney(-10);
+        if (o) ctx.bus.emit('bark', { actorId: o.npc.id, text: '"대마가 죽었구먼. 다음에 또 오게."', duration: 3 });
+        ctx.hud.notify('바둑을 졌다 (−10푼)', 'quiet', 2.4);
+      }
+    }, 600);
+  }
+
+  private shopPrompt(r: Room): PromptT {
+    const ctx = this.ctx;
+    if (!this.ownerOf(r)) return { text: '물건 사기', detail: '주인이 없다', disabled: true };
     if (ctx.wanted.level > 0) return { text: '물건 사기', detail: '수배 중에는 상대해 주지 않는다', disabled: true };
     const s = ctx.economy.shopNear(r.door.x, r.door.z, 16);
     return { text: s ? s.name : '물건 사기', detail: s ? '가게 주인과 흥정' : '요깃거리·약' };
@@ -786,7 +1108,7 @@ export class InteriorSystem {
     ctx.hud.notify(`${it.label}을(를) 샀다`, 'info', 2);
   }
 
-  private gibangPrompt(): { text: string; detail?: string; disabled?: boolean } {
+  private gibangPrompt(): PromptT {
     const fee = 30;
     return { text: `술상 받기 — ${formatMoney(fee)}`, detail: '가야금 소리에 한 시진', disabled: this.ctx.player.money < fee || this.ctx.wanted.level > 0 };
   }
@@ -816,15 +1138,16 @@ export class InteriorSystem {
     const lvl = ctx.wanted.level;
     const fine = this.fineOf(lvl);
     const today = ctx.time.day;
+    const staffed = r.members.some((m) => m.role === 'clerk' && !m.npc.dead);
     p.busy = true;
     ctx.input.exitLock();
     const choice = await ctx.hud.openModal({
       title: '관아',
       hanja: '관아',
-      body: r.owner ? `사령: "무슨 일로 왔느냐."  (가진 돈 ${formatMoney(p.money)})` : '숙직 아전이 졸고 있다.',
+      body: staffed ? `사령: "무슨 일로 왔느냐."  (가진 돈 ${formatMoney(p.money)})` : '숙직 아전이 졸고 있다.',
       options: [
-        { id: 'fine', label: lvl > 0 ? `죄를 자복하고 속전 바치기 — ${formatMoney(fine)}` : '자복할 죄가 없다', detail: lvl > 0 ? '수배가 풀린다' : undefined, disabled: lvl === 0 || p.money < fine || lvl >= 4 },
-        { id: 'petition', label: '격쟁 — 억울한 일을 아뢴다', detail: this.petitioned === today ? '오늘은 이미 아뢰었다' : '하루 한 번', disabled: this.petitioned === today || lvl > 0 },
+        { id: 'fine', label: lvl > 0 ? `죄를 자복하고 속전 바치기 — ${formatMoney(fine)}` : '자복할 죄가 없다', detail: lvl > 0 ? (lvl >= 4 ? '죄가 무거워 속전으로는 안 된다' : '수배가 풀린다') : undefined, disabled: lvl === 0 || p.money < fine || lvl >= 4 },
+        { id: 'petition', label: '격쟁 — 억울한 일을 아뢴다', detail: this.petitioned === today ? '오늘은 이미 아뢰었다' : '하루 한 번', disabled: this.petitioned === today || lvl > 0 || r.night },
         { id: 'news', label: '고을 소식 묻기' },
       ],
       cancelLabel: '물러나기',
