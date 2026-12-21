@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pointSegDist } from '../core/MathUtil';
 import type { GameContext } from '../core/GameContext';
 import type { DayPhase } from '../core/types';
 import type { HudBlip, BlipKind } from '../ui/HudTypes';
@@ -10,7 +11,7 @@ import { CitizenAI } from './CitizenAI';
 import { LawEnforcementAI } from './LawEnforcementAI';
 import { Impostors } from './Impostors';
 
-const POP_SCALE = 0.8;
+const POP_SCALE = 1;
 const MAX_NEAR_RIGS = 34;
 const _scr = { x: 0, y: 0 };
 const _v = new THREE.Vector3();
@@ -345,17 +346,64 @@ export class NPCScheduler {
     const radius = ctx.data.npc.population.radius;
     const night = ctx.time.curfew;
     for (let i = 0; i < 12; i++) {
-      const useDoor = rng.chance(night ? 0.2 : 0.45);
-      const c = useDoor ? this.randomDoorNear(p.x, p.z, radius) : ctx.world.wanderPoints[rng.int(0, ctx.world.wanderPoints.length - 1)];
+      const roll = rng.next();
+      const useDoor = roll < (night ? 0.2 : 0.35);
+      const onRoad = !useDoor && !night && roll < 0.8;
+      const c = useDoor ? this.randomDoorNear(p.x, p.z, radius) : onRoad ? this.randomRoadPoint(p.x, p.z) : ctx.world.wanderPoints[rng.int(0, ctx.world.wanderPoints.length - 1)];
       if (!c) continue;
       const d = Math.hypot(c.x - p.x, c.z - p.z);
-      if (d < 35 || d > radius) continue;
-      if (d < 90 && this.onScreen(_v.set(c.x, ctx.terrain.heightAt(c.x, c.z), c.z))) continue;
+      if (d < 22 || d > radius) continue;
+      // 플레이어 가까이(110m 안) 우선 — 먼 곳은 일부만
+      if (d > 110 && !rng.chance(0.3)) continue;
+      // 화면 안에선 집 문간에서 나오는 사람만 (허공에서 튀어나오지 않게)
+      if (d < 90 && !(useDoor && d > 28) && !(onRoad && d > 60) && this.onScreen(_v.set(c.x, ctx.terrain.heightAt(c.x, c.z) + 1, c.z))) continue;
       if (!ctx.nav.walkable(c.x, c.z)) continue;
       const n = this.spawn(type, c.x, c.z, 'ambient');
-      if (n && n.brain instanceof CitizenAI) n.brain.pickWander();
+      if (!n || !(n.brain instanceof CitizenAI)) return;
+      n.brain.pickWander();
+      // 낮엔 둘셋이 어울려 다니는 무리
+      if (!night && rng.chance(0.38)) {
+        const extra = rng.chance(0.3) ? 2 : 1;
+        const kin = rng.chance(0.6) ? type : (rng.weighted(weights) ?? type);
+        for (let k = 0; k < extra; k++) {
+          const w = ctx.nav.nearestWalkable(c.x + rng.range(-1.6, 1.6), c.z + rng.range(-1.6, 1.6), 3);
+          if (!w) break;
+          const m = this.spawn(kin, w.x, w.z, 'ambient');
+          if (m && m.brain instanceof CitizenAI) {
+            m.brain.leader = n;
+            m.brain.pickWander();
+          }
+        }
+      }
       return;
     }
+  }
+
+  /** 플레이어 둘레 25~110m 안의 큰길 위 한 점 (넓은 길일수록 잘 뽑힘) */
+  private randomRoadPoint(px: number, pz: number): { x: number; z: number } | null {
+    const roads = this.ctx.data.map.roads;
+    for (let tries = 0; tries < 6; tries++) {
+      const ang = rng.next() * Math.PI * 2;
+      const dist = rng.range(25, 110);
+      const qx = px + Math.sin(ang) * dist, qz = pz + Math.cos(ang) * dist;
+      let best: { x: number; z: number; w: number } | null = null;
+      let bd = 1e9;
+      for (const r of roads) {
+        for (let i = 0; i < r.points.length - 1; i++) {
+          const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];
+          const q = pointSegDist(qx, qz, ax, az, bx, bz);
+          const score = q.d - r.width;
+          if (score < bd) {
+            bd = score;
+            best = { x: ax + (bx - ax) * q.t, z: az + (bz - az) * q.t, w: r.width };
+          }
+        }
+      }
+      if (!best || bd > 30) continue;
+      const lat = Math.max(0.5, best.w / 2 - 2);
+      return { x: best.x + rng.range(-lat, lat), z: best.z + rng.range(-lat, lat) };
+    }
+    return null;
   }
 
   private updateMerchants(): void {
@@ -365,7 +413,9 @@ export class NPCScheduler {
     ctx.world.stalls.forEach((s, i) => {
       if (!s.merchant || this.stallMerchant.has(i)) return;
       const d = Math.hypot(s.x - p.x, s.z - p.z);
-      if (d > 140 || d < 18) return;
+      if (d > 140) return;
+      // 가까운 좌판은 화면 밖일 때만 상인을 세움 (눈앞에서 튀어나오지 않게)
+      if (d < 18 && this.onScreen(_v.set(s.mx, ctx.terrain.heightAt(s.mx, s.mz) + 1, s.mz))) return;
       const prop = ctx.world.propById(s.propId);
       if (prop && (!prop.alive || prop.hidden)) return;
       const n = this.spawn('merchant', s.mx, s.mz, 'merchant');
@@ -386,10 +436,11 @@ export class NPCScheduler {
     // 인구 관리
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
-      this.spawnT = 0.35;
       let ambient = 0;
       for (const n of this.npcs) if (n.mode === 'ambient') ambient++;
-      if (ambient < this.ambientTarget(ctx.time.phase)) this.spawnAmbient();
+      const target = this.ambientTarget(ctx.time.phase);
+      this.spawnT = ambient < target * 0.7 ? 0.1 : 0.3;
+      if (ambient < target) this.spawnAmbient();
       this.refreshPatrols();
     }
     this.merchantT -= dt;

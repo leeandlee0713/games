@@ -2362,12 +2362,12 @@
   }
  },
  "population": {
-  "radius": 230,
+  "radius": 175,
   "byPhase": {
-   "dawn": 45,
-   "day": 105,
-   "dusk": 70,
-   "evening": 34,
+   "dawn": 70,
+   "day": 220,
+   "dusk": 140,
+   "evening": 50,
    "curfew": 12
   }
  },

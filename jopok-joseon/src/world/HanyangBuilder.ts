@@ -78,6 +78,7 @@ export class HanyangBuilder {
       ['백성들의 집을 짓는 중', () => this.buildBlocks()],
       ['난전 좌판을 펴는 중', () => this.buildStalls()],
       ['나루와 소품을 놓는 중', () => this.buildProps()],
+      ['저잣거리에 짐과 간판을 늘어놓는 중', () => this.buildStreetLife()],
       ['한양을 마무리하는 중', () => this.finalize()],
     ];
     for (let i = 0; i < steps.length; i++) {
@@ -858,15 +859,17 @@ export class HanyangBuilder {
     }
   }
 
+  private stallIdx = 0;
+  private addStall(x: number, z: number, yaw: number, merchantChance: number): void {
+    const rng = new Rng(9000 + this.stallIdx++);
+    // 좌판마다 물건이 다르게: 시드가 다른 8가지 모양을 번갈아 씀
+    this.addInstance(`prop_stall@${this.stallIdx % 8}`, x, z, yaw, { destructible: { hp: 26, material: 'wood', color: 0x8a6a42, market: true } });
+    const [mx, mz] = localToWorld(0, -1.15, x, z, yaw);
+    this.world.stalls.push({ x, z, yaw, mx, mz, propId: -1, merchant: rng.chance(merchantChance) });
+    this.nav.setFlagOBB(x, z, 2, 2, 0, NF.MARKET);
+  }
+
   private buildStalls(): void {
-    let idx = 0;
-    const addStall = (x: number, z: number, yaw: number, merchantChance: number) => {
-      const rng = new Rng(9000 + idx++);
-      this.addInstance('prop_stall', x, z, yaw, { destructible: { hp: 26, material: 'wood', color: 0x8a6a42, market: true } });
-      const [mx, mz] = localToWorld(0, -1.15, x, z, yaw);
-      this.world.stalls.push({ x, z, yaw, mx, mz, propId: -1, merchant: rng.chance(merchantChance) });
-      this.nav.setFlagOBB(x, z, 2, 2, 0, NF.MARKET);
-    };
     for (const l of this.map.stallLines) {
       const len = Math.hypot(l.to[0] - l.from[0], l.to[1] - l.from[1]);
       const n = Math.floor(len / l.spacing);
@@ -874,12 +877,166 @@ export class HanyangBuilder {
         const t = n ? i / n : 0;
         const x = l.from[0] + (l.to[0] - l.from[0]) * t, z = l.from[1] + (l.to[1] - l.from[1]) * t;
         if (!this.isFree([x - 1.2, z - 1, x + 1.2, z + 1], 0)) continue;
-        addStall(x, z, l.rot, l.merchantChance);
+        this.addStall(x, z, l.rot, l.merchantChance);
       }
     }
     for (const g of this.map.stallGrids) {
       for (let x = g.rect[0] + g.spacing[0] / 2; x < g.rect[2]; x += g.spacing[0]) {
-        for (let z = g.rect[1] + g.spacing[1] / 2; z < g.rect[3]; z += g.spacing[1]) addStall(x, z, g.rot, g.merchantChance);
+        for (let z = g.rect[1] + g.spacing[1] / 2; z < g.rect[3]; z += g.spacing[1]) this.addStall(x, z, g.rot, g.merchantChance);
+      }
+    }
+  }
+
+  // ───────────────────────── 저잣거리 살림살이 ─────────────────────────
+
+  /** 큰길 가운데 난전, 길가의 짐·독·수레, 가게 간판과 초롱 — 번화한 저잣거리 */
+  private buildStreetLife(): void {
+    const rng = new Rng(4242);
+    const placed: [number, number][] = [];
+    const t = this.terrain;
+    const stalls = this.world.stalls;
+    const roads = this.map.roads;
+    const near = (x: number, z: number, r: number, list: { x: number; z: number }[] | [number, number][]): boolean => {
+      for (const q of list as ({ x: number; z: number } | [number, number])[]) {
+        const qx = Array.isArray(q) ? q[0] : q.x, qz = Array.isArray(q) ? q[1] : q.z;
+        if ((qx - x) ** 2 + (qz - z) ** 2 < r * r) return true;
+      }
+      return false;
+    };
+    // 다른 길과 만나는 네거리는 비워 둠
+    const atCrossing = (x: number, z: number, self: string): boolean => {
+      for (const r of roads) {
+        if (r.id === self) continue;
+        for (let i = 0; i < r.points.length - 1; i++) {
+          const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];
+          if (pointSegDist(x, z, ax, az, bx, bz).d < r.width / 2 + 3) return true;
+        }
+      }
+      return false;
+    };
+    const okSpot = (x: number, z: number, self: string, clear = 2.6, door = 1.4): boolean =>
+      this.nav.walkable(x, z) && !t.inStreamChannel(x, z) && !atCrossing(x, z, self) && !near(x, z, clear, stalls) && !near(x, z, door, this.world.doors) && !near(x, z, 2.0, placed) && this.isFree([x - 0.8, z - 0.8, x + 0.8, z + 0.8], 0);
+
+    // 1) 운종가 한가운데 난전 (양쪽으로 4m 넘게 길을 남김)
+    const jong = roads.find((r) => r.id === 'jongno');
+    if (jong) {
+      const zc = jong.points[0][1];
+      for (let x = jong.points[0][0] + 210; x < jong.points[1][0] - 255; x += 11) {
+        if (x > -84 && x < -38) continue;
+        const flip = Math.round(x / 11) % 2 === 0;
+        const z = zc + (flip ? 0.6 : -0.6);
+        if (!okSpot(x, z, 'jongno', 3)) continue;
+        this.addStall(x, z, flip ? 0 : Math.PI, 0.7);
+        placed.push([x, z]);
+      }
+    }
+
+    // 2) 길가 짐 무더기
+    type Pile = 'sacks' | 'jars' | 'rice' | 'hay' | 'cart' | 'bench' | 'jangdok';
+    const mainW: [Pile, number][] = [['sacks', 26], ['jars', 22], ['rice', 16], ['hay', 8], ['cart', 9], ['bench', 9], ['jangdok', 10]];
+    const sideW: [Pile, number][] = [['sacks', 18], ['jars', 24], ['rice', 8], ['hay', 18], ['cart', 6], ['bench', 6], ['jangdok', 20]];
+    const pick = (w: [Pile, number][]): Pile => {
+      let sum = 0;
+      for (const [, v] of w) sum += v;
+      let r = rng.next() * sum;
+      for (const [k, v] of w) if ((r -= v) <= 0) return k;
+      return w[0][0];
+    };
+    const sack = { destructible: { hp: 10, material: 'straw' as const, color: 0xb89a66, market: false } };
+    const jar = { destructible: { hp: 8, material: 'ceramic' as const, color: 0x6a4a30, market: false } };
+    const pile = (kind: Pile, x: number, z: number, along: number, out: number): void => {
+      // out: 길 바깥쪽(벽 쪽) 단위 방향 각
+      const ox = Math.sin(out), oz = Math.cos(out);
+      const ax = Math.sin(along), az = Math.cos(along);
+      const at = (a: number, o: number): [number, number] => [x + ax * a + ox * o, z + az * a + oz * o];
+      switch (kind) {
+        case 'sacks': {
+          const n = rng.int(2, 4);
+          for (let i = 0; i < n; i++) {
+            const [px, pz] = at((i - n / 2) * 0.62 + rng.range(-0.1, 0.1), rng.range(-0.15, 0.2));
+            this.addInstance('prop_cargo_sack', px, pz, rng.range(0, 6.28), { ...sack, scale: rng.range(0.85, 1.1) });
+          }
+          break;
+        }
+        case 'jars': {
+          const n = rng.int(1, 4);
+          for (let i = 0; i < n; i++) {
+            const [px, pz] = at((i - n / 2) * 0.6, rng.range(-0.1, 0.25));
+            this.addInstance('prop_jar', px, pz, rng.range(0, 6.28), { ...jar, scale: rng.range(0.6, 0.95) });
+          }
+          break;
+        }
+        case 'jangdok': {
+          const [px, pz] = at(0, 0.2);
+          this.addInstance('prop_jangdok', px, pz, along, { destructible: { hp: 20, material: 'ceramic', color: 0x5a3a22, market: false }, scale: rng.range(0.7, 0.85) });
+          break;
+        }
+        case 'rice':
+          this.addInstance('prop_rice_sacks', x + ox * 0.2, z + oz * 0.2, along + rng.range(-0.3, 0.3), { destructible: { hp: 14, material: 'straw', color: 0xc2a160, market: false }, scale: rng.range(0.75, 0.95) });
+          break;
+        case 'hay':
+          this.addInstance('prop_haystack', x + ox * 0.3, z + oz * 0.3, rng.range(0, 6.28), { scale: rng.range(0.42, 0.58) });
+          break;
+        case 'cart':
+          this.addInstance('prop_cart', x, z, along + (rng.chance(0.5) ? 0 : Math.PI) + rng.range(-0.2, 0.2), {});
+          break;
+        case 'bench': {
+          const ud = this.place('prop_pyeongsang', x + ox * 0.3, z + oz * 0.3, along + Math.PI / 2, {}, { homes: false });
+          void ud;
+          break;
+        }
+      }
+      placed.push([x, z]);
+    };
+    for (const r of roads) {
+      if (r.width < 6) continue;
+      const main = !!r.main || r.id === 'chilpae';
+      const chance = main ? 0.6 : 0.35;
+      const step = main ? 3.6 : 5.5;
+      for (let i = 0; i < r.points.length - 1; i++) {
+        const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];
+        const len = Math.hypot(bx - ax, bz - az);
+        const along = Math.atan2(bx - ax, bz - az);
+        const nx = (bz - az) / len, nz = -(bx - ax) / len; // 길에 수직
+        for (let d = 3; d < len - 3; d += step) {
+          for (const side of [-1, 1]) {
+            if (!rng.chance(chance)) continue;
+            const off = r.width / 2 - (main ? 1.3 : 0.85);
+            const x = ax + ((bx - ax) * d) / len + nx * off * side + rng.range(-0.8, 0.8) * (bx - ax) / len;
+            const z = az + ((bz - az) * d) / len + nz * off * side + rng.range(-0.8, 0.8) * (bz - az) / len;
+            if (!okSpot(x, z, r.id)) continue;
+            pile(pick(main ? mainW : sideW), x, z, along, Math.atan2(nx * side, nz * side));
+          }
+        }
+      }
+    }
+
+    // 3) 시전 간판과 길가 초롱 (운종가·남대문로)
+    const signs = ['布', '米', '酒', '藥', '紙', '鹽', '魚', '履', '笠', '綿', '絲', '錦', '油', '飯', '茶', '鐵', '器', '書'];
+    for (const id of ['jongno', 'namdaemunno']) {
+      const r = roads.find((q) => q.id === id);
+      if (!r) continue;
+      const [ax, az] = r.points[0], [bx, bz] = r.points[r.points.length - 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const along = Math.atan2(bx - ax, bz - az);
+      const nx = (bz - az) / len, nz = -(bx - ax) / len;
+      let k = 0;
+      for (let d = 8; d < len - 8; d += 9) {
+        for (const side of [-1, 1]) {
+          const off = r.width / 2 - 0.35;
+          const x = ax + ((bx - ax) * d) / len + nx * off * side;
+          const z = az + ((bz - az) * d) / len + nz * off * side;
+          if (!okSpot(x, z, r.id, 1.6)) continue;
+          const lantern = k % 3 === 2;
+          k++;
+          if (lantern) this.place('prop_lantern', x, z, along, {}, { homes: false, nav: false });
+          else if (rng.chance(0.75)) {
+            // 간판은 길 안쪽으로 내걸림
+            const yaw = Math.atan2(nx * side, nz * side) + Math.PI / 2;
+            this.place('prop_shop_sign', x, z, yaw, { text: signs[rng.int(0, signs.length - 1)] }, { homes: false, nav: false });
+          } else continue;
+          placed.push([x, z]);
+        }
       }
     }
   }
@@ -1014,15 +1171,16 @@ export class HanyangBuilder {
     this.instancedMeshes = [];
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
-    for (const [assetId, list] of this.instances) {
-      const tpl = this.assets.create(assetId);
+    for (const [key, list] of this.instances) {
+      const [assetId, variant] = key.split('@');
+      const tpl = this.assets.create(assetId, variant !== undefined ? { seed: 7919 * (Number(variant) + 1) } : {});
       const merged = mergeObject(tpl);
       if (!merged) continue;
       const mat = merged.materials.length === 1 ? merged.materials[0] : merged.materials;
       const mesh = new THREE.InstancedMesh(merged.geometry, mat, list.length);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      mesh.name = `inst_${assetId}`;
+      mesh.name = `inst_${key}`;
       const he = this.assets.entry(assetId)?.transform?.colliderHalfExtents ?? [0.5, 0.5, 0.5];
       list.forEach((e, i) => {
         q.setFromAxisAngle(up, e.yaw);
@@ -1066,8 +1224,9 @@ export class HanyangBuilder {
     }
     // 좌판 → 파괴물 연결
     if (!rebuild) {
-      const stalls = this.world.props.filter((p) => p.assetId === 'prop_stall');
-      this.world.stalls.forEach((s, i) => (s.propId = stalls[i]?.id ?? -1));
+      const byPos = new Map<string, number>();
+      for (const p of this.world.props) if (p.assetId === 'prop_stall') byPos.set(`${p.x.toFixed(2)},${p.z.toFixed(2)}`, p.id);
+      this.world.stalls.forEach((s) => (s.propId = byPos.get(`${s.x.toFixed(2)},${s.z.toFixed(2)}`) ?? -1));
     }
   }
 

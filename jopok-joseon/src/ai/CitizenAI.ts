@@ -4,8 +4,9 @@ import type { Actor } from '../gameplay/Actor';
 import { rng } from '../core/Random';
 import type { Brain, NPC } from './NPC';
 import { canSee } from './Perception';
+import { localToWorld } from '../core/MathUtil';
 
-type CState = 'wander' | 'idle' | 'merchant' | 'flee' | 'cower' | 'fight' | 'home' | 'down';
+type CState = 'wander' | 'idle' | 'merchant' | 'flee' | 'cower' | 'fight' | 'home' | 'down' | 'browse' | 'follow';
 
 /** 백성·상인·왈패(별감·검계) — 배회, 장사, 도망, 웅크림, 맞서 싸움, 귀가 */
 export class CitizenAI implements Brain {
@@ -14,6 +15,10 @@ export class CitizenAI implements Brain {
   private danger = new THREE.Vector3();
   private fightUntil = 0;
   private hostileChecked = 0;
+  /** 일행(함께 다니는 사람) — 있으면 그 사람을 따라 걷고, 멈추면 마주 보고 이야기 */
+  leader: NPC | null = null;
+  private side = rng.chance(0.5) ? 1 : -1;
+  private browseStall = -1;
 
   constructor(private ctx: GameContext, private npc: NPC) {
     if (npc.mode === 'merchant') this.state = 'merchant';
@@ -139,7 +144,7 @@ export class CitizenAI implements Brain {
         }
         if (n.arrived) {
           this.state = 'idle';
-          this.t = 2 + rng.next() * 7;
+          this.t = 1.5 + rng.next() * 5;
           n.stop();
           if (rng.chance(0.08)) n.bark(n.def2.barks, 2.2, 0.4);
         }
@@ -148,6 +153,58 @@ export class CitizenAI implements Brain {
       case 'idle': {
         if (n.distToPlayer() < 3 && player.attack === null && rng.chance(0.02)) n.faceTo(player.pos.x, player.pos.z, dt, 3);
         if (this.t <= 0) this.pickWander();
+        break;
+      }
+      case 'browse': {
+        const s = ctx.world.stalls[this.browseStall];
+        if (!s || !ctx.world.marketOpen) {
+          this.pickWander();
+          break;
+        }
+        if (n.arrived || !n.hasGoal) {
+          if (this.t > 30) this.t = 5 + rng.next() * 10;
+          n.stop();
+          n.faceTo(s.x, s.z, dt, 5);
+          if (rng.chance(0.01)) n.bark(n.def2.barks, 2.2, 0.35);
+          if (this.t <= 0) this.pickWander();
+        }
+        break;
+      }
+      case 'follow': {
+        const l = this.leader;
+        if (!l || l.removed || l.dead || l.isDowned(now) || l.pos.distanceTo(n.pos) > 30 || ctx.time.phase === 'curfew') {
+          this.leader = null;
+          this.pickWander();
+          break;
+        }
+        const ls = (l.brain as CitizenAI).state;
+        const d = Math.hypot(l.pos.x - n.pos.x, l.pos.z - n.pos.z);
+        if (ls === 'flee') {
+          this.danger.copy(ctx.player.actor.pos);
+          this.enterFlee();
+          break;
+        }
+        if (ls === 'wander' || ls === 'follow') {
+          // 일행 옆에서 나란히 걷기
+          if (this.t <= 0 || d > 3.5) {
+            this.t = 0.6;
+            const fx = Math.sin(l.yaw), fz = Math.cos(l.yaw);
+            const tx = l.pos.x - fz * 0.85 * this.side - fx * 0.4, tz = l.pos.z + fx * 0.85 * this.side - fz * 0.4;
+            n.goTo(tx, tz, d > 3 ? n.def2.walk * 1.35 : n.def2.walk);
+          }
+        } else {
+          // 멈춰 서서 이야기
+          if (d > 1.9) {
+            if (this.t <= 0) {
+              this.t = 0.8;
+              n.goTo(l.pos.x + this.side * 1.1, l.pos.z + 0.7, n.def2.walk);
+            }
+          } else {
+            n.stop();
+            n.faceTo(l.pos.x, l.pos.z, dt, 4);
+            if (rng.chance(0.006)) n.bark(n.def2.barks, 2.2, 0.3);
+          }
+        }
         break;
       }
       case 'flee': {
@@ -215,17 +272,117 @@ export class CitizenAI implements Brain {
   pickWander(): void {
     const ctx = this.ctx;
     const n = this.npc;
+    if (this.leader && !this.leader.removed && !this.leader.dead) {
+      this.state = 'follow';
+      this.t = 0;
+      return;
+    }
+    this.leader = null;
+    // 이번 프레임 길찾기 예산이 바닥났으면 잠깐 뒤 다시 (실패해서 멍하니 서 있지 않게)
+    if (ctx.nav.searchesThisFrame > 6) {
+      this.state = 'idle';
+      this.t = 0.15 + rng.next() * 0.5;
+      return;
+    }
+    // 장이 서 있으면 가까운 좌판에 들러 물건 구경
+    if (ctx.world.marketOpen && ctx.time.phase !== 'curfew' && ctx.time.phase !== 'evening' && rng.chance(0.35) && this.tryBrowse()) return;
     this.state = 'wander';
-    const pts = ctx.region && !ctx.region.inHanyang && ctx.region.wanderPoints.length ? ctx.region.wanderPoints : (ctx.world.wanderPoints as { x: number; z: number }[]);
-    for (let i = 0; i < 6; i++) {
+    const inHanyang = !ctx.region || ctx.region.inHanyang;
+    // 한양: 절반은 가까운 큰길을 따라 오가기 (길이 사람으로 차도록)
+    if (inHanyang && rng.chance(0.55) && this.walkStreet()) return;
+    const pts = !inHanyang && ctx.region?.wanderPoints.length ? ctx.region.wanderPoints : (ctx.world.wanderPoints as { x: number; z: number }[]);
+    for (let i = 0; i < 30; i++) {
       const p = rng.chance(0.25) ? ctx.npcs.randomDoorNear(n.pos.x, n.pos.z, 70) : rng.pick(pts);
       if (!p) continue;
       const d = Math.hypot(p.x - n.pos.x, p.z - n.pos.z);
       if (d < 8 || d > 90) continue;
       if (n.goTo(p.x + rng.range(-1.5, 1.5), p.z + rng.range(-1.5, 1.5), n.def2.walk)) return;
+      if (ctx.nav.searchesThisFrame > 6) {
+        this.state = 'idle';
+        this.t = 0.2 + rng.next() * 0.5;
+        return;
+      }
     }
     // 가까운 곳 서성이기
     const w = ctx.nav.nearestWalkable(n.pos.x + rng.range(-12, 12), n.pos.z + rng.range(-12, 12), 6);
     if (w) n.goTo(w.x, w.z, n.def2.walk);
+  }
+
+  private tryBrowse(): boolean {
+    const ctx = this.ctx;
+    const n = this.npc;
+    const stalls = ctx.world.stalls;
+    let best = -1;
+    let bd = 45;
+    for (let k = 0; k < 10; k++) {
+      const i = rng.int(0, stalls.length - 1);
+      const s = stalls[i];
+      if (!s) continue;
+      const d = Math.hypot(s.x - n.pos.x, s.z - n.pos.z);
+      if (d < bd && d > 2) {
+        bd = d;
+        best = i;
+      }
+    }
+    if (best < 0) {
+      // 무작위로 못 찾으면 가까운 것부터 훑기
+      for (let i = 0; i < stalls.length; i++) {
+        const s = stalls[i];
+        const d = Math.hypot(s.x - n.pos.x, s.z - n.pos.z);
+        if (d < bd && d > 2) {
+          bd = d;
+          best = i;
+        }
+      }
+    }
+    if (best < 0) return false;
+    const s = stalls[best];
+    const prop = ctx.world.propById(s.propId);
+    if (prop && (!prop.alive || prop.hidden)) return false;
+    const [cx, cz] = localToWorld(rng.range(-0.7, 0.7), rng.range(1.35, 1.9), s.x, s.z, s.yaw);
+    if (!n.goTo(cx, cz, n.def2.walk)) return false;
+    this.state = 'browse';
+    this.browseStall = best;
+    this.t = 99;
+    return true;
+  }
+
+  /** 가까운 길 위의 한 점(20~80m 앞뒤)으로 걷기 */
+  private walkStreet(): boolean {
+    const ctx = this.ctx;
+    const n = this.npc;
+    const roads = ctx.data.map.roads;
+    for (let tries = 0; tries < 4; tries++) {
+      let best: { ax: number; az: number; bx: number; bz: number; w: number; t: number; len: number; d: number } | null = null;
+      for (const r of roads) {
+        for (let i = 0; i < r.points.length - 1; i++) {
+          const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];
+          const dx = bx - ax, dz = bz - az;
+          const len = Math.hypot(dx, dz) || 1;
+          const t = Math.max(0, Math.min(1, ((n.pos.x - ax) * dx + (n.pos.z - az) * dz) / (len * len)));
+          const d = Math.hypot(ax + dx * t - n.pos.x, az + dz * t - n.pos.z);
+          // 가까운 길일수록, 넓은 길일수록 잘 고름
+          const score = d / (0.6 + r.width / 10) + rng.next() * 25;
+          if (d < 70 && (!best || score < best.d)) best = { ax, az, bx, bz, w: r.width, t, len, d: score };
+        }
+      }
+      if (!best) return false;
+      const step = (rng.chance(0.5) ? 1 : -1) * rng.range(20, 80);
+      const t2 = Math.max(0, Math.min(1, best.t + step / best.len));
+      const dx = (best.bx - best.ax) / best.len, dz = (best.bz - best.az) / best.len;
+      const lat = rng.range(-1, 1) * Math.max(0.5, best.w / 2 - 2.2);
+      const x = best.ax + (best.bx - best.ax) * t2 + dz * lat, z = best.az + (best.bz - best.az) * t2 - dx * lat;
+      if (Math.hypot(x - n.pos.x, z - n.pos.z) < 10) continue;
+      if (n.goTo(x, z, n.def2.walk)) {
+        this.state = 'wander';
+        return true;
+      }
+      if (ctx.nav.searchesThisFrame > 6) {
+        this.state = 'idle';
+        this.t = 0.2 + rng.next() * 0.5;
+        return true;
+      }
+    }
+    return false;
   }
 }
