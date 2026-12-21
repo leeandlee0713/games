@@ -86,12 +86,15 @@ export class HanyangBuilder {
       ['운종가 시전 행랑을 세우는 중', () => this.buildRows()],
       ['양반가와 기방을 짓는 중', () => this.buildCompounds()],
       ['종각과 포도청을 세우는 중', () => this.buildLandmarks()],
+      ['왈패들의 소굴을 꾸미는 중', () => this.buildDens()],
+      ['창덕궁과 종묘, 궐 앞 관아를 짓는 중', () => this.buildPalace()],
       ['주막을 여는 중', () => this.buildJumak()],
       ['백성들의 집을 짓는 중', () => this.buildBlocks()],
       ['난전 좌판을 펴는 중', () => this.buildStalls()],
       ['나루와 소품을 놓는 중', () => this.buildProps()],
       ['저잣거리에 짐과 간판을 늘어놓는 중', () => this.buildStreetLife()],
       ['강가에 버드나무를 심는 중', () => this.buildRiverside()],
+      ['동네 사람들이 모일 자리를 고르는 중', () => this.buildHangouts()],
       ['한양을 마무리하는 중', () => this.finalize()],
     ];
     for (let i = 0; i < steps.length; i++) {
@@ -160,7 +163,7 @@ export class HanyangBuilder {
       for (const d of ud.doors ?? []) {
         if (d.kind === 'gate') continue;
         const [wx, wz] = localToWorld(d.x, d.z, x, z, yaw);
-        (opts.homes !== false ? this.world.doors : this.world.extraDoors).push({ x: wx, z: wz, yaw: yaw + d.yaw, asset: assetId, kind: d.kind, b: { x, z, yaw, w: fp[0], d: fp[1] } });
+        (opts.homes !== false ? this.world.doors : this.world.extraDoors).push({ x: wx, z: wz, yaw: yaw + d.yaw, asset: assetId, kind: d.kind, b: { x, z, yaw, w: fp[0], d: fp[1] }, label: typeof params.plaque === 'string' ? params.plaque : undefined });
       }
     }
     for (const l of ud.lights ?? []) {
@@ -626,14 +629,322 @@ export class HanyangBuilder {
           }
           break;
         }
-        case 'geomgye_hut': {
-          this.place('bldg_shed', l.x, l.z, l.rot, { w: l.w, d: l.d }, { homes: false });
-          const [hx, hz] = localToWorld(-3, 4, l.x, l.z, l.rot);
-          this.addInstance('prop_haystack', hx, hz, 0.4, { scale: 0.8 });
-          const [rx, rz] = localToWorld(3, 3.5, l.x, l.z, l.rot);
-          this.addInstance('prop_rice_sacks', rx, rz, 1.0, { destructible: { hp: 14, material: 'straw', color: 0xc2a160, market: false } });
+        case 'geomgye_hut':
+          // 검계 산채는 buildDens 에서 목책을 둘러 따로 지음
           break;
-        }
+      }
+    }
+  }
+
+  // ───────────────────────── 대궐·종묘·관아 ─────────────────────────
+
+  /** 관청 한 곳: 담장·삼문·정청(현판)·곁채, 문지기 사령 */
+  private office(x: number, z: number, name: string, w = 62, d = 52, rot = 0): void {
+    const c = { x, z, w, d, rot };
+    const hw = w / 2, hd = d / 2;
+    this.compoundWalls(c, 'wall_stone', 2.6, 4.2);
+    const [gx, gz] = this.toWorld(0, hd - 2, c);
+    this.place('bldg_samun', gx, gz, rot, { w: 11, d: 4, plaque: name }, { homes: false });
+    const [hx, hz] = this.toWorld(0, -hd + 12, c);
+    this.place('bldg_gwana', hx, hz, rot, { w: Math.min(22, w - 16), d: 10, plaque: name, seed: Math.floor(x + z) });
+    const [sx, sz] = this.toWorld(-hw + 8, 2, c);
+    this.place('bldg_giwa', sx, sz, rot + Math.PI / 2, { w: 14, d: 6.5, seed: Math.floor(x * 2) }, { homes: false });
+    const [ex, ez] = this.toWorld(hw - 8, 2, c);
+    this.place('bldg_warehouse', ex, ez, rot - Math.PI / 2, { w: 12, d: 6.5, seed: Math.floor(z * 2) }, { homes: false });
+    for (const s of [-1, 1]) {
+      const [lx, lz] = this.toWorld(s * 7.5, hd + 0.6, c);
+      this.place('prop_lantern', lx, lz, rot, {}, { homes: false, nav: false });
+      const [px, pz] = this.toWorld(s * 3.2, hd + 1.4, c);
+      this.map.patrols.guards.push({ type: 'saryeong', pos: [px, pz], yaw: rot });
+    }
+    this.world.zones.gwana.push({ id: name, cx: x, cz: z, hw: hw - 1, hd: hd - 1, rot });
+    this.nav.setFlagOBB(x, z, hw - 1, hd - 1, rot, NF.GWANA);
+    this.reserve(x - hw - 1, z - hd - 1, x + hw + 1, z + hd + 4);
+  }
+
+  private buildPalace(): void {
+    const S = HY_SCALE;
+    const rng = new Rng(1791);
+    const t = this.terrain;
+    // ── 창덕궁 (정조 때 임금이 머물던 법궁) ──
+    const P = { x: 265 * S, z: -444.5 * S, w: 222 * S - 6, d: 101 * S - 6, rot: 0 };
+    const hw = P.w / 2, hd = P.d / 2;
+    const gateLx = 190 * S - P.x;
+    this.compoundWalls(P, 'wall_stone', 4.4, 10, gateLx);
+    const L = (lx: number, lz: number) => this.toWorld(lx, lz, P);
+    {
+      const [x, z] = L(gateLx, hd);
+      this.place('bldg_eupseong_gate', x, z, 0, { w: 22, d: 9, baseHeight: 4.6, archWidth: 5, archHeight: 4.2, name: '돈화문', hanja: '돈화문' }, { homes: false });
+      // 격쟁: 대궐 문 앞에서 징을 쳐 억울함을 아룀 (정조 때 크게 늘었다)
+      const [ix, iz] = L(gateLx + 9, hd + 6);
+      this.world.addInteractable({ kind: 'gyeokjaeng', x: ix, y: t.heightAt(ix, iz), z: iz, radius: 2.0, label: '격쟁 — 징을 쳐 억울함을 아뢴다', enabled: true });
+      this.place('prop_drum', ix, iz - 0.8, 0, {}, { homes: false });
+      for (const s of [-1, 1]) {
+        const [gx, gz] = L(gateLx + s * 4, hd + 6);
+        this.map.patrols.guards.push({ type: 'sumungun', pos: [gx, gz], yaw: 0 });
+      }
+    }
+    // 박석 마당과 품계석, 길
+    const mb = new MeshBuilder({ seed: 1791 });
+    const courtC = { lx: -40, lz: -2 };
+    const slab = (lx: number, lz: number, w: number, d: number, col = '#c9c3b5') => {
+      const [x, z] = L(lx, lz);
+      mb.box(w, 0.12, d, T(x, t.heightAt(x, z) + 0.02, z), { color: col, noise: 0.06 });
+    };
+    slab(gateLx, hd - 14, 8, 28);
+    slab((gateLx + courtC.lx) / 2, 58, courtC.lx - gateLx + 8, 8);
+    slab(courtC.lx, courtC.lz, 62, 80);
+    slab(courtC.lx, 50, 7, 20);
+    for (let lz = -8; lz <= 34; lz += 4.2) {
+      for (const s of [-1, 1]) {
+        const [x, z] = L(courtC.lx + s * 5, lz);
+        mb.box(0.5, 0.7, 0.35, T(x, t.heightAt(x, z) + 0.35, z), { color: '#a8a296', noise: 0.08 });
+      }
+    }
+    // 금천교 (금천 물길 위 돌다리)
+    {
+      const [x, z] = L(gateLx, hd - 20);
+      const y = t.heightAt(x, z);
+      mb.box(26, 0.3, 4, T(x, y - 0.3, z), { color: '#4e6f80', noise: 0.08 });
+      mb.box(6, 0.5, 4.6, T(x, y + 0.2, z), { color: '#b5afa2', noise: 0.06 });
+      for (const s of [-1, 1]) mb.box(0.3, 0.7, 4.6, T(x + s * 2.9, y + 0.8, z), { color: '#a29c90', noise: 0.06 });
+    }
+    // 부용지 (후원의 네모난 연못)
+    {
+      const [x, z] = L(128, 30);
+      const y = t.heightAt(x, z);
+      mb.box(24, 0.5, 18, T(x, y - 0.2, z), { color: '#a49e92', noise: 0.06 });
+      mb.box(22, 0.4, 16, T(x, y - 0.05, z), { color: '#3f6a7a', noise: 0.05 });
+      mb.box(5, 0.6, 5, T(x, y + 0.1, z), { color: '#6e8f4a', noise: 0.1 });
+      this.nav.markOBB(x, z, 11, 8, 0, 0.3, 1);
+    }
+    this.customMesh(mb);
+    // 진선문·인정문 (안쪽 문) 과 조정 담장
+    {
+      const [x, z] = L(gateLx, hd - 34);
+      this.place('bldg_daemun', x, z, 0, { w: 12, d: 5, plaque: '진선문' }, { homes: false });
+      const C = { x: L(courtC.lx, courtC.lz)[0], z: L(courtC.lx, courtC.lz)[1], w: 66, d: 84, rot: 0 };
+      this.compoundWalls(C, 'wall_gwana', 3.0, 7);
+      const [ix, iz] = L(courtC.lx, courtC.lz + 40);
+      this.place('bldg_daemun', ix, iz, 0, { w: 14, d: 5, plaque: '인정문' }, { homes: false });
+      for (const s of [-1, 1]) {
+        const [gx, gz] = L(courtC.lx + s * 5, courtC.lz + 44);
+        this.map.patrols.guards.push({ type: 'pogyo_elite', pos: [gx, gz], yaw: 0 });
+        const [jx, jz] = L(gateLx + s * 4.5, hd - 30);
+        this.map.patrols.guards.push({ type: 'sumungun', pos: [jx, jz], yaw: 0 });
+      }
+    }
+    // 인정전 (정전), 선정전, 희정당, 대조전, 궐내각사, 주합루
+    {
+      const [x, z] = L(courtC.lx, courtC.lz - 25);
+      this.place('bldg_palace_hall', x, z, 0, { w: 30, d: 15, plaque: '인정전' }, { homes: false });
+    }
+    const hall = (id: string, lx: number, lz: number, params: AssetParams, guard?: string) => {
+      const [x, z] = L(lx, lz);
+      this.place(id, x, z, 0, params, { homes: false });
+      if (guard) {
+        const [gx, gz] = L(lx + 4, lz + (params.d as number ?? 9) / 2 + 3);
+        this.map.patrols.guards.push({ type: guard, pos: [gx, gz], yaw: 0 });
+      }
+    };
+    hall('bldg_gwana', 30, -38, { w: 18, d: 9, plaque: '선정전' }, 'pogyo_elite');
+    hall('bldg_gamyeong', 82, -32, { w: 22, d: 11, plaque: '희정당' }, 'pogyo_elite');
+    hall('bldg_giwa', 120, -52, { w: 16, d: 7.5, plaque: '대조전' });
+    hall('bldg_gwana', -128, -36, { w: 18, d: 9, plaque: '홍문관' });
+    hall('bldg_gwana', -128, -2, { w: 18, d: 9, plaque: '내의원' });
+    hall('bldg_pavilion', 128, 8, { w: 10, d: 7, plaque: '주합루' });
+    hall('bldg_warehouse', 40, 30, { w: 16, d: 8 });
+    hall('bldg_giwa', 80, 34, { w: 14, d: 7 });
+    // 후원 나무
+    for (let i = 0; i < 46; i++) {
+      const lx = rng.range(-hw + 6, hw - 6), lz = rng.range(-hd + 5, hd - 5);
+      if (Math.abs(lx - courtC.lx) < 38 && Math.abs(lz - courtC.lz) < 48) continue;
+      if (Math.abs(lx - gateLx) < 8) continue;
+      const [x, z] = L(lx, lz);
+      if (!this.nav.walkable(x, z)) continue;
+      this.addInstance(rng.chance(0.6) ? 'tree_pine' : 'tree_zelkova', x, z, rng.range(0, 6.28), { scale: rng.range(0.9, 1.3) });
+      this.nav.markOBB(x, z, 0.6, 0.6, 0, 0.2, 1);
+    }
+    // 금군 순찰 (담장 안) — 난입하면 여기서 금군이 쏟아져 나옴
+    for (const [lx, lz] of [[-60, 40], [60, 0], [100, 50], [-140, 30]] as const) {
+      const [x, z] = L(lx, lz);
+      this.map.spawns.lawStations.push([x, z]);
+      this.map.patrols.guards.push({ type: rng.chance(0.5) ? 'sasu' : 'pogyo_elite', pos: [x, z], yaw: rng.range(0, 6.28) });
+    }
+    const [pgx, pgz] = L(gateLx, hd);
+    this.world.zones.palace.push({ id: 'changdeok', cx: P.x, cz: P.z, hw: hw - 1.5, hd: hd - 1.5, rot: 0, gateX: pgx, gateZ: pgz });
+    this.reserve(P.x - hw - 2, P.z - hd - 2, P.x + hw + 2, P.z + hd + 12);
+
+    // ── 종묘 (역대 임금의 신주를 모신 사당) ──
+    {
+      const J = { x: 281 * S, z: -364 * S, w: 118, d: 62, rot: Math.PI };
+      this.compoundWalls(J, 'wall_stone', 3.2, 4.5);
+      const [gx, gz] = this.toWorld(0, J.d / 2 - 2, J);
+      this.place('bldg_samun', gx, gz, J.rot, { w: 11, d: 4, plaque: '종묘' }, { homes: false });
+      const [hx, hz] = this.toWorld(0, -6, J);
+      this.place('bldg_shrine_hall', hx, hz, J.rot + Math.PI, { w: 76, d: 11, plaque: '정전' }, { homes: false });
+      for (let i = 0; i < 16; i++) {
+        const lx = rng.range(-J.w / 2 + 3, J.w / 2 - 3), lz = J.d / 2 - rng.range(3, 9);
+        if (Math.abs(lx) < 8) continue;
+        const [x, z] = this.toWorld(lx, lz, J);
+        if (this.nav.walkable(x, z)) this.addInstance('tree_pine', x, z, rng.range(0, 6.28), { scale: 1.1 });
+      }
+      for (const s of [-1, 1]) {
+        const [px, pz] = this.toWorld(s * 3.2, J.d / 2 + 1.4, J);
+        this.map.patrols.guards.push({ type: 'sumungun', pos: [px, pz], yaw: Math.PI });
+      }
+      this.world.zones.gwana.push({ id: '종묘', cx: J.x, cz: J.z, hw: J.w / 2 - 1, hd: J.d / 2 - 1, rot: J.rot });
+      this.reserve(J.x - J.w / 2 - 1, J.z - J.d / 2 - 4, J.x + J.w / 2 + 1, J.z + J.d / 2 + 1);
+    }
+
+    // ── 궐 앞 관아: 비변사는 돈화문 앞, 의정부·육조 계열은 서쪽 ──
+    const oz = -621;
+    this.office(100, oz, '비변사');
+    this.office(180, oz, '의금부', 58);
+    this.office(-250, oz, '의정부');
+    this.office(-160, oz, '한성부');
+    this.office(-70, oz, '형조');
+    this.office(20, oz, '사헌부');
+  }
+
+  // ───────────────────────── 세력 소굴 ─────────────────────────
+
+  /** 로컬 좌표 사각 목책 (정면 +Z 가운데 문) */
+  private palisadeRing(c: { x: number; z: number; w: number; d: number; rot: number }, h = 2.7, gateHalf = 2.6): void {
+    const hw = c.w / 2, hd = c.d / 2;
+    const run = (ax: number, az: number, bx: number, bz: number): void => {
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 0.5) return;
+      const n = Math.max(1, Math.ceil(len / 6));
+      const ux = (bx - ax) / len, uz = (bz - az) / len;
+      const yaw = c.rot + Math.atan2(-uz, ux);
+      const L = len / n;
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const [wx, wz] = this.toWorld(ax + (bx - ax) * t, az + (bz - az) * t, c);
+        const y = this.terrain.heightAt(wx, wz) - 0.1;
+        this.place('prop_palisade', wx, wz, yaw, { length: L + 0.15, h }, { collide: false, homes: false, y });
+        this.physics.addBoxLocal(new THREE.Vector3(wx, y, wz), yaw, [0, h / 2, 0], [L / 2, h / 2, 0.25], undefined, G.STATIC, 'wall');
+        this.nav.markOBB(wx, wz, L / 2, 0.3, yaw, 0.2, 1);
+      }
+    };
+    run(-hw, -hd, hw, -hd);
+    run(-hw, -hd, -hw, hd);
+    run(hw, -hd, hw, hd);
+    run(-hw, hd, -gateHalf, hd);
+    run(gateHalf, hd, hw, hd);
+  }
+
+  /** 세력마다 결이 다른 소굴 */
+  private buildDens(): void {
+    const S = HY_SCALE;
+    const rng = new Rng(9090);
+    const at = (c: { x: number; z: number; rot: number }, lx: number, lz: number) => this.toWorld(lx, lz, c);
+    const put = (c: { x: number; z: number; rot: number }, id: string, lx: number, lz: number, yaw: number, params: AssetParams = {}, opts: { collide?: boolean } = {}) => {
+      const [x, z] = at(c, lx, lz);
+      if (!this.nav.walkable(x, z) && id.startsWith('prop_')) return;
+      this.place(id, x, z, c.rot + yaw, params, { homes: false, ...opts });
+    };
+    const inst = (c: { x: number; z: number; rot: number }, id: string, lx: number, lz: number, yaw: number, e: Partial<InstanceEntry> = {}) => {
+      const [x, z] = at(c, lx, lz);
+      this.addInstance(id, x, z, c.rot + yaw, e);
+    };
+    const sacks = { destructible: { hp: 14, material: 'straw' as const, color: 0xc2a160, market: false } };
+    const jars = { destructible: { hp: 10, material: 'ceramic' as const, color: 0x6b5040, market: false } };
+
+    // 1) 검계 — 남산 대숲 속 목책 산채: 칼 수련 마당, 망루, 숨은 움막
+    {
+      const c = { x: 384 * S, z: 205 * S, w: 30, d: 34, rot: Math.PI };
+      this.palisadeRing(c, 2.8, 2.8);
+      put(c, 'bldg_sanchae', 6, -9, 0, { w: 12, d: 7, seed: 41 });
+      put(c, 'bldg_shed', -8, -13, 0, { w: 5, d: 3.6 });
+      put(c, 'bldg_watch_hut', 11.5, -14, Math.PI / 4, {});
+      for (const z of [-1, 3, 7]) put(c, 'prop_target', -11, z, Math.PI / 2);
+      put(c, 'prop_weapon_rack', -4, -3, 0);
+      put(c, 'prop_weapon_rack', -1, -3, 0);
+      inst(c, 'prop_woodpile', 3, 3, 0.3);
+      for (const [x, z] of [[0, 6], [7, 0], [-12, 13], [12, 13]] as const) put(c, 'prop_torch_stand', x, z, 0);
+      put(c, 'prop_tent', 10, 7, 0.2);
+      put(c, 'prop_turf_banner', -6, 13.5, 0, { color: '#2b2d3a', text: '검' });
+      inst(c, 'prop_rice_sacks', 12.5, 1, 1.2, sacks);
+      inst(c, 'prop_cargo_sack', -12.5, -8, 0.5, sacks);
+      for (const x of [-4.5, 4.5]) put(c, 'prop_jangseung', x, 19.5, 0);
+      // 바깥 둘레를 대숲으로 가림 (문 앞은 비움)
+      const hw = c.w / 2 + 3, hd = c.d / 2 + 3;
+      for (let a = 0; a < Math.PI * 2; a += 0.16) {
+        const lx = Math.max(-hw, Math.min(hw, Math.sin(a) * hw * 1.5)), lz = Math.max(-hd, Math.min(hd, Math.cos(a) * hd * 1.5));
+        if (lz > hd - 1 && Math.abs(lx) < 7) continue;
+        const [x, z] = at(c, lx + rng.range(-1, 1), lz + rng.range(-1, 1));
+        if (!this.nav.walkable(x, z)) continue;
+        this.addInstance('tree_bamboo', x, z, rng.range(0, 6.28), { scale: rng.range(0.9, 1.3) });
+        this.nav.markOBB(x, z, 0.4, 0.4, 0, 0.1, 1);
+      }
+      this.reserve(c.x - 20, c.z - 22, c.x + 20, c.z + 22);
+    }
+
+    // 2) 검계 투전방 — 수표교 곁 노름 마당
+    {
+      const c = { x: 230 * S, z: -162 * S, rot: 0 };
+      const [x, z] = at(c, 0, 0);
+      if (this.isFree([x - 6, z - 5, x + 6, z + 5], 0) && this.nav.walkable(x, z)) {
+        put(c, 'bldg_shed', 0, -2.5, 0, { w: 6, d: 3.5 });
+        put(c, 'prop_tujeon_mat', -2, 2.2, 0.2, {}, { collide: false });
+        put(c, 'prop_tujeon_mat', 2.4, 2.0, -0.3, {}, { collide: false });
+        for (const lx of [-4.5, 4.5]) put(c, 'prop_lantern', lx, 1, 0);
+        this.reserve(x - 6, z - 5, x + 6, z + 5);
+      }
+    }
+
+    // 3) 별감 패거리 — 다방골 기방 사이 풍류 마당: 누정·북·장구·투전판·붉은 등
+    {
+      const c = { x: 30 * S, z: -96 * S, rot: 0 };
+      const [x, z] = at(c, 0, 0);
+      const free = (lx: number, lz: number, r: number) => {
+        const [wx, wz] = at(c, lx, lz);
+        return this.isFree([wx - r, wz - r, wx + r, wz + r], 0) && this.nav.walkable(wx, wz);
+      };
+      if (free(0, -4, 4)) put(c, 'bldg_pavilion', 0, -4, 0, { w: 7, d: 5 });
+      if (free(-6, 2, 1.2)) put(c, 'prop_drum', -6, 2, 0.4);
+      if (free(-4, 3.5, 1)) put(c, 'prop_janggu', -4, 3.5, 0.2);
+      if (free(5, 2.5, 1.5)) put(c, 'prop_tujeon_mat', 5, 2.5, -0.2, {}, { collide: false });
+      if (free(9, 1, 1.5)) put(c, 'prop_yut_mat', 9, 1, 0.3, {}, { collide: false });
+      if (free(-9, -2, 1)) put(c, 'prop_turf_banner', -9, -2, 0, { color: '#b8322a', text: '별' });
+      for (let lx = -12; lx <= 12; lx += 4) if (free(lx, 6, 0.6)) put(c, 'prop_lantern', lx, 6, 0);
+      this.reserve(x - 13, z - 9, x + 13, z + 7);
+    }
+
+    // 4) 마포패 — 강가 객주 곳간 마당: 흙담, 곳간 두 채, 쌀섬·소금독·수레
+    {
+      const c = { x: -350 * S, z: 393 * S, w: 34, d: 24, rot: 0 };
+      const ok = this.isFree([c.x - 17, c.z - 12, c.x + 17, c.z + 12], 0.5);
+      if (ok) {
+        this.compoundWalls(c, 'wall_mud', 2.2, 3.2);
+        put(c, 'bldg_warehouse', -8, -7, 0, { w: 12, d: 7.5, seed: 61 });
+        put(c, 'bldg_warehouse', 9, -7, 0, { w: 10, d: 7.5, seed: 62 });
+        for (let i = 0; i < 4; i++) inst(c, 'prop_rice_sacks', -14 + i * 2.3, 3, rng.range(0, 3), sacks);
+        for (let i = 0; i < 3; i++) inst(c, 'prop_salt_jars', 10 + i * 2.2, 2.5, rng.range(0, 3), jars);
+        inst(c, 'prop_cargo_sack', 4, 4.5, 0.4, sacks);
+        put(c, 'prop_cart', 13, 8, 0.3);
+        put(c, 'prop_weapon_rack', -14.5, 8, Math.PI / 2);
+        put(c, 'prop_turf_banner', 5, 10, 0, { color: '#2f6d7a', text: '강' });
+        put(c, 'prop_ferry_post', -5, 10.5, 0);
+        this.reserve(c.x - 17, c.z - 12, c.x + 17, c.z + 12);
+      }
+    }
+
+    // 5) 보부상 접장패 — 칠패 접장 도가(임방): 기와 도가, 짐 마당, 물미장 시렁
+    {
+      const c = { x: -112 * S, z: 352 * S, w: 28, d: 14, rot: Math.PI };
+      const ok = this.isFree([c.x - 14, c.z - 7, c.x + 14, c.z + 7], 0.5);
+      if (ok) {
+        put(c, 'bldg_giwa', 0, -2.5, 0, { w: 13, d: 6.5, plaque: '임방', seed: 71 });
+        for (const lx of [-11, -9, 9, 11]) put(c, 'prop_mat_goods', lx, 3, 0, {}, { collide: false });
+        inst(c, 'prop_cargo_sack', -12, -3, 0.2, sacks);
+        inst(c, 'prop_baskets', 12, -3, 0.5);
+        put(c, 'prop_weapon_rack', 8.5, -4.5, 0);
+        put(c, 'prop_turf_banner', -8, 5.5, 0, { color: '#a8772a', text: '부' });
+        put(c, 'prop_shop_sign', 6, 5.5, 0, { text: '도가' });
+        this.reserve(c.x - 14, c.z - 7, c.x + 14, c.z + 7);
       }
     }
   }
@@ -741,6 +1052,69 @@ export class HanyangBuilder {
       }
     }
     this.customMesh(mb);
+  }
+
+  /** 사람들이 모여 머무는 자리: 우물가·나무 그늘·길모퉁이·문간·다리·골목 */
+  private buildHangouts(): void {
+    const rng = new Rng(4242);
+    const hs = this.world.hangouts;
+    const t = this.terrain;
+    const ok = (x: number, z: number): boolean => this.nav.walkable(x, z) && !t.inStreamChannel(x, z);
+    const add = (x: number, z: number, fx: number, fz: number, kind: (typeof hs)[number]['kind']): void => {
+      if (ok(x, z)) hs.push({ x, z, fx, fz, kind, until: 0 });
+    };
+    for (const id of ['tree_zelkova', 'tree_willow', 'tree_pine']) {
+      for (const e of this.instances.get(id) ?? []) {
+        if (id === 'tree_pine' && !rng.chance(0.12)) continue;
+        const a = rng.range(0, 6.28);
+        add(e.x + Math.sin(a) * 2.4, e.z + Math.cos(a) * 2.4, e.x, e.z, 'shade');
+      }
+    }
+    for (const i of this.world.interactables) {
+      if (i.kind !== 'well') continue;
+      for (const a of [0.4, 3.0]) add(i.x + Math.sin(a) * 1.7, i.z + Math.cos(a) * 1.7, i.x, i.z, 'well');
+    }
+    for (const d of this.world.doors) {
+      if (!rng.chance(0.22)) continue;
+      const fx = Math.sin(d.yaw), fz = Math.cos(d.yaw);
+      add(d.x + fx * 1.5 + fz * 1.1, d.z + fz * 1.5 - fx * 1.1, d.x + fx * 6, d.z + fz * 6, 'doorstep');
+    }
+    for (const r of this.map.roads) {
+      for (const [x, z] of r.points) {
+        for (const s of [-1, 1]) {
+          const o = r.width / 2 - 2.2;
+          add(x + s * o, z + o, x + s * o + 1, z + o + 1, 'corner');
+        }
+      }
+      for (let i = 0; i < r.points.length - 1; i++) {
+        const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];
+        const len = Math.hypot(bx - ax, bz - az);
+        const px = -(bz - az) / len, pz = (bx - ax) / len;
+        for (let d = 20; d < len - 10; d += rng.range(26, 48)) {
+          const s = rng.chance(0.5) ? 1 : -1;
+          const off = (r.width / 2 - (r.width >= 18 ? 9 : 2.5)) * s;
+          const x = ax + ((bx - ax) * d) / len + px * off, z = az + ((bz - az) * d) / len + pz * off;
+          add(x, z, x + rng.range(-1, 1), z + rng.range(-1, 1), 'corner');
+        }
+      }
+    }
+    for (const a of this.map.alleys) {
+      for (let i = 0; i < a.points.length - 1; i++) {
+        const [ax, az] = a.points[i], [bx, bz] = a.points[i + 1];
+        const len = Math.hypot(bx - ax, bz - az);
+        const px = -(bz - az) / len, pz = (bx - ax) / len;
+        for (let d = 10; d < len - 5; d += rng.range(22, 40)) {
+          const s = rng.chance(0.5) ? 1 : -1;
+          const x = ax + ((bx - ax) * d) / len + px * (a.width / 2 - 0.5) * s, z = az + ((bz - az) * d) / len + pz * (a.width / 2 - 0.5) * s;
+          add(x, z, x - px * s * 3, z - pz * s * 3, 'lane');
+        }
+      }
+    }
+    for (const b of this.world.bridges) {
+      const cz = (b.z0 + b.z1) / 2;
+      add(b.x1 - 0.5, cz, b.x1 + 3, cz, 'bridge');
+      add(b.x0 + 0.5, cz + 1.5, b.x0 - 3, cz + 1.5, 'bridge');
+    }
   }
 
   /** 성 밖 강가: 버드나무 줄과 빨래터 돌 */

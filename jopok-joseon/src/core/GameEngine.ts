@@ -325,6 +325,13 @@ export class GameEngine {
       ctx.renderer.render();
       return;
     }
+    // 지도·소지품 창이 열려 있으면 세상은 멈춤 (창만 갱신)
+    if (ctx.hud.mapOpen || ctx.hud.statusOpen) {
+      this.updateHud(realDt);
+      ctx.renderer.render();
+      inp.endFrame();
+      return;
+    }
     ctx.combat.tickReal(realDt);
     const dt = realDt * ctx.combat.timeScale * ctx.simScale;
     ctx.now += dt;

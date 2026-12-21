@@ -12,6 +12,8 @@ export class CameraRig {
   maxDist = 14;
   aimBlend = 0;
   currentDist = 6.4;
+  /** 실내: 벽과 부딪혀 당겨지지 않음 (가리는 벽은 실내 쪽에서 숨김) */
+  noCollide = false;
   /** 마우스 시점 (좌클릭으로 켜고 끔). 꺼져 있으면 이동 방향을 따라 카메라가 돎 */
   freeLook = false;
   /** 1인칭 */
@@ -123,7 +125,8 @@ export class CameraRig {
     this.tmp.set(-this.forward.x, -this.forward.y, -this.forward.z);
     // 스프링 암: 피벗→카메라 방향으로 레이
     const origin = { x: sx, y: sy, z: sz };
-    const hitDist = this.physics.rayDist(origin, this.tmp, wantDist + 0.3, G.STATIC | G.GATE);
+    // 실내(인형의 집 시점)에선 벽을 가리지 않고 숨기므로 부딪힘 없음
+    const hitDist = this.noCollide ? Infinity : this.physics.rayDist(origin, this.tmp, wantDist + 0.3, G.STATIC | G.GATE);
     const allowed = Math.max(0.6, Math.min(wantDist, hitDist - 0.3));
     this.currentDist = allowed < this.currentDist ? allowed : damp(this.currentDist, allowed, 4, dt);
     this.desired.set(sx + this.tmp.x * this.currentDist, sy + this.tmp.y * this.currentDist, sz + this.tmp.z * this.currentDist);

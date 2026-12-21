@@ -5,6 +5,7 @@ import { rng } from '../core/Random';
 import type { Brain, NPC } from './NPC';
 import { canSee } from './Perception';
 import { localToWorld } from '../core/MathUtil';
+import type { RigLocomotion } from '../engine/assets/IAssetProvider';
 
 type CState = 'wander' | 'idle' | 'merchant' | 'flee' | 'cower' | 'fight' | 'home' | 'down' | 'browse' | 'follow';
 
@@ -292,6 +293,16 @@ export class CitizenAI implements Brain {
       case 'down':
         break;
     }
+  }
+
+  /** 한자리에 오래 머묾 (우물가·그늘·길모퉁이) */
+  linger(pose: RigLocomotion | null, t: number, fx: number, fz: number): void {
+    const n = this.npc;
+    this.state = 'idle';
+    this.t = t;
+    n.stop();
+    n.yaw = Math.atan2(fx - n.pos.x, fz - n.pos.z);
+    n.restPose = pose;
   }
 
   pickWander(): void {

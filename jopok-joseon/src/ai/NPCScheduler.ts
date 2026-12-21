@@ -17,6 +17,17 @@ const _scr = { x: 0, y: 0 };
 const _v = new THREE.Vector3();
 
 /** NPC 생성·소멸·LOD·틱 예산 — 시간대별 인구, 순찰조, 수배 증원, 다모 파견 */
+type Pose = import('../engine/assets/IAssetProvider').RigLocomotion | null;
+/** 머무는 자리마다 모이는 사람·자세 */
+const HANGOUT: Record<string, { n: [number, number]; types: Record<string, number>; poses: Pose[]; talk: number }> = {
+  well: { n: [2, 3], types: { sangmin_f: 8, nobi: 2, sangmin_m: 1 }, poses: ['kneel_work', 'squat', 'kneel_work', 'rest_front'], talk: 0.35 },
+  shade: { n: [1, 3], types: { sangmin_m: 6, nobi: 2, yangban: 2, bobusang: 2 }, poses: ['sit_ground', 'rest_pipe', 'squat', 'sit_ground', 'rest_lean'], talk: 0.3 },
+  corner: { n: [2, 4], types: { sangmin_m: 6, sangmin_f: 3, yangban: 2, bobusang: 2, nobi: 1, byeolgam: 1 }, poses: ['rest_cross', 'rest_behind', 'rest_hips', null], talk: 0.7 },
+  doorstep: { n: [1, 2], types: { sangmin_f: 4, sangmin_m: 4, nobi: 2 }, poses: ['squat', 'sit_ground', 'kneel_work', 'rest_pipe'], talk: 0.4 },
+  bridge: { n: [1, 2], types: { sangmin_m: 4, yangban: 2, sangmin_f: 2 }, poses: ['rest_lean', 'rest_behind', 'rest_front'], talk: 0.3 },
+  lane: { n: [1, 2], types: { sangmin_m: 4, nobi: 3, byeolgam: 1 }, poses: ['squat', 'rest_lean', 'rest_pipe', 'sit_ground'], talk: 0.3 },
+};
+
 export class NPCScheduler {
   readonly npcs: NPC[] = [];
   readonly impostors: Impostors;
@@ -342,6 +353,8 @@ export class NPCScheduler {
       return;
     }
     const phase = ctx.time.phase;
+    // 낮엔 일부가 동네 곳곳(우물가·그늘·모퉁이·문간)에 무리 지어 머묾
+    if (phase !== 'curfew' && phase !== 'evening' && rng.chance(0.42) && this.spawnHangout()) return;
     const weights = ctx.data.npc.spawnWeights[phase];
     const type = rng.weighted(weights);
     if (!type) return;
@@ -368,6 +381,69 @@ export class NPCScheduler {
       if (!night && rng.chance(0.38)) this.spawnCompanions(n, type, c.x, c.z, weights);
       return;
     }
+  }
+
+  /** 모여 머무는 자리 하나를 골라 1~4명을 앉히거나 세움 */
+  private spawnHangout(): boolean {
+    const ctx = this.ctx;
+    const hs = ctx.world.hangouts;
+    if (!hs.length) return false;
+    const p = ctx.player.actor.pos;
+    const now = ctx.now;
+    const cand: (typeof hs)[number][] = [];
+    for (const h of hs) {
+      if (h.until > now) continue;
+      const d = Math.hypot(h.x - p.x, h.z - p.z);
+      if (d < 24 || d > 150) continue;
+      cand.push(h);
+    }
+    for (let tries = 0; tries < 6 && cand.length; tries++) {
+      const h = cand[rng.int(0, cand.length - 1)];
+      const d = Math.hypot(h.x - p.x, h.z - p.z);
+      if (d < 85 && this.onScreen(_v.set(h.x, ctx.terrain.heightAt(h.x, h.z) + 1, h.z))) continue;
+      const spec = HANGOUT[h.kind];
+      const count = rng.int(spec.n[0], spec.n[1]);
+      h.until = now + 240;
+      for (let i = 0; i < count; i++) {
+        let x: number, z: number, fx: number, fz: number;
+        if (h.kind === 'well' || h.kind === 'shade') {
+          // 우물·나무를 빙 둘러: 우물은 안쪽을, 그늘은 바깥을 봄
+          const base = Math.atan2(h.x - h.fx, h.z - h.fz);
+          const a = base + (i - (count - 1) / 2) * 0.75;
+          const rad = h.kind === 'well' ? 1.6 : 2.3;
+          x = h.fx + Math.sin(a) * rad;
+          z = h.fz + Math.cos(a) * rad;
+          fx = h.kind === 'well' ? h.fx : x + Math.sin(a) * 3;
+          fz = h.kind === 'well' ? h.fz : z + Math.cos(a) * 3;
+        } else if (h.kind === 'corner') {
+          // 둥글게 서서 이야기
+          const a = (i / count) * Math.PI * 2 + rng.range(-0.3, 0.3);
+          x = h.x + Math.sin(a) * 0.85;
+          z = h.z + Math.cos(a) * 0.85;
+          fx = h.x;
+          fz = h.z;
+        } else {
+          // 문간·골목·다리: 나란히
+          const dx = h.fx - h.x, dz = h.fz - h.z, l = Math.hypot(dx, dz) || 1;
+          x = h.x + (-dz / l) * (i - (count - 1) / 2) * 0.9;
+          z = h.z + (dx / l) * (i - (count - 1) / 2) * 0.9;
+          fx = x + dx;
+          fz = z + dz;
+          if (count > 1 && rng.chance(0.5)) {
+            fx = h.x;
+            fz = h.z;
+          }
+        }
+        if (!ctx.nav.walkable(x, z)) continue;
+        const type = rng.weighted(spec.types) ?? 'sangmin_m';
+        const n = this.spawn(type, x, z, 'ambient');
+        if (!n || !(n.brain instanceof CitizenAI)) continue;
+        const pose = count > 1 && rng.chance(spec.talk) ? 'talk' : rng.pick(spec.poses);
+        n.brain.linger(pose, rng.range(45, 160), fx, fz);
+      }
+      return true;
+    }
+    return false;
   }
 
   /** 일행 1~2명을 붙여 함께 다니게 함 */

@@ -40,6 +40,15 @@ export function interactPrompt(ctx: GameContext, it: Interactable): Prompt {
       const full = ctx.player.actor.hp >= ctx.player.actor.hpMax;
       return { key: 'E', text: it.label, detail: full ? '다친 데가 없다' : fee > 0 ? `약값 ${formatMoney(fee)}` : '돈이 없으면 그냥 돌봐 준다', disabled: full };
     }
+    case 'gyeokjaeng': {
+      const done = it.ref === String(ctx.time.day);
+      return {
+        key: 'E',
+        text: it.label,
+        detail: done ? '오늘은 이미 아뢰었다' : ctx.wanted.level > 0 ? '억울함이 풀릴 수도, 무고로 벌을 받을 수도 있다' : '아뢸 억울함이 없다',
+        disabled: done || ctx.wanted.level <= 0,
+      };
+    }
   }
 }
 
@@ -95,6 +104,13 @@ export function handleInteract(ctx: GameContext, it: Interactable): void {
     }
     case 'jumak':
       void openJumak(ctx, it);
+      return;
+    case 'gyeokjaeng':
+      if (it.ref === String(ctx.time.day) || ctx.wanted.level <= 0) return;
+      it.ref = String(ctx.time.day);
+      ctx.audio.whistle(p.actor.pos);
+      p.actor.rig?.play('interact', { duration: 0.8 });
+      ctx.wanted.petition();
       return;
   }
 }

@@ -104,9 +104,15 @@ interface Room {
   sheltered: boolean;
   /** 잠든 사람이 누운 자리 (훔칠 때 깰 확률) */
   sleepers: [number, number][];
+  /** 시야 가림막: 바깥벽·천장 (카메라가 그 바깥이면 숨김) */
+  cutShell: { m: THREE.Object3D; side: 'L' | 'R' | 'F' | 'B' | 'C' }[];
+  /** 칸막이: 카메라와 주인공 사이에 끼면 숨김 */
+  cutParts: { m: THREE.Object3D; axis: 'x' | 'z'; v: number }[];
 }
 
 const ROOM_LIFT = 240;
+const _cv = new THREE.Vector3();
+const _pv = new THREE.Vector3();
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 function mat(color: string, emissive?: string, rough = 0.88): THREE.MeshStandardMaterial {
   const k = `${color}|${emissive ?? ''}|${rough}`;
@@ -276,21 +282,25 @@ export class InteriorSystem {
     root.updateMatrixWorld(true);
     const night = this.isNight();
     const room: Room = {
-      door, kind, def, key: this.doorKey(door), name: def.label, ox, oz, yaw: door.yaw, W, D, dX: -cx, root, colliders: [], spots: [], members: [],
-      awake: !night || def.nightOwner, night, floorY, windows: [], stormT: 0, sheltered: false, sleepers: [],
+      door, kind, def, key: this.doorKey(door), name: door.label ?? def.label, ox, oz, yaw: door.yaw, W, D, dX: -cx, root, colliders: [], spots: [], members: [],
+      awake: !night || def.nightOwner, night, floorY, windows: [], stormT: 0, sheltered: false, sleepers: [], cutShell: [], cutParts: [],
     };
     this.room = room;
     ctx.world.interiorFloors = [{ ox, oz, yaw: door.yaw, x0: -W / 2, x1: W / 2, z0: -D, z1: 0, y: floorY }];
+    const n0 = root.children.length;
     this.buildShell(room);
+    this.classifyShell(room, n0);
     this.furnish(room);
     ctx.renderer.scene.add(root);
     const [px, pz] = this.W(room, room.dX, -1.7);
     ctx.player.teleport(px, pz, floorY + 0.02);
     ctx.player.actor.yaw = door.yaw + Math.PI;
     ctx.camera.yaw = door.yaw + Math.PI;
-    ctx.camera.pitch = -0.3;
+    // 실내: 인형의 집처럼 비스듬히 내려다봄 (가리는 벽·천장은 숨김)
+    ctx.camera.pitch = -0.62;
     if (this.savedDist === null) this.savedDist = ctx.camera.distance;
-    ctx.camera.distance = Math.min(ctx.camera.distance, 3.0);
+    ctx.camera.distance = 6.2;
+    ctx.camera.noCollide = true;
     ctx.audio.uiConfirm();
     ctx.hud.setFade(0.6);
     setTimeout(() => ctx.hud.setFade(0), 260);
@@ -326,6 +336,7 @@ export class InteriorSystem {
     for (const m of r.members) if (!m.npc.removed) ctx.npcs.despawn(m.npc);
     if (this.savedDist !== null) ctx.camera.distance = this.savedDist;
     this.savedDist = null;
+    ctx.camera.noCollide = false;
     ctx.world.interiorFloors = [];
   }
 
@@ -344,6 +355,7 @@ export class InteriorSystem {
     }
     const day = 1 - ctx.time.night01;
     for (const m of r.windows) m.emissiveIntensity = 0.08 + 0.75 * day;
+    this.updateCutaway(r);
     // 수배 중이면 포졸이 문 앞에 모여 들이닥침 (숨겨 준 집은 그냥 지나침)
     if (ctx.wanted.level > 0 && !r.sheltered) {
       let near = false;
@@ -441,20 +453,24 @@ export class InteriorSystem {
   private partitionZ(r: Room, x: number, doorZ: number): void {
     const h = r.def.h, D = r.D, dw = 1.0;
     const a = doorZ + dw / 2, b = doorZ - dw / 2;
-    if (-a > 0.05) this.box(r, x, 0, a / 2, 0.14, h, -a, r.def.wall);
-    this.box(r, x, 0, (b - D) / 2, 0.14, h, b + D, r.def.wall);
-    this.box(r, x, 2.0, doorZ, 0.16, h - 2.0, dw, C.wood, false);
-    this.box(r, x, 0, a - 0.05, 0.18, 2.0, 0.1, C.wood, false, false);
-    this.box(r, x, 0, b + 0.05, 0.18, 2.0, 0.1, C.wood, false, false);
+    const ms: THREE.Mesh[] = [];
+    if (-a > 0.05) ms.push(this.box(r, x, 0, a / 2, 0.14, h, -a, r.def.wall));
+    ms.push(this.box(r, x, 0, (b - D) / 2, 0.14, h, b + D, r.def.wall));
+    ms.push(this.box(r, x, 2.0, doorZ, 0.16, h - 2.0, dw, C.wood, false));
+    ms.push(this.box(r, x, 0, a - 0.05, 0.18, 2.0, 0.1, C.wood, false, false));
+    ms.push(this.box(r, x, 0, b + 0.05, 0.18, 2.0, 0.1, C.wood, false, false));
+    for (const m of ms) r.cutParts.push({ m, axis: 'x', v: x });
   }
 
   /** 옆으로 뻗은 칸막이 벽 (z 자리, 문틀 가운데 doorX) */
   private partitionX(r: Room, z: number, doorX: number): void {
     const h = r.def.h, W = r.W, dw = 1.0;
     const a = doorX - dw / 2, b = doorX + dw / 2;
-    if (a + W / 2 > 0.05) this.box(r, (a - W / 2) / 2, 0, z, a + W / 2, h, 0.14, r.def.wall);
-    if (W / 2 - b > 0.05) this.box(r, (b + W / 2) / 2, 0, z, W / 2 - b, h, 0.14, r.def.wall);
-    this.box(r, doorX, 2.0, z, dw, h - 2.0, 0.16, C.wood, false);
+    const ms: THREE.Mesh[] = [];
+    if (a + W / 2 > 0.05) ms.push(this.box(r, (a - W / 2) / 2, 0, z, a + W / 2, h, 0.14, r.def.wall));
+    if (W / 2 - b > 0.05) ms.push(this.box(r, (b + W / 2) / 2, 0, z, W / 2 - b, h, 0.14, r.def.wall));
+    ms.push(this.box(r, doorX, 2.0, z, dw, h - 2.0, 0.16, C.wood, false));
+    for (const m of ms) r.cutParts.push({ m, axis: 'z', v: z });
   }
 
   /** 높은 바닥 (평상·대청 단). NPC 도 그 위에 섬 */
@@ -463,11 +479,50 @@ export class InteriorSystem {
     this.ctx.world.interiorFloors.push({ ox: r.ox, oz: r.oz, yaw: r.yaw, x0, x1, z0, z1, y: r.floorY + h });
   }
 
+  /** 껍데기(바깥벽·창·문·천장)를 어느 면에 붙었는지로 나눔 */
+  private classifyShell(r: Room, from: number): void {
+    const h = r.def.h, W = r.W, D = r.D;
+    const kids = r.root.children.slice(from);
+    for (const m of kids) {
+      const p = m.position;
+      if (p.y < 0) continue; // 바닥
+      let side: 'L' | 'R' | 'F' | 'B' | 'C' | null = null;
+      if (p.y > h - 0.45) side = 'C';
+      else if (p.z > -0.45) side = 'F';
+      else if (p.z < -D + 0.45) side = 'B';
+      else if (p.x < -W / 2 + 0.45) side = 'L';
+      else if (p.x > W / 2 - 0.45) side = 'R';
+      if (side) r.cutShell.push({ m, side });
+    }
+  }
+
+  /** 카메라와 주인공 사이를 가리는 벽·천장·칸막이를 숨김 */
+  private updateCutaway(r: Room): void {
+    const cam = this.ctx.renderer.camera.position;
+    const c = r.root.worldToLocal(_cv.copy(cam));
+    const pl = r.root.worldToLocal(_pv.copy(this.ctx.player.actor.pos));
+    const h = r.def.h, W = r.W, D = r.D;
+    const out = {
+      L: c.x < -W / 2 + 0.15,
+      R: c.x > W / 2 - 0.15,
+      F: c.z > -0.15,
+      B: c.z < -D + 0.15,
+      C: c.y > h - 0.35,
+    };
+    for (const s of r.cutShell) s.m.visible = !out[s.side];
+    for (const p of r.cutParts) {
+      const cv = p.axis === 'x' ? c.x : c.z, pv = p.axis === 'x' ? pl.x : pl.z;
+      p.m.visible = (cv - p.v) * (pv - p.v) >= 0 || Math.abs(pv - p.v) < 0.3;
+    }
+  }
+
   private buildShell(r: Room): void {
     const { W, D } = r;
     const h = r.def.h;
     const T = 0.25;
     this.box(r, 0, -0.3, -D / 2, W + 2 * T, 0.3, D + 2 * T, r.def.floor);
+    // 둘레 마당 (위에서 내려다볼 때 허공 대신)
+    this.box(r, 0, -0.42, -D / 2, W + 70, 0.1, D + 70, '#3b3127', false, false);
     this.box(r, 0, h, -D / 2, W + 2 * T, 0.25, D + 2 * T, '#6e4b2c');
     this.box(r, -W / 2 - T / 2, 0, -D / 2, T, h, D, r.def.wall);
     this.box(r, W / 2 + T / 2, 0, -D / 2, T, h, D, r.def.wall);

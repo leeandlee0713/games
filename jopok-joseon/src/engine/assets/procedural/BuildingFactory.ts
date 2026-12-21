@@ -992,6 +992,81 @@ function bGwana(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
   return { footprint: [w, d], eave, ridge };
 }
 
+/** 궁궐 정전(인정전): 두 단 월대 위 중층 전각 */
+function bPalaceHall(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
+  const w = Math.max(16, num(p.w, 28));
+  const d = Math.max(10, num(p.d, 15));
+  const S = ctx.std;
+  const stone = pal('granite', '#bdb7aa');
+  const t1 = 1.1, t2 = 1.0;
+  const W1 = w + 14, D1 = d + 16, W2 = w + 6, D2 = d + 8;
+  // 하월대·상월대
+  S.boxUp(W1, t1 + 1.2, D1, mul(M, T(0, -1.2, 0)), { color: stone, noise: 0.05, shadeBottom: 0.35 });
+  ctx.col(M, [0, (t1 - 1.2) / 2, 0], [W1 / 2, (t1 + 1.2) / 2, D1 / 2], null, 'floor');
+  S.boxUp(W2, t2, D2, mul(M, T(0, t1, -1)), { color: shade(stone, 1.04), noise: 0.05 });
+  ctx.col(M, [0, t1 + t2 / 2, -1], [W2 / 2, t2 / 2, D2 / 2], null, 'floor');
+  // 난간 돌기둥 (상월대 가장자리)
+  for (let x = -W2 / 2 + 0.4; x <= W2 / 2 - 0.3; x += 2.2) {
+    if (Math.abs(x) < 3) continue;
+    S.boxUp(0.22, 0.75, 0.22, mul(M, T(x, t1 + t2, -1 + D2 / 2 - 0.2)), { color: shade(stone, 0.95) });
+  }
+  steps(ctx, M, 0, D1 / 2, 5, t1, stone);
+  steps(ctx, mul(M, T(0, t1, 0)), 0, -1 + D2 / 2, 4.2, t2, stone);
+  // 아래층
+  const M2 = mul(M, T(0, t1 + t2, -3));
+  const L = houseCore(ctx, M2, {
+    w, d, plinth: 0.7, inset: 1.0, veranda: 1.6, maruH: 0, ov: 1.8, eave: 4.8, ridge: 7.2, cap: 0.4,
+    roof: 'hip', lift: 0.8, wall: pal('plaster', '#e6dfcc'), pillar: pal('dancheongRed', '#9b3a2a'),
+    frame: '#5a2a1e', bandColor: pal('dancheongGreen', '#3d6b5a'), band2: pal('dancheongRed', '#9b3a2a'),
+    bays: 5, baysD: 4, pillarR: 0.34, pillarSeg: 10, stepsW: 4, plinthColor: stone, doorKind: 'none',
+  });
+  const doorH = L.wallTop - L.floorY - 1.2;
+  for (let i = 0; i < 5; i++) {
+    const x0 = L.xs[i], bw = L.xs[i + 1] - x0;
+    const lw = (bw - 0.3) / 4;
+    for (let k = 0; k < 4; k++) paperPanel(ctx, M2, x0 + 0.15 + lw * (k + 0.5), L.floorY + 0.3, L.coreFront, lw - 0.06, doorH, 0, '#5a2a1e');
+  }
+  // 위층 (중층 지붕)
+  const M3 = mul(M, T(0, t1 + t2 + 5.4, -3));
+  const U = houseCore(ctx, M3, {
+    w: w * 0.72, d: d * 0.58, plinth: 0, noSteps: true, inset: 0.4, veranda: 0, maruH: 0, ov: 1.9, eave: 3.4, ridge: 6.6, cap: 0.55,
+    roof: 'hipgable', lift: 0.9, wall: pal('dancheongGreen', '#3d6b5a'), pillar: pal('dancheongRed', '#9b3a2a'),
+    frame: '#5a2a1e', bandColor: pal('dancheongGreen', '#3d6b5a'), band2: pal('dancheongRed', '#9b3a2a'),
+    bays: 5, baysD: 2, pillarR: 0.28, pillarSeg: 8, doorKind: 'none',
+  });
+  plaqueIf(ctx, M3, p, U.wallTop - 1.1, U.hz + 0.25);
+  return { footprint: [W1, D1], eave: t1 + t2 + 4.8, ridge: t1 + t2 + 5.4 + 6.6 };
+}
+
+/** 종묘 정전: 낮고 길게 이어진 맞배 전각과 넓은 월대 */
+function bShrineHall(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
+  const w = Math.max(30, num(p.w, 70));
+  const d = Math.max(8, num(p.d, 11));
+  const S = ctx.std;
+  const stone = pal('granite', '#a9a397');
+  const t = 1.2, D1 = d + 22;
+  S.boxUp(w + 6, t + 1.2, D1, mul(M, T(0, -1.2, 0)), { color: stone, noise: 0.06, shadeBottom: 0.35 });
+  ctx.col(M, [0, (t - 1.2) / 2, 0], [(w + 6) / 2, (t + 1.2) / 2, D1 / 2], null, 'floor');
+  for (const x of [-w / 4, 0, w / 4]) steps(ctx, M, x, D1 / 2, 3.2, t, stone);
+  // 신로(가운데 길)
+  S.boxUp(2.4, 0.08, D1 / 2 - d / 2, mul(M, T(0, t, D1 / 4 + d / 4 - 5)), { color: shade(stone, 0.86) });
+  const bays = Math.max(7, Math.round(w / 3.6));
+  const M2 = mul(M, T(0, t, -D1 / 2 + d / 2 + 2));
+  const L = houseCore(ctx, M2, {
+    w, d, plinth: 0.5, inset: 1.4, veranda: 1.4, maruH: 0, ov: 1.4, eave: 4.0, ridge: 6.8, cap: 0.4,
+    roof: 'gable', lift: 0.25, wall: '#6d2a1f', pillar: '#7a2a1e',
+    frame: '#3e1c14', bandColor: pal('dancheongGreen', '#3d6b5a'), band2: '#7a2a1e',
+    bays, baysD: 3, pillarR: 0.3, pillarSeg: 8, noSteps: true, plinthColor: stone, doorKind: 'none',
+  });
+  // 칸마다 붉은 판문
+  for (let i = 0; i < bays; i++) {
+    const x0 = L.xs[i], bw = L.xs[i + 1] - x0;
+    S.boxUp(bw - 0.5, L.wallTop - L.floorY - 0.9, 0.08, mul(M2, T(x0 + bw / 2, L.floorY + 0.2, L.coreFront + 0.05)), { color: '#5e1f16', noise: 0.05 });
+  }
+  plaqueIf(ctx, M2, p, L.wallTop - 0.9, L.hz + 0.2);
+  return { footprint: [w + 6, D1], eave: t + 4, ridge: t + 6.8 };
+}
+
 function bOksa(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
   const w = Math.max(5, num(p.w, 10));
   const d = Math.max(4, num(p.d, 6));
@@ -2415,6 +2490,8 @@ export function buildBuilding(entry: AssetManifestEntry, params: AssetParams): T
     case 'watch_hut': dims = bWatchHut(ctx, params, M); break;
     case 'tongunjeong': dims = bTongunjeong(ctx, params, M); break;
     case 'sanchae': dims = bSanchae(ctx, params, M); break;
+    case 'palace_hall': dims = bPalaceHall(ctx, params, M); break;
+    case 'shrine_hall': dims = bShrineHall(ctx, params, M); break;
     case 'giwa':
     default: dims = bGiwa(ctx, params, M); break;
   }

@@ -183,6 +183,8 @@
     { "assetId": "bldg_qing_shop", "category": "building", "label": "책문 청 상인 점포", "procedural": { "builder": "building", "style": "qing_shop" }, "aiTags": ["market", "shop", "chaengmun"], "astraUpgrade": { "glbUrl": null, "fit": "stretch" } },
     { "assetId": "bldg_watch_hut", "category": "building", "label": "파수막(망루)", "procedural": { "builder": "building", "style": "watch_hut" }, "aiTags": ["watch"], "astraUpgrade": { "glbUrl": null, "fit": "stretch" } },
     { "assetId": "bldg_tongunjeong", "category": "building", "label": "언덕 위 누정(석축+팔작 정자, params.name·hanja 현판)", "procedural": { "builder": "building", "style": "tongunjeong" }, "aiTags": ["landmark", "viewpoint"], "astraUpgrade": { "glbUrl": null, "fit": "stretch" } },
+    { "assetId": "bldg_palace_hall", "category": "building", "label": "궁궐 정전(인정전)", "procedural": { "builder": "building", "style": "palace_hall" }, "aiTags": ["government", "landmark"], "astraUpgrade": { "glbUrl": null, "fit": "stretch" } },
+    { "assetId": "bldg_shrine_hall", "category": "building", "label": "종묘 정전", "procedural": { "builder": "building", "style": "shrine_hall" }, "aiTags": ["landmark"], "astraUpgrade": { "glbUrl": null, "fit": "stretch" } },
     { "assetId": "bldg_sanchae", "category": "building", "label": "산채 본채(목책 안 초막+횃대)", "procedural": { "builder": "building", "style": "sanchae" }, "aiTags": ["stronghold"], "astraUpgrade": { "glbUrl": null, "fit": "stretch" } },
 
     { "assetId": "wall_stone", "category": "wall", "label": "돌담(기와 얹은 담)", "procedural": { "builder": "wall", "style": "stone" }, "astraUpgrade": { "glbUrl": "assets/astra/wall_stone.glb", "fit": "stretch" } },

@@ -306,6 +306,8 @@
    "heat": 100,
    "minLevel": 4
   },
+    "palace_intrusion": { "label": "궐내 난입", "heat": 150, "minLevel": 4 },
+    "false_petition": { "label": "거짓 격쟁(무고)", "heat": 22, "minLevel": 1 },
   "arson": {
    "label": "방화",
    "heat": 70,

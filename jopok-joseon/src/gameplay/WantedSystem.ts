@@ -48,6 +48,10 @@ export class WantedSystem {
   curfewCooldown = 0;
   private curfewAnchor = new THREE.Vector3();
   private trespassCooldown = 0;
+  /** 대궐 담장 안에 머문 시간·경고·금군 출동 */
+  private palaceT = 0;
+  private palaceWarned = false;
+  private palaceAlarmAt = 0;
   private lastLevelNotice = 0;
 
   constructor(private ctx: GameContext) {}
@@ -144,6 +148,66 @@ export class WantedSystem {
     const delay = lawWitness ? w.reportDelay : 3.5 + rng.next() * 3;
     this.pending.push({ type, pos: pos.clone(), at: ctx.now + delay, witnessId: witness.id, heatScale });
     if (lawWitness) ctx.npcs.alertLaw(lawWitness);
+  }
+
+  /** 대궐: 별감 차림이 아니면 들어서는 즉시 경고, 머뭇거리거나 깊이 들면 금군 출동 */
+  private updatePalace(dt: number): void {
+    const ctx = this.ctx;
+    const p = ctx.player.actor;
+    const pal = ctx.zones.palaceAt(p.pos.x, p.pos.z);
+    const allowed = ctx.god || ctx.interiors.inside || (ctx.disguise.look === 'byeolgam' && !ctx.disguise.blown) || p.dead;
+    if (!pal || allowed) {
+      this.palaceT = 0;
+      if (!pal) this.palaceWarned = false;
+      return;
+    }
+    this.palaceT += dt;
+    if (!this.palaceWarned) {
+      this.palaceWarned = true;
+      ctx.audio.whistle(p.pos);
+      ctx.hud.notify('수문군: "물렀거라! 여기는 대궐이다!" — 머뭇거리면 금군이 덮친다', 'warn', 3.5);
+    }
+    const deep = Math.hypot(p.pos.x - pal.gateX, p.pos.z - pal.gateZ) > 18;
+    if ((this.palaceT > 3 || deep) && ctx.now > this.palaceAlarmAt) {
+      this.palaceAlarmAt = ctx.now + 25;
+      this.forceCrime('palace_intrusion', p.pos);
+      ctx.hud.notify('궐내 난입! 금군이 출동한다', 'seal', 4);
+      ctx.audio.whistle(p.pos);
+      // 대궐 안팎의 수문군·금군이 모두 달려듦
+      this.lkp.copy(p.pos);
+      for (const n of ctx.npcs.npcs) {
+        if (n.faction !== 'law' || n.dead || n.distToPlayer() > 160) continue;
+        n.targetId = p.id;
+        n.lastSeenPlayer = ctx.now;
+        (n.brain as { alert?: () => void }).alert?.();
+      }
+      // 금군 증원: 대궐 안 초소(보이지 않는 곳)에서 쏟아져 나옴
+      const posts = ctx.data.map.spawns.lawStations.filter(([x, z]) => ctx.zones.palaceAt(x, z));
+      for (const type of ['pogyo_elite', 'pogyo_elite', 'sasu', 'sasu', 'posu', 'sumungun']) {
+        const post = posts.length ? posts[Math.floor(Math.random() * posts.length)] : null;
+        const n = post
+          ? ctx.npcs.spawn(type, post[0] + (Math.random() - 0.5) * 4, post[1] + (Math.random() - 0.5) * 4, 'chase')
+          : ctx.npcs.spawnLaw(type, p.pos, 'chase');
+        if (!n) continue;
+        n.keepUntil = ctx.now + 60;
+        n.targetId = p.id;
+        n.lastSeenPlayer = ctx.now;
+        (n.brain as { alert?: () => void }).alert?.();
+      }
+    }
+  }
+
+  /** 격쟁: 수배 중이면 반은 억울함이 풀리고 반은 무고로 벌을 받음 (하루 한 번) */
+  petition(): void {
+    const ctx = this.ctx;
+    if (this.level <= 0) return;
+    if (rng.chance(0.5)) {
+      this.setLevel(this.level - 1);
+      ctx.hud.notify('임금이 격쟁을 듣고 다시 살피라 명했다 — 수배가 한 단계 내려간다', 'seal', 4);
+    } else {
+      this.forceCrime('false_petition', ctx.player.actor.pos);
+      ctx.hud.notify('의금부: "거짓 격쟁으로 임금을 속이려 드느냐!"', 'warn', 3.5);
+    }
   }
 
   /** M4: 목격자 없이도 곧바로 걸리는 국사범 (범월·출륙·관문 검문) */
@@ -346,6 +410,7 @@ export class WantedSystem {
     const now = ctx.now;
     this.trespassCooldown -= dt;
     this.curfewCooldown -= dt;
+    this.updatePalace(dt);
     // 대기 중인 신고
     for (let i = this.pending.length - 1; i >= 0; i--) {
       if (now >= this.pending[i].at) {

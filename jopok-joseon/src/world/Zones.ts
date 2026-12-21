@@ -30,6 +30,8 @@ export class Zones {
   private zones: ZoneDef[];
   readonly hide: HideZone[] = [];
   readonly gwana: AreaRect[] = [];
+  /** 대궐 담장 안 (함부로 들면 금군이 덮침) */
+  readonly palace: (AreaRect & { gateX: number; gateZ: number })[] = [];
   readonly wallZ: number;
 
   constructor(map: HanyangMapData) {
@@ -55,6 +57,11 @@ export class Zones {
 
   hideZoneAt(x: number, z: number, margin = 0): HideZone | null {
     for (const h of this.hide) if (pointInOBB(x, z, h.cx, h.cz, h.hw, h.hd, h.rot, margin)) return h;
+    return null;
+  }
+
+  palaceAt(x: number, z: number): (AreaRect & { gateX: number; gateZ: number }) | null {
+    for (const g of this.palace) if (pointInOBB(x, z, g.cx, g.cz, g.hw, g.hd, g.rot)) return g;
     return null;
   }
 

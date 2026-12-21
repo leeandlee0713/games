@@ -2007,35 +2007,233 @@
      "t": "b",
      "a": "bldg_sanchae",
      "x": 0,
-     "z": -12,
-     "rot": 0
+     "z": -15,
+     "rot": 0,
+     "p": {
+      "w": 14,
+      "d": 8
+     }
+    },
+    {
+     "t": "b",
+     "a": "bldg_sanchae",
+     "x": -21,
+     "z": -13,
+     "rot": 0.25,
+     "p": {
+      "w": 9,
+      "d": 6
+     }
+    },
+    {
+     "t": "b",
+     "a": "bldg_sanchae",
+     "x": 21,
+     "z": -13,
+     "rot": -0.25,
+     "p": {
+      "w": 9,
+      "d": 6
+     }
+    },
+    {
+     "t": "b",
+     "a": "bldg_watch_hut",
+     "x": -31,
+     "z": -26,
+     "rot": 0.785
+    },
+    {
+     "t": "b",
+     "a": "bldg_watch_hut",
+     "x": 31,
+     "z": -26,
+     "rot": 0.785
+    },
+    {
+     "t": "b",
+     "a": "bldg_watch_hut",
+     "x": -31,
+     "z": 26,
+     "rot": 0.785
+    },
+    {
+     "t": "b",
+     "a": "bldg_watch_hut",
+     "x": 31,
+     "z": 26,
+     "rot": 0.785
     },
     {
      "t": "b",
      "a": "prop_tent",
      "x": -20,
-     "z": 10,
+     "z": 9,
      "rot": 0.4
     },
     {
      "t": "b",
      "a": "prop_tent",
      "x": 20,
-     "z": 12,
+     "z": 10,
      "rot": -0.3
     },
     {
      "t": "b",
-     "a": "prop_torch_stand",
-     "x": -6,
-     "z": 28,
+     "a": "prop_tent",
+     "x": -13,
+     "z": 17,
+     "rot": 0.2
+    },
+    {
+     "t": "b",
+     "a": "prop_woodpile",
+     "x": 0,
+     "z": 6,
      "rot": 0
     },
     {
      "t": "b",
      "a": "prop_torch_stand",
+     "x": 0.0,
+     "z": 12.0,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": 5.2,
+     "z": 9.0,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": 5.2,
+     "z": 3.0,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": -0.0,
+     "z": 0.0,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": -5.2,
+     "z": 3.0,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": -5.2,
+     "z": 9.0,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_rice_sacks",
+     "x": 14,
+     "z": -2,
+     "rot": 0.3
+    },
+    {
+     "t": "b",
+     "a": "prop_rice_sacks",
+     "x": 17,
+     "z": -1,
+     "rot": 1.2
+    },
+    {
+     "t": "b",
+     "a": "prop_cargo_sack",
+     "x": 14,
+     "z": 2.5,
+     "rot": 0.5
+    },
+    {
+     "t": "b",
+     "a": "prop_jar",
+     "x": 18,
+     "z": 3,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_salt_jars",
+     "x": 21,
+     "z": 2,
+     "rot": 0.4
+    },
+    {
+     "t": "b",
+     "a": "prop_weapon_rack",
+     "x": -8,
+     "z": -6,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_weapon_rack",
+     "x": -5,
+     "z": -6,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_target",
+     "x": -27,
+     "z": -2,
+     "rot": 1.5708
+    },
+    {
+     "t": "b",
+     "a": "prop_target",
+     "x": -27,
+     "z": 4,
+     "rot": 1.5708
+    },
+    {
+     "t": "b",
+     "a": "prop_turf_banner",
+     "x": -8,
+     "z": 24,
+     "rot": 0,
+     "p": {
+      "color": "#7a2e1c",
+      "text": "명"
+     }
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": -5,
+     "z": 29,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": 5,
+     "z": 29,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_jangseung",
+     "x": -6,
+     "z": 35,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_jangseung",
      "x": 6,
-     "z": 28,
+     "z": 35,
      "rot": 0
     }
    ]
@@ -2057,13 +2255,35 @@
      "t": "b",
      "a": "bldg_sanchae",
      "x": 0,
-     "z": -10,
-     "rot": 0
+     "z": -11,
+     "rot": 0,
+     "p": {
+      "w": 12,
+      "d": 7
+     }
+    },
+    {
+     "t": "b",
+     "a": "bldg_sanchae",
+     "x": -17,
+     "z": -7,
+     "rot": 0.3,
+     "p": {
+      "w": 8,
+      "d": 6
+     }
+    },
+    {
+     "t": "b",
+     "a": "bldg_watch_hut",
+     "x": 18,
+     "z": -17,
+     "rot": 0.6
     },
     {
      "t": "dock",
      "toward": "water",
-     "len": 16
+     "len": 18
     },
     {
      "t": "b",
@@ -2073,9 +2293,96 @@
     },
     {
      "t": "b",
+     "a": "prop_boat",
+     "toward": "water",
+     "dist": 27
+    },
+    {
+     "t": "b",
+     "a": "prop_tent",
+     "x": 15,
+     "z": -4,
+     "rot": -0.4
+    },
+    {
+     "t": "b",
+     "a": "prop_clothesline",
+     "x": -6,
+     "z": 6,
+     "rot": 0.2
+    },
+    {
+     "t": "b",
+     "a": "prop_clothesline",
+     "x": 6,
+     "z": 9,
+     "rot": -0.2
+    },
+    {
+     "t": "b",
+     "a": "prop_cargo_sack",
+     "x": 10,
+     "z": 5,
+     "rot": 0.3
+    },
+    {
+     "t": "b",
+     "a": "prop_salt_jars",
+     "x": 12.5,
+     "z": 6,
+     "rot": 0.8
+    },
+    {
+     "t": "b",
+     "a": "prop_rice_sacks",
+     "x": -12,
+     "z": 4,
+     "rot": 0.2
+    },
+    {
+     "t": "b",
+     "a": "prop_weapon_rack",
+     "x": -10,
+     "z": -2,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_turf_banner",
+     "x": -3,
+     "z": 2,
+     "rot": 0,
+     "p": {
+      "color": "#24506e",
+      "text": "수"
+     }
+    },
+    {
+     "t": "b",
      "a": "prop_torch_stand",
      "x": 8,
      "z": 6,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": -8,
+     "z": 6,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": 0,
+     "z": 12,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": -16,
+     "z": 0,
      "rot": 0
     }
    ]
@@ -2097,7 +2404,22 @@
      "a": "bldg_sanchae",
      "x": 0,
      "z": 0,
-     "rot": 0
+     "rot": 0,
+     "p": {
+      "w": 10,
+      "d": 6
+     }
+    },
+    {
+     "t": "b",
+     "a": "bldg_shed",
+     "x": -13,
+     "z": 4,
+     "rot": 0.3,
+     "p": {
+      "w": 5,
+      "d": 4
+     }
     },
     {
      "t": "b",
@@ -2105,6 +2427,94 @@
      "x": 16,
      "z": 10,
      "rot": 0.6
+    },
+    {
+     "t": "b",
+     "a": "prop_tent",
+     "x": -14,
+     "z": -10,
+     "rot": -0.4
+    },
+    {
+     "t": "b",
+     "a": "prop_ginseng_shade",
+     "x": 22,
+     "z": -14,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_ginseng_shade",
+     "x": 22,
+     "z": -21,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_baskets",
+     "x": 6,
+     "z": 6,
+     "rot": 0.2
+    },
+    {
+     "t": "b",
+     "a": "prop_baskets",
+     "x": 8,
+     "z": 7,
+     "rot": 1.0
+    },
+    {
+     "t": "b",
+     "a": "prop_woodpile",
+     "x": -4,
+     "z": 9,
+     "rot": 0.4
+    },
+    {
+     "t": "b",
+     "a": "prop_clothesline",
+     "x": 10,
+     "z": -7,
+     "rot": 0.1
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": 4,
+     "z": 11,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": -7,
+     "z": 11,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_fallen_log",
+     "x": -20,
+     "z": 12,
+     "rot": 0.7
+    },
+    {
+     "t": "b",
+     "a": "prop_seonangdang",
+     "x": -22,
+     "z": -18,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_turf_banner",
+     "x": -4,
+     "z": 13,
+     "rot": 0,
+     "p": {
+      "color": "#4f6b3a",
+      "text": "삼"
+     }
     },
     {
      "t": "act",

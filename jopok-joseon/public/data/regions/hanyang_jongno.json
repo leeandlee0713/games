@@ -805,20 +805,6 @@
    "seed": 24
   },
   {
-   "id": "B4b",
-   "rect": [
-    240,
-    -386,
-    322,
-    -342
-   ],
-   "style": "giwa",
-   "laneX": 34,
-   "laneZ": 42,
-   "laneWidth": 3.5,
-   "seed": 25
-  },
-  {
    "id": "B5",
    "rect": [
     325,
@@ -859,48 +845,6 @@
    "laneZ": 50,
    "laneWidth": 3.5,
    "seed": 31
-  },
-  {
-   "id": "C2",
-   "rect": [
-    -196,
-    -495,
-    36,
-    -394
-   ],
-   "style": "yangban",
-   "laneX": 40,
-   "laneZ": 50,
-   "laneWidth": 3.5,
-   "seed": 32
-  },
-  {
-   "id": "C3",
-   "rect": [
-    44,
-    -495,
-    146,
-    -394
-   ],
-   "style": "yangban",
-   "laneX": 40,
-   "laneZ": 50,
-   "laneWidth": 3.5,
-   "seed": 33
-  },
-  {
-   "id": "C4",
-   "rect": [
-    154,
-    -495,
-    376,
-    -394
-   ],
-   "style": "giwa",
-   "laneX": 36,
-   "laneZ": 50,
-   "laneWidth": 3.5,
-   "seed": 34
   },
   {
    "id": "C5",
@@ -1878,6 +1822,9 @@
   ]
  ],
  "zones": [
+    { "name": "창덕궁", "rect": [154, -495, 376, -394], "priority": 9, "inside": true },
+    { "name": "종묘", "rect": [240, -386, 322, -342], "priority": 9, "inside": true },
+    { "name": "궐 앞 관아 거리", "rect": [-196, -495, 146, -394], "priority": 8, "inside": true },
   {
    "name": "경강(한강)",
    "rect": [

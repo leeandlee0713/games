@@ -6,7 +6,7 @@ import type { Terrain } from './Terrain';
 import type { Zones } from './Zones';
 import { damp } from '../core/MathUtil';
 
-export type InteractKind = 'jumak' | 'stones' | 'pickup' | 'hide' | 'well' | 'hyeminseo';
+export type InteractKind = 'jumak' | 'stones' | 'pickup' | 'hide' | 'well' | 'hyeminseo' | 'gyeokjaeng';
 
 export interface Interactable {
   id: number;
@@ -91,6 +91,8 @@ export interface Door {
   /** 이 문이 달린 건물 에셋 (실내 종류를 정함) */
   asset?: string;
   kind?: string;
+  /** 현판 이름 (관청 실내 이름으로 씀) */
+  label?: string;
   /** 건물 가운데·방향·바닥 크기 (실내 방 크기를 맞춤) */
   b?: { x: number; z: number; yaw: number; w: number; d: number };
 }
@@ -121,6 +123,8 @@ export class HanyangWorld {
   lights: LanternLight[] = [];
   doors: Door[] = [];
   wanderPoints: { x: number; z: number }[] = [];
+  /** 사람들이 모여 머무는 자리 (우물가·나무 그늘·길모퉁이·문간·다리·골목) */
+  hangouts: { x: number; z: number; fx: number; fz: number; kind: 'well' | 'shade' | 'corner' | 'doorstep' | 'bridge' | 'lane'; until: number }[] = [];
   bridges: { x0: number; x1: number; z0: number; z1: number; y: number }[] = [];
   stairs: { x: number; side: number; topZ: number; botZ: number }[] = [];
   bellPos = new THREE.Vector3();
