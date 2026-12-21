@@ -8,6 +8,7 @@ import type { NPC } from '../ai/NPC';
 import { CitizenAI } from '../ai/CitizenAI';
 import type { InteractOffer } from './PlayerController';
 import { G, NO_TERRAIN, WORLD_SOLID } from '../engine/PhysicsWorld';
+import { HY_HALF } from '../world/HanyangScale';
 
 export type VehicleKind = 'horse' | 'oxcart' | 'boat' | 'gama';
 
@@ -735,7 +736,7 @@ export class VehicleSystem {
       // 가장 가까운 강물
       const bank = ctx.data.map.terrain.river.bankZ;
       z = Math.max(z, bank + 18);
-      x = clamp(x, -470, 470);
+      x = clamp(x, -(HY_HALF - 30), HY_HALF - 30);
     }
     const v = this.add(kind, x, z, a.yaw);
     v.owned = true;

@@ -12,6 +12,7 @@ import { Placer } from '../world/korea/Placer';
 import { buildHub, type HubAct, type HubRuntime, type HubZone } from '../world/korea/TownBuilder';
 import { formatMoney } from '../core/MathUtil';
 import { rng } from '../core/Random';
+import { HY_HALF } from '../world/HanyangScale';
 
 /** 지역 이름표 (도 id → 이름) */
 interface ProvinceRules {
@@ -208,7 +209,7 @@ export class RegionSystem {
     const p = ctx.player.actor.pos;
     this.inHanyang = this.geo.inHanyang(p.x, p.z);
     const e = Math.max(Math.abs(p.x), Math.abs(p.z));
-    this.outsideK += ((e > 520 ? 1 : 0) - this.outsideK) * Math.min(1, dt * 0.8);
+    this.outsideK += ((e > HY_HALF + 20 ? 1 : 0) - this.outsideK) * Math.min(1, dt * 0.8);
     if (ctx.terrain.frozen !== this.geo.ice) this.chunks.setFrozen(ctx.terrain.frozen);
     this.chunks.update(p.x, p.z);
     this.updateJourney(dt);

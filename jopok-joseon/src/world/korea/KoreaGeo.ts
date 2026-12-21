@@ -1,4 +1,89 @@
 import { clamp, smoothstep } from '../../core/MathUtil';
+import { HY_HALF, HY_SCALE } from '../HanyangScale';
+
+/**
+ * 한양 상세 지도를 HY_SCALE 배로 키웠으므로 팔도 지도도 한양 둘레를 같은 배율로 밀어냄.
+ * 구운 자료(1km 한양 구멍 기준) 위에 덧씌우는 정사각 방사 늘임: 옛 경계(500m)에서 HY_SCALE 배, STRETCH_OUT 에서 1 배.
+ */
+const OLD_HALF = 500;
+const STRETCH_OUT = 3500;
+function stretchFactor(r: number): number {
+  if (r <= OLD_HALF) return HY_SCALE;
+  if (r >= STRETCH_OUT) return 1;
+  return 1 + (HY_SCALE - 1) * (1 - smoothstep(OLD_HALF, STRETCH_OUT, r));
+}
+/** 구운 좌표 → 게임 좌표 */
+export function stretchXZ(x: number, z: number): [number, number] {
+  const k = stretchFactor(Math.max(Math.abs(x), Math.abs(z)));
+  return [x * k, z * k];
+}
+/** 게임 좌표 → 구운 좌표 (고도·도 격자 찾기용) */
+export function unstretchXZ(x: number, z: number): [number, number] {
+  const R = Math.max(Math.abs(x), Math.abs(z));
+  if (R >= STRETCH_OUT) return [x, z];
+  if (R <= OLD_HALF * HY_SCALE) return [x / HY_SCALE, z / HY_SCALE];
+  let lo = OLD_HALF, hi = R;
+  for (let i = 0; i < 22; i++) {
+    const m = (lo + hi) / 2;
+    if (m * stretchFactor(m) < R) lo = m;
+    else hi = m;
+  }
+  const k = R / ((lo + hi) / 2);
+  return [x / k, z / k];
+}
+function stretchPts(a: number[]): void {
+  for (let i = 0; i + 1 < a.length; i += 2) {
+    const [x, z] = stretchXZ(a[i], a[i + 1]);
+    a[i] = x;
+    a[i + 1] = z;
+  }
+}
+function stretchObj(o: { x: number; z: number }): void {
+  [o.x, o.z] = stretchXZ(o.x, o.z);
+}
+/** 지방 고을 배치 배율 (길 사이·성곽·고을 반경). 건물 크기는 그대로 */
+export const TOWN_SCALE = 1.5;
+function scaleTown(hb: Omit<HubDef, 'x' | 'z' | 'y'>): void {
+  const k = TOWN_SCALE;
+  hb.r *= k;
+  for (const f of hb.features) {
+    if (typeof f.x === 'number') f.x *= k;
+    if (typeof f.z === 'number') f.z *= k;
+    if (Array.isArray(f.pts)) f.pts = (f.pts as [number, number][]).map(([a, b]) => [a * k, b * k]);
+    if (Array.isArray(f.rect)) f.rect = (f.rect as number[]).map((v) => v * k);
+    if (f.t === 'street' && typeof f.width === 'number') f.width *= k;
+    if (f.t === 'eupseong') {
+      f.w = (typeof f.w === 'number' ? f.w : 200) * k;
+      f.d = (typeof f.d === 'number' ? f.d : 200) * k;
+    }
+    if (f.t === 'veh' && typeof f.dist === 'number') f.dist *= k;
+  }
+}
+
+/** 불러온 팔도 자료의 모든 좌표를 늘림 (고도·도 격자는 찾을 때 거꾸로 되돌림) */
+function stretchKorea(d: KoreaWorldData): void {
+  if ((HY_SCALE as number) === 1) return;
+  d.hanyangRect = [-HY_HALF, -HY_HALF, HY_HALF, HY_HALF];
+  for (const c of d.coast) stretchPts(c.pts);
+  for (const r of d.rivers) stretchPts(r.pts);
+  for (const r of d.ranges) stretchPts(r.pts);
+  for (const r of d.roads) {
+    stretchPts(r.pts);
+    stretchPts(r.path);
+  }
+  for (const pk of d.peaks) stretchObj(pk);
+  for (const pv of d.provinces) [pv.labelX, pv.labelZ] = stretchXZ(pv.labelX, pv.labelZ);
+  for (const b of d.provinceBorders) stretchPts(b);
+  stretchPts(d.border);
+  for (const h of d.hubs) stretchObj(h);
+  for (const t of d.towns) stretchObj(t);
+  for (const st of d.stations) stretchObj(st);
+  for (const f of d.ferries) {
+    stretchObj(f.a);
+    stretchObj(f.b);
+    [f.cx, f.cz] = stretchXZ(f.cx, f.cz);
+  }
+}
 
 /** tools/build_korea.mjs 가 구운 팔도 자료 */
 export interface KoreaWorldData {
@@ -147,14 +232,14 @@ export class KoreaGeo {
     const x0 = P.anchor.x + (lon - P.anchor.lon) * P.kx;
     const z0 = P.anchor.z - (lat - P.anchor.lat) * P.kz;
     const r = Math.max(Math.abs(x0), Math.abs(z0));
-    if (r < 1e-6) return [P.warp.push, 0];
+    if (r < 1e-6) return stretchXZ(P.warp.push, 0);
     const f = Math.max(0, 1 - r / P.warp.fade);
     const s = (r + P.warp.push * f * f) / r;
-    return [x0 * s, z0 * s];
+    return stretchXZ(x0 * s, z0 * s);
   }
 
   inHanyang(x: number, z: number, margin = 0): boolean {
-    return Math.abs(x) < 500 + margin && Math.abs(z) < 500 + margin;
+    return Math.abs(x) < HY_HALF + margin && Math.abs(z) < HY_HALF + margin;
   }
   inBounds(x: number, z: number): boolean {
     const b = this.data.bounds;
@@ -165,6 +250,7 @@ export class KoreaGeo {
 
   /** 구운 고도 격자 (쌍선형) */
   demAt(x: number, z: number): number {
+    [x, z] = unstretchXZ(x, z);
     const D = this.data.dem;
     const fx = clamp((x - D.minX) / D.cell, 0, D.cols - 1.001);
     const fz = clamp((z - D.minZ) / D.cell, 0, D.rows - 1.001);
@@ -269,10 +355,10 @@ export class KoreaGeo {
     }
     // 한양 상세 구역 경계 이음
     if (this.hanyangHeight) {
-      const e = Math.max(Math.abs(x), Math.abs(z)) - 500;
-      if (e < 250) {
-        const hy = this.hanyangHeight(clamp(x, -499.9, 499.9), clamp(z, -499.9, 499.9));
-        const t = smoothstep(0, 250, e);
+      const e = Math.max(Math.abs(x), Math.abs(z)) - HY_HALF;
+      if (e < 300) {
+        const hy = this.hanyangHeight(clamp(x, -HY_HALF + 0.1, HY_HALF - 0.1), clamp(z, -HY_HALF + 0.1, HY_HALF - 0.1));
+        const t = smoothstep(0, 300, e);
         h = hy + (h - hy) * t;
       }
     }
@@ -323,6 +409,7 @@ export class KoreaGeo {
   // ───────────────────────── 도·지명 ─────────────────────────
 
   provinceAt(x: number, z: number): string {
+    [x, z] = unstretchXZ(x, z);
     const g = this.data.provinceGrid;
     const i = clamp(Math.floor((x - g.minX) / g.cell), 0, g.cols - 1);
     const j = clamp(Math.floor((z - g.minZ) / g.cell), 0, g.rows - 1);
@@ -391,7 +478,10 @@ export async function loadKorea(base: string): Promise<{ data: KoreaWorldData; d
   };
   const [w, d, h] = await Promise.all([get('data/regions/korea_world.json'), get('data/regions/korea_dem.bin'), get('data/regions/hubs.json')]);
   const data = (await w.json()) as KoreaWorldData;
+  stretchKorea(data);
   const dem = new Int16Array(await d.arrayBuffer());
   const hubs = ((await h.json()) as { hubs: Omit<HubDef, 'x' | 'z' | 'y'>[] }).hubs;
+  for (const hb of hubs) scaleTown(hb);
+  for (const hb of data.hubs) hb.r *= TOWN_SCALE;
   return { data, dem, hubs };
 }

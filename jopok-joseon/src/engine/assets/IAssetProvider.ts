@@ -100,7 +100,10 @@ export type RigLocomotion =
   | 'downed' | 'dead'
   | 'sit' | 'mounted' | 'bound' | 'cower'
   // M2: 달구지 몰기(앉아 고삐) · 나룻배 노 젓기(선미에 서서) · 가마꾼 메기(어깨에 채)
-  | 'drive' | 'row' | 'carry';
+  | 'drive' | 'row' | 'carry'
+  // 쉬는 자세: 팔짱·뒷짐·허리에 손·두 손 모음·짝다리·곰방대·손짓하며 이야기 / 쪼그려 앉기·책상다리·무릎 꿇고 일하기
+  | 'rest_cross' | 'rest_behind' | 'rest_hips' | 'rest_front' | 'rest_lean' | 'rest_pipe' | 'talk'
+  | 'squat' | 'sit_ground' | 'kneel_work';
 
 export type RigStance = 'none' | 'fist' | 'blunt' | 'blade' | 'polearm' | 'bow' | 'gun' | 'throw' | 'lantern';
 

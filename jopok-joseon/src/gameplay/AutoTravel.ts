@@ -3,6 +3,7 @@ import { angleDiff, dampAngle, formatMoney } from '../core/MathUtil';
 import * as THREE from 'three';
 import { G, NO_TERRAIN, WORLD_SOLID } from '../engine/PhysicsWorld';
 import { planAround } from './LocalPlanner';
+import { HY_HALF, hy } from '../world/HanyangScale';
 
 const _dir = new THREE.Vector3();
 const _org = new THREE.Vector3();
@@ -45,7 +46,7 @@ interface Trip {
   total: number;
 }
 
-const HANYANG_CENTER = { x: -20, z: -250 };
+const HANYANG_CENTER = hy(-20, -250);
 
 /**
  * 지도에서 고을을 누르면 주인공이 스스로 길을 따라 그리로 감.
@@ -306,7 +307,7 @@ export class AutoTravel {
     const p = this.ctx.player.actor.pos;
     // 성 밖 점이면 성 안 가장 가까운 곳까지 길을 찾고 나머지는 곧장 감
     const nav = this.ctx.nav;
-    const cl = (v: number): number => Math.max(-470, Math.min(470, v));
+    const cl = (v: number): number => Math.max(-(HY_HALF - 30), Math.min(HY_HALF - 30, v));
     const inner = nav.nearestWalkable(cl(w.x), cl(w.z), 25) ?? { x: cl(w.x), z: cl(w.z) };
     // 서 있는 칸이 막힌 칸(정자·좌판 옆)일 수 있어 가까운 빈칸에서 시작
     const from = nav.walkable(p.x, p.z) ? { x: p.x, z: p.z } : nav.nearestWalkable(p.x, p.z, 6) ?? { x: p.x, z: p.z };

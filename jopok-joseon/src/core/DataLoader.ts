@@ -1,3 +1,4 @@
+import { scaleHanyangData } from '../world/HanyangScale';
 import type { AssetManifest, FactionsData, GameData, HanyangMapData, ItemsEconomy, NpcSchedules, WantedConfig, WeaponDef } from './types';
 
 /** public/data/*.json 을 불러옵니다. 상대 경로라 GitHub Pages 하위 경로에서도 동작합니다. */
@@ -40,7 +41,7 @@ export async function loadGameData(onProgress?: (p: number, label: string) => vo
   const weaponsJson = out.weapons as { weapons: WeaponDef[] };
   const weapons: Record<string, WeaponDef> = {};
   for (const w of weaponsJson.weapons) weapons[w.id] = w;
-  return {
+  const data: GameData = {
     weapons,
     weaponList: weaponsJson.weapons,
     wanted: out.wanted as WantedConfig,
@@ -50,4 +51,6 @@ export async function loadGameData(onProgress?: (p: number, label: string) => vo
     map: out.map as HanyangMapData,
     factions: out.factions as FactionsData,
   };
+  scaleHanyangData(data);
+  return data;
 }

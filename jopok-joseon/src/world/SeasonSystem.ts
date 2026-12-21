@@ -5,6 +5,7 @@ import type { NPC } from '../ai/NPC';
 import { GangAI, spawnGang } from '../ai/GangAI';
 import { rng } from '../core/Random';
 import type { Season } from '../ui/HudTypes';
+import { hy } from './HanyangScale';
 
 const NAMES: Record<Season, [string, string]> = {
   spring: ['봄', '춘'],
@@ -275,7 +276,7 @@ export class SeasonSystem {
     this.cutterT = 2;
     const want = this.frozen && ctx.time.hour >= 7 && ctx.time.hour < 17;
     const p = ctx.player.actor.pos;
-    const cx = -150, cz = 450;
+    const { x: cx, z: cz } = hy(-150, 450);
     const near = Math.hypot(p.x - cx, p.z - cz) < 180;
     if (want && near && this.cutters.length === 0) {
       for (let i = 0; i < 4; i++) {

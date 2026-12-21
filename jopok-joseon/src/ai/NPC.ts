@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameContext } from '../core/GameContext';
 import type { NpcTypeDef } from '../core/types';
-import type { RigLocomotion, RigState } from '../engine/assets/IAssetProvider';
+import type { RigLocomotion, RigStance, RigState } from '../engine/assets/IAssetProvider';
 import { Actor, stanceOf } from '../gameplay/Actor';
 import { angleDiff, clamp, damp, dampAngle, yawTo } from '../core/MathUtil';
 import { rng } from '../core/Random';
@@ -43,6 +43,8 @@ export class NPC extends Actor {
   aiming = false;
   drawProgress = 0;
   locoOverride: RigLocomotion | null = null;
+  /** 멈춰 있을 때 취하는 자세 (AI 가 고름; null = 그냥 서 있기) */
+  restPose: RigLocomotion | null = null;
   looted = false;
   stuckT = 0;
   private lastPos = new THREE.Vector3();
@@ -253,6 +255,39 @@ export class NPC extends Actor {
     if (this.lod === 0) this.syncCollider();
   }
 
+  /** 신분·직업에 맞는 쉬는 자세를 하나 고름 (talking: 누구와 이야기 중) */
+  pickRestPose(talking = false): RigLocomotion | null {
+    const d = this.def2;
+    if (d.mounted || (d.role !== 'citizen' && d.role !== 'merchant' && d.role !== 'gang')) {
+      // 포졸·군사: 무기를 든 채 서 있거나 가끔 뒷짐·허리에 손
+      if (this.weapon) return null;
+      return rng.pick<RigLocomotion | null>([null, 'rest_behind', 'rest_hips']);
+    }
+    if (talking && rng.chance(0.65)) return 'talk';
+    const w: [RigLocomotion | null, number][] =
+      d.role === 'gang'
+        ? [['rest_cross', 4], ['rest_lean', 4], ['squat', 2], ['rest_hips', 2], ['rest_pipe', 1]]
+        : d.social === 'yangban'
+          ? d.female
+            ? [['rest_front', 6], [null, 2], ['rest_behind', 1]]
+            : [['rest_behind', 6], ['rest_pipe', 3], [null, 1], ['rest_front', 1]]
+          : d.role === 'merchant'
+            ? d.female
+              ? [['squat', 3], ['sit_ground', 2], ['rest_front', 3], ['rest_hips', 1]]
+              : [['rest_cross', 3], ['rest_hips', 3], ['rest_front', 1], ['squat', 1], ['rest_pipe', 1]]
+            : d.female
+              ? [['rest_front', 5], ['squat', 3], ['rest_hips', 1], ['kneel_work', 1], [null, 1]]
+              : [['squat', 3], ['rest_cross', 2], ['rest_hips', 2], ['rest_lean', 2], ['rest_pipe', 2], ['sit_ground', 1], ['kneel_work', 1], ['rest_behind', 1], [null, 1]];
+    let tot = 0;
+    for (const [, k] of w) tot += k;
+    let r = rng.next() * tot;
+    for (const [pose, k] of w) {
+      r -= k;
+      if (r <= 0) return pose;
+    }
+    return null;
+  }
+
   // ───────────────────────── 리그 ─────────────────────────
 
   updateRig(dt: number): void {
@@ -267,11 +302,11 @@ export class NPC extends Actor {
     else if (this.speedNow > this.def2.run * 0.85 && this.speedNow > 5) loco = 'sprint';
     else if (this.speedNow > 2.6) loco = 'run';
     else if (this.speedNow > 0.2) loco = 'walk';
-    else loco = 'idle';
+    else loco = this.targetId >= 0 || this.mode === 'chase' || this.attack ? 'idle' : this.restPose ?? 'idle';
     const st: RigState = {
       locomotion: loco,
       speed: this.speedNow,
-      stance: this.lantern && !this.attack && this.mode !== 'chase' ? 'lantern' : stanceOf(this.weapon),
+      stance: this.rigStance(),
       aiming: this.aiming,
       aimPitch: this.aimPitch,
       blocking: this.blocking,
@@ -282,6 +317,15 @@ export class NPC extends Actor {
     rig.root.position.copy(this.pos);
     rig.root.rotation.y = this.yaw;
     rig.update(dt, st);
+  }
+
+  /** 싸울 때만 주먹·칼을 들어 올림 — 평소엔 팔을 내리고 (창·활·총은 든 자세 유지) */
+  private rigStance(): RigStance {
+    const fighting = this.targetId >= 0 || this.mode === 'chase' || !!this.attack || this.blocking || this.aiming;
+    if (this.lantern && !fighting) return 'lantern';
+    const st = stanceOf(this.weapon);
+    if (fighting) return st;
+    return st === 'fist' || st === 'blunt' || st === 'blade' || st === 'throw' ? 'none' : st;
   }
 
   bark(key: string, duration = 2.2, chance = 1): void {

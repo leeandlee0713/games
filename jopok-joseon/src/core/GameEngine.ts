@@ -40,6 +40,7 @@ import { MarketSpawner } from '../world/MarketSpawner';
 import { HUDManager } from '../ui/HUDManager';
 import type { DebugActions, HudBark, HudBlip, HudSnapshot, StatusInfo, Weather } from '../ui/HudTypes';
 import { SIJIN } from './TimeWeatherSystem';
+import { HY_HALF } from '../world/HanyangScale';
 
 interface ActiveBark {
   id: number;
@@ -95,7 +96,7 @@ export class GameEngine {
     const input = new Input(this.canvas);
     const time = new TimeWeatherSystem(bus, data.npc);
     const terrain = new Terrain(data.map);
-    const nav = new NavGrid(1000, -500, -500);
+    const nav = new NavGrid(HY_HALF * 2, -HY_HALF, -HY_HALF);
     const zones = new Zones(data.map);
     const world = new HanyangWorld(physics, nav, terrain, zones);
     const audio = new AudioSynth();

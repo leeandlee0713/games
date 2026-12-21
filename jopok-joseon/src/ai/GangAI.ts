@@ -232,6 +232,12 @@ export class GangAI implements Brain {
           n.stop();
           n.yaw += Math.sin(ctx.now * 0.3 + n.id) * 0.002;
           if (n.distToPlayer() < 5 && !this.hostile()) n.faceTo(player.pos.x, player.pos.z, dt, 2);
+          // 지키는 동안 이따금 자세를 바꿈 (적이 다가오면 일어섬)
+          if (this.hostile() && n.distToPlayer() < 12) n.restPose = null;
+          else if (this.t <= 0) {
+            this.t = 10 + rng.next() * 15;
+            n.restPose = n.pickRestPose(rng.chance(0.2));
+          }
         }
         break;
       }
@@ -267,6 +273,8 @@ export class GangAI implements Brain {
           this.state = 'idle';
           this.t = 2 + rng.next() * 6;
           n.stop();
+          n.restPose = n.pickRestPose(o.task === 'brawl' ? false : rng.chance(0.3));
+          if (n.restPose === 'squat' || n.restPose === 'sit_ground') this.t += 5 + rng.next() * 6;
           if (rng.chance(0.12)) n.bark(this.hostile() ? n.def2.barks : 'gang_friendly', 2, 0.6);
         }
         if (this.state === 'idle' && this.t <= 0) {

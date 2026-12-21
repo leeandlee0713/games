@@ -98,6 +98,8 @@ export class CitizenAI implements Brain {
     this.t -= dt;
     const player = ctx.player.actor;
     n.locoOverride = null;
+    // 쉬는 자세는 멈춰 쉬는 상태에서만
+    if (this.state !== 'idle' && this.state !== 'browse' && this.state !== 'merchant' && this.state !== 'follow') n.restPose = null;
 
     // 밤 왈패·검계: 가까이 오는 자에게 시비
     if (this.isGang && this.state !== 'fight' && now > this.hostileChecked) {
@@ -133,7 +135,17 @@ export class CitizenAI implements Brain {
         else {
           n.stop();
           n.faceTo(s.x, s.z, dt, 4);
-          if (n.distToPlayer() < 4 && rng.chance(0.05)) n.bark('merchant', 2.4, 0.5);
+          const near = n.distToPlayer() < 4;
+          if (near && rng.chance(0.05)) {
+            n.bark('merchant', 2.4, 0.5);
+            n.restPose = 'talk';
+            this.t = 3;
+          }
+          // 손님을 부르다가 이따금 자세를 바꿈
+          if (this.t <= 0 || n.restPose === null) {
+            this.t = 12 + rng.next() * 20;
+            n.restPose = n.pickRestPose();
+          }
         }
         break;
       }
@@ -145,6 +157,10 @@ export class CitizenAI implements Brain {
         if (n.arrived) {
           this.state = 'idle';
           this.t = 1.5 + rng.next() * 5;
+          n.restPose = n.pickRestPose();
+          // 앉거나 쪼그린 사람은 좀 더 오래 쉼
+          if (n.restPose === 'squat' || n.restPose === 'sit_ground' || n.restPose === 'kneel_work') this.t += 6 + rng.next() * 10;
+          else if (n.restPose && rng.chance(0.4)) this.t += 3 + rng.next() * 5;
           n.stop();
           if (rng.chance(0.08)) n.bark(n.def2.barks, 2.2, 0.4);
         }
@@ -162,7 +178,10 @@ export class CitizenAI implements Brain {
           break;
         }
         if (n.arrived || !n.hasGoal) {
-          if (this.t > 30) this.t = 5 + rng.next() * 10;
+          if (this.t > 30) {
+            this.t = 5 + rng.next() * 10;
+            n.restPose = rng.chance(0.35) ? 'talk' : n.pickRestPose();
+          }
           n.stop();
           n.faceTo(s.x, s.z, dt, 5);
           if (rng.chance(0.01)) n.bark(n.def2.barks, 2.2, 0.35);
@@ -203,6 +222,12 @@ export class CitizenAI implements Brain {
             n.stop();
             n.faceTo(l.pos.x, l.pos.z, dt, 4);
             if (rng.chance(0.006)) n.bark(n.def2.barks, 2.2, 0.3);
+            // 번갈아 말하고 들음
+            if (this.t <= 0) {
+              this.t = 2.5 + rng.next() * 4;
+              n.restPose = n.restPose === 'talk' ? n.pickRestPose() : n.pickRestPose(true);
+              if (l.speedNow < 0.2) l.restPose = n.restPose === 'talk' ? (l.restPose === 'talk' ? l.pickRestPose() : l.restPose) : 'talk';
+            }
           }
         }
         break;

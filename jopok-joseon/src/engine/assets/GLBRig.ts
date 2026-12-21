@@ -39,6 +39,16 @@ const LOCO_KEYS: Record<RigLocomotion, string[]> = {
   drive: ['drive', 'sit', 'mounted', 'idle'],
   row: ['row', 'idle'],
   carry: ['carry', 'walk', 'idle'],
+  rest_cross: ['idle'],
+  rest_behind: ['idle'],
+  rest_hips: ['idle'],
+  rest_front: ['idle'],
+  rest_lean: ['idle'],
+  rest_pipe: ['idle'],
+  talk: ['talk', 'idle'],
+  squat: ['squat', 'crouch', 'idle'],
+  sit_ground: ['sit', 'idle'],
+  kneel_work: ['crouch', 'idle'],
 };
 
 const ACTION_KEYS: Record<RigAction, string[]> = {

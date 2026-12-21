@@ -117,14 +117,36 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
     ];
     for (const [side, x0, z0, x1, z1] of sides) {
       const [wx0, wz0] = W(x0, z0), [wx1, wz1] = W(x1, z1);
-      if (side === gateSide) {
-        const mx = (wx0 + wx1) / 2, mz = (wz0 + wz1) / 2;
-        const L = Math.hypot(wx1 - wx0, wz1 - wz0);
-        const ux = (wx1 - wx0) / L, uz = (wz1 - wz0) / L;
-        p.wallLine(asset, wx0, wz0, mx - ux * gap / 2, mz - uz * gap / 2, h);
-        p.wallLine(asset, mx + ux * gap / 2, mz + uz * gap / 2, wx1, wz1, h);
-        rt.gates.push({ x: mx, z: mz });
-      } else p.wallLine(asset, wx0, wz0, wx1, wz1, h);
+      const L = Math.hypot(wx1 - wx0, wz1 - wz0);
+      if (L < 0.5) continue;
+      const ux = (wx1 - wx0) / L, uz = (wz1 - wz0) / L;
+      // 터진 구간: 지정 문 + 큰길이 가로지르는 곳
+      const open: [number, number][] = [];
+      if (side === gateSide) open.push([L / 2 - gap / 2, L / 2 + gap / 2]);
+      let run = -1;
+      for (let s = 0; s <= L; s += 2) {
+        const hit = !!geo.nearestRoad(wx0 + ux * s, wz0 + uz * s, ROAD_CLEAR + 1);
+        if (hit && run < 0) run = s;
+        if ((!hit || s + 2 > L) && run >= 0) {
+          open.push([Math.max(0, run - 2), Math.min(L, (hit ? s : s - 2) + 2)]);
+          run = -1;
+        }
+      }
+      open.sort((a, b) => a[0] - b[0]);
+      const merged: [number, number][] = [];
+      for (const o of open) {
+        const last = merged[merged.length - 1];
+        if (last && o[0] <= last[1] + 1) last[1] = Math.max(last[1], o[1]);
+        else merged.push([o[0], o[1]]);
+      }
+      let at = 0;
+      for (const [o0, o1] of merged) {
+        if (o0 - at > 1) p.wallLine(asset, wx0 + ux * at, wz0 + uz * at, wx0 + ux * o0, wz0 + uz * o0, h);
+        const m = (o0 + o1) / 2;
+        rt.gates.push({ x: wx0 + ux * m, z: wz0 + uz * m });
+        at = o1;
+      }
+      if (L - at > 1) p.wallLine(asset, wx0 + ux * at, wz0 + uz * at, wx1, wz1, h);
     }
   };
 

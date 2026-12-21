@@ -9,6 +9,7 @@ import { GangAI, spawnGang } from '../ai/GangAI';
 import type { Vehicle } from './VehicleSystem';
 import { clamp, formatMoney } from '../core/MathUtil';
 import { rng } from '../core/Random';
+import { hy } from '../world/HanyangScale';
 
 /** 진행 중인 돌발 사건 하나 */
 export interface GameEventInstance {
@@ -581,7 +582,8 @@ class SegokEvent implements GameEventInstance {
   constructor(private ctx: GameContext) {
     const vs = ctx.vehicles;
     const start = ctx.nav.nearestWalkable(-360, 400, 15) ?? { x: -360, z: 400 };
-    const end = ctx.nav.nearestWalkable(-60, -244, 15) ?? { x: -60, z: -244 };
+    const c0 = hy(-60, -244);
+    const end = ctx.nav.nearestWalkable(c0.x, c0.z, 15) ?? c0;
     const path = ctx.nav.findPath(start.x, start.z, end.x, end.z, { wide: true, maxExpand: 90000 });
     if (!path) throw new Error('segok route');
     const route: [number, number][] = [];

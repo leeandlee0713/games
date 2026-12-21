@@ -265,6 +265,13 @@ const EAT_HOLD = K({ r: [-0.06, 0.05, 0.28], l: [0.05, 0.02, 0.28], ld: [0, 0, 1
 const EAT_MOUTH = K({ r: [-0.03, 0.3, 0.14], rd: [0, 1, 0.3] }, EAT_HOLD);
 const SMOKE_MOUTH = K({ r: [-0.03, 0.31, 0.15], rd: [0, 0.3, 1], rp: [-1, -0.5, 0] });
 const SMOKE_LOW = K({ r: [-0.15, 0.0, 0.25], rd: [0, 0.3, 1] });
+// 쉬는 자세 (가슴 좌표: x 왼쪽+, y 위, z 앞)
+const ARMS_CROSSED = K({ r: [0.11, -0.13, 0.17], rd: [1, 0.1, 0.1], l: [-0.11, -0.1, 0.14], ld: [-1, 0.1, 0.1], rp: [-1, -0.7, 0.4], lp: [1, -0.7, 0.4] });
+const HANDS_BEHIND = K({ r: [-0.04, -0.44, -0.19], rd: [0, -1, -0.2], l: [0.04, -0.43, -0.19], ld: [0, -1, -0.2], rp: [-1, -0.2, -0.4], lp: [1, -0.2, -0.4] });
+const HANDS_HIPS = K({ r: [-0.21, -0.36, 0.02], rd: [0.3, -1, 0.4], l: [0.21, -0.36, 0.02], ld: [-0.3, -1, 0.4], rp: [-1, 0.1, -0.3], lp: [1, 0.1, -0.3] });
+const HANDS_FRONT = K({ r: [-0.02, -0.38, 0.17], rd: [1, -0.2, 0.3], l: [0.03, -0.36, 0.18], ld: [-1, -0.2, 0.3], rp: [-1, -0.6, 0], lp: [1, -0.6, 0] });
+const TALK_A = K({ r: [-0.16, -0.2, 0.3], rd: [0.2, 0.3, 1], l: [0.13, -0.36, 0.12], ld: [0, -1, 0.3], rp: [-1, -0.8, 0], lp: [1, -0.6, 0] });
+const TALK_B = K({ r: [-0.24, -0.06, 0.34], rd: [-0.3, 0.5, 1], l: [0.18, -0.2, 0.28], ld: [0.2, 0.3, 1], rp: [-1, -0.8, 0], lp: [1, -0.8, 0] });
 const PUSH_C = K({ r: [-0.12, 0.12, 0.12], l: [0.12, 0.12, 0.12], rd: [0, 1, 0], ld: [0, 1, 0], pitch: -0.05, rp: [-1, -0.6, 0], lp: [1, -0.6, 0] });
 const PUSH_I = K({ r: [-0.15, 0.15, 0.58], l: [0.15, 0.15, 0.58], pitch: 0.2 }, PUSH_C);
 const SK_GRAB = K({ l: [0.04, 0.32, 0.45], ld: [0, 0, 1], r: [-0.18, 0.0, -0.05], rd: [0, 0, 1], yaw: -0.2, lp: [1, -0.5, 0] });
@@ -305,9 +312,11 @@ const DEFAULT_DUR: Record<RigAction, number> = {
   smoke: 3.0, push: 0.5, point: 1.2, stealth_kill: 1.4, whistle: 1.2,
 };
 
-const UPRIGHT: ReadonlySet<RigLocomotion> = new Set<RigLocomotion>(['idle', 'walk', 'run', 'sprint', 'crouch', 'crouch_walk', 'jump', 'fall', 'mounted']);
+const UPRIGHT: ReadonlySet<RigLocomotion> = new Set<RigLocomotion>(['idle', 'walk', 'run', 'sprint', 'crouch', 'crouch_walk', 'jump', 'fall', 'mounted', 'rest_cross', 'rest_behind', 'rest_hips', 'rest_front', 'rest_lean', 'rest_pipe', 'talk']);
+/** 쉬는 자세 — 천천히 바꿔 앉고 일어섬 */
+const REST_LOCO: ReadonlySet<RigLocomotion> = new Set<RigLocomotion>(['rest_cross', 'rest_behind', 'rest_hips', 'rest_front', 'rest_lean', 'rest_pipe', 'talk', 'squat', 'sit_ground', 'kneel_work']);
 const CYCLE: Partial<Record<RigLocomotion, number>> = { walk: 1.3, run: 1.8, sprint: 2.2, crouch_walk: 0.9, hang_move: 0.7, swim: 1.2, mounted: 2.6, carry: 1.2 };
-const LOCO_LIST: readonly RigLocomotion[] = ['idle', 'walk', 'run', 'sprint', 'crouch', 'crouch_walk', 'jump', 'fall', 'hang', 'hang_move', 'swim', 'downed', 'dead', 'sit', 'mounted', 'bound', 'cower', 'drive', 'row', 'carry'];
+const LOCO_LIST: readonly RigLocomotion[] = ['idle', 'walk', 'run', 'sprint', 'crouch', 'crouch_walk', 'jump', 'fall', 'hang', 'hang_move', 'swim', 'downed', 'dead', 'sit', 'mounted', 'bound', 'cower', 'drive', 'row', 'carry', 'rest_cross', 'rest_behind', 'rest_hips', 'rest_front', 'rest_lean', 'rest_pipe', 'talk', 'squat', 'sit_ground', 'kneel_work'];
 /** 탈것 자세: 손이 고삐·노·가마채에 묶여 있으므로 자세(stance)·상체 동작 오버레이·조준 피치를 억제 */
 const VEHICLE_LOCO: ReadonlySet<RigLocomotion> = new Set<RigLocomotion>(['drive', 'row', 'carry']);
 const STANCE_LIST: readonly RigStance[] = ['none', 'fist', 'blunt', 'blade', 'polearm', 'bow', 'gun', 'throw', 'lantern'];
@@ -351,6 +360,7 @@ export class ProceduralRig implements CharacterRig {
   private readonly pFrom = new Pose();
   private readonly pLast = new Pose();
   private readonly pT1 = new Pose();
+  private readonly kTmp = new Float32Array(KLEN);
   private readonly pT2 = new Pose();
   private readonly baseKey = new Float32Array(KLEN);
   private readonly actKey = new Float32Array(KLEN);
@@ -456,7 +466,7 @@ export class ProceduralRig implements CharacterRig {
         const locoChanged = loco !== this.loco;
         this.pFrom.copy(this.pLast);
         this.fadeT = 0;
-        this.fadeDur = locoChanged ? 0.15 : st.blocking ? 0.08 : 0.12;
+        this.fadeDur = locoChanged ? (REST_LOCO.has(loco) || REST_LOCO.has(this.loco) ? 0.5 : 0.15) : st.blocking ? 0.08 : 0.12;
       }
       this.stateKey = key;
       this.loco = loco;
@@ -762,6 +772,16 @@ export class ProceduralRig implements CharacterRig {
       case 'drive': this.genDrive(p, speed); break;
       case 'row': this.genRow(p); break;
       case 'carry': this.genCarry(p, speed); break;
+      case 'rest_cross': this.genRest(p, ARMS_CROSSED, 0); break;
+      case 'rest_behind': this.genRest(p, HANDS_BEHIND, 0); break;
+      case 'rest_hips': this.genRest(p, HANDS_HIPS, 0); break;
+      case 'rest_front': this.genRest(p, HANDS_FRONT, 0); break;
+      case 'rest_lean': this.genRest(p, ARMS_CROSSED, 1); break;
+      case 'rest_pipe': this.genPipe(p); break;
+      case 'talk': this.genTalk(p); break;
+      case 'squat': this.genSquat(p); break;
+      case 'sit_ground': this.genSitGround(p); break;
+      case 'kneel_work': this.genKneelWork(p); break;
       default: this.genIdle(p); break;
     }
   }
@@ -995,6 +1015,99 @@ export class ProceduralRig implements CharacterRig {
     p.setE(BI.armR_up, -0.45, 0, -0.28);
     p.setE(BI.armL_lo, -0.85, 0, 0);
     p.setE(BI.armR_lo, -0.85, 0, 0);
+  }
+
+  /** 선 채 쉬는 자세: 숨 쉬듯 흔들리는 몸 + 팔 자세 키. lean=1 이면 한쪽 다리에 몸을 실은 짝다리 */
+  private genRest(p: Pose, arms: Float32Array, lean: number): void {
+    this.genIdle(p);
+    if (lean > 0) {
+      const s = this.s;
+      p.hp[0] = 0.045 * s;
+      p.hp[1] = -0.012 * s;
+      p.setE(BI.hips, 0, 0.08, 0.07);
+      p.setE(BI.spine, 0.03, -0.05, -0.06);
+      p.setE(BI.legL_up, -0.02, 0, -0.03);
+      p.setE(BI.legL_lo, 0.03, 0, 0);
+      p.setE(BI.legR_up, -0.18, 0.15, -0.12);
+      p.setE(BI.legR_lo, 0.32, 0, 0);
+      p.setE(BI.footR, -0.12, 0, 0.1);
+    }
+    this.applyKey(p, arms);
+  }
+
+  /** 곰방대: 아래로 쥐고 있다가 이따금 입에 물고 빰 */
+  private genPipe(p: Pose): void {
+    this.genIdle(p);
+    const t = this.time % 9;
+    const up = t < 5 ? 0 : t < 5.6 ? (t - 5) / 0.6 : t < 7.6 ? 1 : t < 8.3 ? 1 - (t - 7.6) / 0.7 : 0;
+    lerpKey(this.kTmp, SMOKE_LOW, SMOKE_MOUTH, up);
+    this.kTmp.set(HANDS_BEHIND.subarray(KL, KL + 3), KL);
+    this.kTmp.set(HANDS_BEHIND.subarray(KLD, KLD + 3), KLD);
+    this.kTmp.set(HANDS_BEHIND.subarray(KLP, KLP + 3), KLP);
+    this.applyKey(p, this.kTmp);
+    if (up > 0.9) p.mulE(BI.head, -0.08, 0, 0);
+  }
+
+  /** 손짓하며 이야기: 손이 오가고 고개를 끄덕임 */
+  private genTalk(p: Pose): void {
+    this.genIdle(p);
+    const t = this.time;
+    const g = 0.5 + 0.5 * Math.sin(t * 2.3 + Math.sin(t * 0.7) * 2);
+    lerpKey(this.kTmp, TALK_A, TALK_B, g);
+    this.applyKey(p, this.kTmp);
+    p.mulE(BI.head, Math.sin(t * 3.1) * 0.06, Math.sin(t * 0.9) * 0.12, 0);
+    p.mulE(BI.chest, 0, Math.sin(t * 1.3) * 0.05, 0);
+  }
+
+  /** 쪼그려 앉기: 발바닥 붙이고 엉덩이를 내림, 팔은 무릎에 걸침 */
+  private genSquat(p: Pose): void {
+    p.identity();
+    const s = this.s;
+    const b = Math.sin(this.time * 1.4);
+    p.hp[1] = -0.56 * s;
+    p.hp[2] = -0.06 * s;
+    p.setE(BI.hips, 0.25, 0, 0);
+    p.setE(BI.spine, 0.32 + b * 0.01, 0, 0);
+    p.setE(BI.chest, 0.12, 0, 0);
+    p.setE(BI.neck, -0.32, 0, 0);
+    p.setE(BI.head, -0.12, Math.sin(this.time * 0.3) * 0.15, 0);
+    for (const side of [1, -1]) this.legIK(p, side, side * 0.17 * s * this.w, 0.075 * s, 0.06 * s, side * 0.45, 0.2, 1);
+    this.armIK(p, 1, 0.16 * s, -0.36 * s, 0.33 * s, 0, -1, 0.4, 0, 1, -0.4, 0.2);
+    this.armIK(p, -1, -0.16 * s, -0.36 * s, 0.33 * s, 0, -1, 0.4, 0, -1, -0.4, 0.2);
+  }
+
+  /** 책상다리: 바닥에 앉아 발목을 엇걸고 손은 무릎 위 */
+  private genSitGround(p: Pose): void {
+    p.identity();
+    const s = this.s;
+    const b = Math.sin(this.time * 1.5);
+    p.hp[1] = 0.1 * s - this.hipsRest.y;
+    p.setE(BI.spine, 0.1 + b * 0.012, 0, 0);
+    p.setE(BI.chest, 0.02, 0, 0);
+    p.setE(BI.neck, -0.08, 0, 0);
+    p.setE(BI.head, 0, Math.sin(this.time * 0.25) * 0.2, 0);
+    this.legIK(p, 1, -0.1 * s, 0.06 * s, 0.26 * s, 1, 0.35, 0.2, 0.4);
+    this.legIK(p, -1, 0.12 * s, 0.09 * s, 0.2 * s, -1, 0.35, 0.2, 0.4);
+    this.armIK(p, 1, 0.21 * s, -0.5 * s, 0.25 * s, 0, -1, 0.5, 0, 1, -0.3, -0.2);
+    this.armIK(p, -1, -0.21 * s, -0.5 * s, 0.25 * s, 0, -1, 0.5, 0, -1, -0.3, -0.2);
+  }
+
+  /** 한쪽 무릎 꿇고 땅에서 일하기 (손이 오르내림) */
+  private genKneelWork(p: Pose): void {
+    p.identity();
+    const s = this.s;
+    const t = this.time;
+    const w = Math.sin(t * 3.2);
+    p.hp[1] = -0.5 * s;
+    p.setE(BI.hips, 0.15, 0, 0);
+    p.setE(BI.spine, 0.42 + w * 0.04, 0, 0);
+    p.setE(BI.chest, 0.15, 0, 0);
+    p.setE(BI.neck, -0.15, 0, 0);
+    p.setE(BI.head, 0.15, 0, 0);
+    this.legIK(p, 1, 0.15 * s, 0.075 * s, 0.32 * s, 0.3, 0.2, 1);
+    this.legIK(p, -1, -0.12 * s, 0.1 * s, -0.42 * s, -0.2, -1, 0.6, -0.9);
+    this.armIK(p, 1, 0.11 * s, -0.48 * s + w * 0.05 * s, 0.4 * s, 0, -1, 0.3, 0, 1, -0.5, 0);
+    this.armIK(p, -1, -0.11 * s, -0.48 * s - w * 0.05 * s, 0.42 * s, 0, -1, 0.3, 0, -1, -0.5, 0);
   }
 
   /** 말 위: 골반 ≈ 루트+0.05 (루트 = 안장 소켓), 다리 벌려 굽힘 */

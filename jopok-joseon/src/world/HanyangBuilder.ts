@@ -10,6 +10,7 @@ import { localToWorld, pointSegDist, rectsOverlap } from '../core/MathUtil';
 import { NF } from './NavGrid';
 import type { Destructible, HanyangWorld } from './HanyangWorld';
 import type { HideZone } from './Zones';
+import { HY_SCALE } from './HanyangScale';
 
 interface Placement {
   assetId: string;
@@ -38,11 +39,21 @@ const nextFrame = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
  * Rapier 충돌체와 내비 격자, 상호작용 지점을 함께 만듭니다.
  * 시각 메쉬는 배치 목록에서 다시 만들 수 있어(rebuildVisuals) 에셋 제공자 전환에 대응합니다.
  */
+/** 인스턴스 소품을 나누는 칸 (m) */
+const INST_CELL = 160;
+/** 이 거리보다 멀면 소품을 그리지 않음 (0 = 늘 그림). 나무·큰 것은 멀리서도 보임 */
+function instFar(assetId: string, he: number[]): number {
+  if (assetId.startsWith('tree_')) return 0;
+  const size = Math.max(he[0], he[1], he[2]);
+  return size > 1.4 ? 260 : size > 0.7 ? 200 : 150;
+}
+
 export class HanyangBuilder {
   private placements: Placement[] = [];
   private custom: THREE.Mesh[] = [];
   private instances = new Map<string, InstanceEntry[]>();
   private instancedMeshes: THREE.InstancedMesh[] = [];
+  private instanceLODs: THREE.LOD[] = [];
   private reserved: RectT[] = [];
   private batcher = new StaticBatcher(100);
   private staticVisual: THREE.Group | null = null;
@@ -921,8 +932,8 @@ export class HanyangBuilder {
     const jong = roads.find((r) => r.id === 'jongno');
     if (jong) {
       const zc = jong.points[0][1];
-      for (let x = jong.points[0][0] + 210; x < jong.points[1][0] - 255; x += 11) {
-        if (x > -84 && x < -38) continue;
+      for (let x = jong.points[0][0] + 210 * HY_SCALE; x < jong.points[1][0] - 255 * HY_SCALE; x += 11) {
+        if (x > -84 * HY_SCALE && x < -38 * HY_SCALE) continue;
         const flip = Math.round(x / 11) % 2 === 0;
         const z = zc + (flip ? 0.6 : -0.6);
         if (!okSpot(x, z, 'jongno', 3)) continue;
@@ -1168,20 +1179,30 @@ export class HanyangBuilder {
       m.removeFromParent();
       m.dispose();
     }
+    for (const l of this.instanceLODs) l.removeFromParent();
     this.instancedMeshes = [];
+    this.instanceLODs = [];
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
-    for (const [key, list] of this.instances) {
+    for (const [key, all] of this.instances) {
       const [assetId, variant] = key.split('@');
       const tpl = this.assets.create(assetId, variant !== undefined ? { seed: 7919 * (Number(variant) + 1) } : {});
       const merged = mergeObject(tpl);
       if (!merged) continue;
       const mat = merged.materials.length === 1 ? merged.materials[0] : merged.materials;
+      const he = this.assets.entry(assetId)?.transform?.colliderHalfExtents ?? [0.5, 0.5, 0.5];
+      // 칸별로 나눠 화면 밖 칸은 그리지 않고, 작은 소품은 멀면 숨김
+      const cells = new Map<string, typeof all>();
+      for (const e of all) {
+        const ck = `${Math.floor(e.x / INST_CELL)},${Math.floor(e.z / INST_CELL)}`;
+        (cells.get(ck) ?? cells.set(ck, []).get(ck)!).push(e);
+      }
+      const far = instFar(assetId, he);
+      for (const [ck, list] of cells) {
       const mesh = new THREE.InstancedMesh(merged.geometry, mat, list.length);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      mesh.name = `inst_${key}`;
-      const he = this.assets.entry(assetId)?.transform?.colliderHalfExtents ?? [0.5, 0.5, 0.5];
+      mesh.name = `inst_${key}#${ck}`;
       list.forEach((e, i) => {
         q.setFromAxisAngle(up, e.yaw);
         const m4 = new THREE.Matrix4().compose(new THREE.Vector3(e.x, e.y, e.z), q, new THREE.Vector3(e.scale, e.scale, e.scale));
@@ -1220,7 +1241,21 @@ export class HanyangBuilder {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
       this.instancedMeshes.push(mesh);
-      this.world.staticRoot.add(mesh);
+      if (far > 0) {
+        // LOD 는 기준점에서 거리를 재므로 칸 가운데에 두고 메쉬를 그만큼 되돌림
+        const bs = mesh.boundingSphere!;
+        const lod = new THREE.LOD();
+        lod.name = `instlod_${key}`;
+        lod.position.set(bs.center.x, 0, bs.center.z);
+        mesh.position.set(-bs.center.x, 0, -bs.center.z);
+        mesh.updateMatrix();
+        lod.addLevel(mesh, 0);
+        lod.addLevel(new THREE.Object3D(), far + bs.radius * 0.5);
+        lod.updateMatrixWorld(true);
+        this.instanceLODs.push(lod);
+        this.world.staticRoot.add(lod);
+      } else this.world.staticRoot.add(mesh);
+      }
     }
     // 좌판 → 파괴물 연결
     if (!rebuild) {

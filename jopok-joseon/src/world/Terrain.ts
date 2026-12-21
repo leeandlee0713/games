@@ -373,7 +373,8 @@ export class Terrain {
     let c = tryBuild(false);
     physics.world.updateSceneQueries();
     // 비대칭 지점(북쪽 경사·남산)에서 검사
-    const probes: [number, number][] = [[-300.37, -460.61], [345.29, 178.43], [120.71, -420.33], [-420.47, 300.19], [330.6, 160.3]];
+    const k = this.def.size / 1000;
+    const probes: [number, number][] = [[-300.37, -460.61], [345.29, 178.43], [120.71, -420.33], [-420.47, 300.19], [330.6, 160.3]].map(([x, z]) => [x * k, z * k]);
     let err = 0;
     for (const [x, z] of probes) {
       const g = physics.groundY(x, z, 200, 400);
