@@ -3,7 +3,7 @@
   "note": "『무예도보통지』(1790) 수록 병기와 포도청·민간 병장기. slot: 1 맨손 · 2 둔기 · 3 도검 · 4 투척 · 5 궁시 · 6 화기 (0 = NPC 전용/특수).",
   "weapons": [
     {
-      "id": "fist", "name": "맨손", "hanja": "拳法·角抵", "category": "unarmed", "slot": 1, "playerUsable": true,
+      "id": "fist", "name": "맨손", "hanja": "권법·각저", "category": "unarmed", "slot": 1, "playerUsable": true,
       "lethal": false, "damageKind": "fist", "asset": null, "grip": { "pos": [0, 0, 0], "rot": [0, 0, 0] },
       "light": [
         { "windup": 0.09, "active": 0.07, "recovery": 0.18, "damage": 5, "stun": 13, "range": 1.3, "arc": 80, "knockback": 0.4, "stamina": 4 },
@@ -13,11 +13,11 @@
       "heavy": { "windup": 0.32, "active": 0.09, "recovery": 0.42, "damage": 9, "stun": 32, "range": 1.45, "arc": 70, "knockback": 2.2, "stamina": 14, "guardBreak": true },
       "parryWindow": 0.18, "blockReduction": 0.7,
       "noise": 10, "heatOnUse": 0, "concealable": true,
-      "history": "저잣거리 왈자들의 주먹다짐과 씨름(角抵)의 메치기. 『무예도보통지』 권법(拳法)의 맨손 기법.",
+      "history": "저잣거리 왈자들의 주먹다짐과 씨름의 메치기. 『무예도보통지』 권법의 맨손 기법.",
       "description": "살상력이 없어 수배가 1~2성에 머문다. 맞붙은 상대에게 [E]로 씨름 메치기."
     },
     {
-      "id": "club", "name": "육모방망이", "hanja": "六稜棒", "category": "blunt", "slot": 2, "playerUsable": true,
+      "id": "club", "name": "육모방망이", "hanja": "육모방망이", "category": "blunt", "slot": 2, "playerUsable": true,
       "lethal": false, "damageKind": "blunt", "asset": "wpn_club", "grip": { "pos": [0, -0.09, 0], "rot": [1.5708, 0, 0] },
       "light": [
         { "windup": 0.12, "active": 0.08, "recovery": 0.22, "damage": 8, "stun": 21, "range": 1.65, "arc": 95, "knockback": 0.5, "stamina": 6 },
@@ -31,7 +31,7 @@
       "description": "기절치가 높아 시민·포졸을 죽이지 않고 제압하기 좋다."
     },
     {
-      "id": "iron_flail", "name": "2척 쇠도리깨", "hanja": "鐵鞭", "category": "blunt", "slot": 2, "playerUsable": true,
+      "id": "iron_flail", "name": "2척 쇠도리깨", "hanja": "철편", "category": "blunt", "slot": 2, "playerUsable": true,
       "lethal": false, "damageKind": "blunt", "asset": "wpn_iron_flail", "grip": { "pos": [0, -0.12, 0], "rot": [1.5708, 0, 0] },
       "light": [
         { "windup": 0.08, "active": 0.07, "recovery": 0.16, "damage": 5, "stun": 18, "range": 1.5, "arc": 75, "knockback": 0.3, "stamina": 4 },
@@ -45,7 +45,7 @@
       "description": "빠른 연타. 품에 숨길 수 있어 검문에 걸리지 않는다."
     },
     {
-      "id": "pyeongon", "name": "편곤", "hanja": "鞭棍", "category": "blunt", "slot": 2, "playerUsable": true,
+      "id": "pyeongon", "name": "편곤", "hanja": "편곤", "category": "blunt", "slot": 2, "playerUsable": true,
       "lethal": false, "damageKind": "blunt", "asset": "wpn_pyeongon", "grip": { "pos": [0, -0.3, 0], "rot": [1.5708, 0, 0] },
       "light": [
         { "windup": 0.2, "active": 0.1, "recovery": 0.32, "damage": 12, "stun": 28, "range": 2.6, "arc": 120, "knockback": 0.9, "stamina": 9 },
@@ -59,7 +59,7 @@
       "description": "긴 사거리. 휘어 들어가는 타격이 막기를 뚫는다(가드 무시). 기마전 최강의 둔기."
     },
     {
-      "id": "hwando", "name": "환도", "hanja": "環刀", "category": "blade", "slot": 3, "playerUsable": true,
+      "id": "hwando", "name": "환도", "hanja": "환도", "category": "blade", "slot": 3, "playerUsable": true,
       "lethal": true, "damageKind": "blade", "asset": "wpn_hwando", "grip": { "pos": [0, -0.11, 0], "rot": [1.5708, 0, 0] },
       "light": [
         { "windup": 0.12, "active": 0.09, "recovery": 0.22, "damage": 20, "stun": 6, "range": 1.9, "arc": 100, "knockback": 0.4, "stamina": 7 },
@@ -69,11 +69,11 @@
       "heavy": { "windup": 0.42, "active": 0.12, "recovery": 0.5, "damage": 42, "stun": 15, "range": 2.1, "arc": 110, "knockback": 2.0, "stamina": 18, "guardBreak": true },
       "parryWindow": 0.22, "blockReduction": 0.85,
       "noise": 12, "heatOnUse": 4, "concealable": false,
-      "history": "조선 후기 군관·오군영 군사·검계가 차던 외날 칼. 『무예도보통지』 예도(銳刀)·본국검의 기본 병기.",
+      "history": "조선 후기 군관·오군영 군사·검계가 차던 외날 칼. 『무예도보통지』 예도·본국검의 기본 병기.",
       "description": "공속·위력·패링이 고르게 좋다. 살상 무기라 쓰는 즉시 3성 수배 위험."
     },
     {
-      "id": "stone", "name": "돌팔매", "hanja": "石戰", "category": "throw", "slot": 4, "playerUsable": true,
+      "id": "stone", "name": "돌팔매", "hanja": "석전", "category": "throw", "slot": 4, "playerUsable": true,
       "lethal": false, "damageKind": "stone", "asset": "wpn_stone", "grip": { "pos": [0, -0.02, 0.045], "rot": [0, 0, 0] },
       "ranged": {
         "projectile": "stone", "speedMin": 23, "speedMax": 23, "drawTime": 0, "damageMin": 7, "damageMax": 7, "stun": 30,
@@ -82,11 +82,11 @@
       },
       "parryWindow": 0.18, "blockReduction": 0.7,
       "noise": 6, "heatOnUse": 0, "concealable": true,
-      "history": "정월대보름 마을끼리 편을 갈라 돌을 던지던 석전(石戰). 돌은 길바닥 어디서나 줍는다.",
+      "history": "정월대보름 마을끼리 편을 갈라 돌을 던지던 석전. 돌은 길바닥 어디서나 줍는다.",
       "description": "시선 분산·기절용 투척. 돌무더기에서 [E]로 보급."
     },
     {
-      "id": "bow", "name": "각궁", "hanja": "角弓", "category": "bow", "slot": 5, "playerUsable": true,
+      "id": "bow", "name": "각궁", "hanja": "각궁", "category": "bow", "slot": 5, "playerUsable": true,
       "lethal": true, "damageKind": "arrow", "asset": "wpn_bow", "grip": { "pos": [0, 0, 0.03], "rot": [0, 0, 0] },
       "ranged": {
         "projectile": "arrow", "speedMin": 28, "speedMax": 64, "drawTime": 0.85, "damageMin": 14, "damageMax": 52, "stun": 8,
@@ -99,7 +99,7 @@
       "description": "소리 없는 원거리 저격. 당길수록 빠르고 세다."
     },
     {
-      "id": "jochong", "name": "조총", "hanja": "鳥銃", "category": "gun", "slot": 6, "playerUsable": true,
+      "id": "jochong", "name": "조총", "hanja": "조총", "category": "gun", "slot": 6, "playerUsable": true,
       "lethal": true, "damageKind": "bullet", "asset": "wpn_jochong", "grip": { "pos": [0, 0, 0], "rot": [1.5708, 0, 0] },
       "ranged": {
         "projectile": "bullet", "speedMin": 0, "speedMax": 0, "drawTime": 0.6, "damageMin": 92, "damageMax": 92, "stun": 40,
@@ -108,11 +108,11 @@
       },
       "parryWindow": 0.18, "blockReduction": 0.5,
       "noise": 170, "heatOnUse": 22, "concealable": false,
-      "history": "오군영 포수(砲手)의 화승총. 화승에 불을 붙여 쏘며, 비가 오면 화승이 꺼져 불발이 잦다.",
+      "history": "오군영 포수의 화승총. 화승에 불을 붙여 쏘며, 비가 오면 화승이 꺼져 불발이 잦다.",
       "description": "갑옷을 꿰뚫는 단발 위력. 장전 4.5초, 흰 화약 연기와 넓은 폭음이 사방의 이목을 끈다."
     },
     {
-      "id": "bisu", "name": "비수", "hanja": "匕首", "category": "special", "slot": 0, "playerUsable": true,
+      "id": "bisu", "name": "비수", "hanja": "비수", "category": "special", "slot": 0, "playerUsable": true,
       "lethal": true, "damageKind": "blade", "asset": "wpn_bisu", "grip": { "pos": [0, -0.05, 0], "rot": [1.5708, 0, 0] },
       "light": [
         { "windup": 0.08, "active": 0.07, "recovery": 0.15, "damage": 14, "stun": 4, "range": 1.15, "arc": 60, "knockback": 0.2, "stamina": 4 }
@@ -123,7 +123,7 @@
       "description": "늘 품에 지닌다. 눈치채지 못한 적의 등 뒤에서 [좌클릭]으로 은신 암살."
     },
     {
-      "id": "spear", "name": "장창", "hanja": "長槍", "category": "polearm", "slot": 0, "playerUsable": false,
+      "id": "spear", "name": "장창", "hanja": "장창", "category": "polearm", "slot": 0, "playerUsable": false,
       "lethal": true, "damageKind": "pierce", "asset": "wpn_spear", "grip": { "pos": [0, -0.65, 0], "rot": [1.5708, 0, 0] },
       "light": [
         { "windup": 0.24, "active": 0.1, "recovery": 0.38, "damage": 17, "stun": 6, "range": 3.0, "arc": 40, "knockback": 0.9, "stamina": 8 }
@@ -131,11 +131,11 @@
       "heavy": { "windup": 0.5, "active": 0.12, "recovery": 0.55, "damage": 27, "stun": 10, "range": 3.2, "arc": 40, "knockback": 2.4, "stamina": 16, "knockdown": true },
       "parryWindow": 0.16, "blockReduction": 0.75,
       "noise": 10, "heatOnUse": 0, "concealable": false,
-      "history": "『무예도보통지』 장창. 살수(殺手)·포졸이 쓰는 긴 찌르기 창.",
+      "history": "『무예도보통지』 장창. 살수·포졸이 쓰는 긴 찌르기 창.",
       "description": "NPC 전용. 긴 찌르기로 거리를 유지한다."
     },
     {
-      "id": "dangpa", "name": "당파", "hanja": "鐺鈀", "category": "polearm", "slot": 0, "playerUsable": false,
+      "id": "dangpa", "name": "당파", "hanja": "당파", "category": "polearm", "slot": 0, "playerUsable": false,
       "lethal": true, "damageKind": "pierce", "asset": "wpn_dangpa", "grip": { "pos": [0, -0.55, 0], "rot": [1.5708, 0, 0] },
       "light": [
         { "windup": 0.22, "active": 0.1, "recovery": 0.36, "damage": 14, "stun": 10, "range": 2.8, "arc": 50, "knockback": 1.0, "stamina": 8 }
@@ -146,7 +146,7 @@
       "description": "NPC 전용. 막기 성공 시 상대를 크게 밀어낸다."
     },
     {
-      "id": "nangseon", "name": "낭선", "hanja": "狼筅", "category": "polearm", "slot": 0, "playerUsable": false,
+      "id": "nangseon", "name": "낭선", "hanja": "낭선", "category": "polearm", "slot": 0, "playerUsable": false,
       "lethal": false, "damageKind": "pierce", "asset": "wpn_nangseon", "grip": { "pos": [0, -0.8, 0], "rot": [1.5708, 0, 0] },
       "light": [
         { "windup": 0.3, "active": 0.12, "recovery": 0.4, "damage": 8, "stun": 22, "range": 3.4, "arc": 70, "knockback": 1.4, "stamina": 8 }
@@ -157,7 +157,7 @@
       "description": "NPC 전용. 맞으면 크게 밀려나고 발이 묶인다."
     },
     {
-      "id": "jujang", "name": "주장", "hanja": "朱杖", "category": "blunt", "slot": 0, "playerUsable": false,
+      "id": "jujang", "name": "주장", "hanja": "주장", "category": "blunt", "slot": 0, "playerUsable": false,
       "lethal": false, "damageKind": "blunt", "asset": "wpn_jujang", "grip": { "pos": [0, -0.35, 0], "rot": [1.5708, 0, 0] },
       "light": [
         { "windup": 0.16, "active": 0.09, "recovery": 0.28, "damage": 10, "stun": 26, "range": 1.9, "arc": 95, "knockback": 0.8, "stamina": 6 }

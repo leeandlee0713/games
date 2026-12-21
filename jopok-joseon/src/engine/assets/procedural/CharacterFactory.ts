@@ -421,7 +421,7 @@ function buildHat(cx: Ctx): void {
           mb.cylinder(0.026, 0.026, 0.006, 6, T(-0.045 + k * 0.08, HC + 0.38, -0.18 - k * 0.02, Math.PI / 2 - 0.55, 0, 0), { color: '#2a4aa0', bone: H, noise: 0 });
         }
       } else if (spec.outfit === 'cheollik') {
-        // 관원: 정자(頂子) + 뒤로 꽂은 깃
+        // 관원: 정자 + 뒤로 꽂은 깃
         mb.sphere(0.026, 5, 3, T(0, HC + 0.205, 0), { color: c.accent, bone: H, noise: 0 });
         mb.box(0.018, 0.2, 0.006, T(0.02, HC + 0.22, -0.08, -0.75, 0, -0.15), { color: '#e8e0c8', bone: H, noise: 0 });
       }
@@ -517,7 +517,7 @@ function buildHat(cx: Ctx): void {
     }
     case 'beonggeoji':
     case 'beonggeoji_ryeong': {
-      // 벙거지(사령·군뢰): 둥근 테 + 깔때기처럼 높이 솟은 검은 모정 + 붉은 상모. ryeong = 모정 앞 '令' 표식
+      // 벙거지(사령·군뢰): 둥근 테 + 깔때기처럼 높이 솟은 검은 모정 + 붉은 상모. ryeong = 모정 앞 '영' 표식
       mb.cylinder(0.2, 0.196, 0.012, 12, T(0, HC + 0.055, 0), { color: hc, bone: H, noise: 0.03 });
       mb.cylinder(0.05, 0.102, 0.25, 8, T(0, HC + 0.18, 0), { color: hc, bone: H, noise: 0.03 });
       mb.cone(0.045, 0.08, 5, T(0, HC + 0.33, 0, Math.PI, 0, 0), { color: c.accent, bone: H, noise: 0 });
@@ -526,7 +526,7 @@ function buildHat(cx: Ctx): void {
         const z = 0.086;
         const ry = HC + 0.15;
         mb.box(0.075, 0.085, 0.01, T(0, ry, z, -0.19, 0, 0), { color: '#ece6d6', bone: H, noise: 0 });
-        // 令: 지붕 획 두 개 + 가로획 + 아래 꺾임
+        // 영: 지붕 획 두 개 + 가로획 + 아래 꺾임
         mb.box(0.042, 0.008, 0.006, T(-0.014, ry + 0.022, z + 0.007, -0.19, 0, 0.6), { color: '#1a1410', bone: H, noise: 0 });
         mb.box(0.042, 0.008, 0.006, T(0.014, ry + 0.022, z + 0.007, -0.19, 0, -0.6), { color: '#1a1410', bone: H, noise: 0 });
         mb.box(0.03, 0.007, 0.006, T(0, ry + 0.002, z + 0.004, -0.19, 0, 0), { color: '#1a1410', bone: H, noise: 0 });
@@ -1099,7 +1099,7 @@ function buildGearM4(cx: Ctx, g: Set<string>, waistY: number, waistR: number): v
     for (const t of [0.3, 0.75]) mb.box(0.05, 0.014, 0.05, T(0.215, 0.6 + 0.48 * t, -0.3 + 0.42 * t, 0.85, 0, 0), { color: '#a88a3e', bone: BI.hips, noise: 0 });
   }
   if (g.has('back_flag_small')) {
-    // 작은 영기(令旗): 등에 꽂은 짧은 깃대 + 삼각 깃발
+    // 작은 영기: 등에 꽂은 짧은 깃대 + 삼각 깃발
     mb.box(0.018, 0.85, 0.018, T(0.05, 1.55, -0.19), { color: WOOD_DARK, bone: BI.chest, noise: 0 });
     mb.box(0.01, 0.24, 0.26, T(0.05, 1.82, -0.33), { color: c.flag, bone: BI.chest, noise: 0.04 });
     mb.box(0.012, 0.03, 0.27, T(0.05, 1.95, -0.33), { color: shade(c.flag, 0.65), bone: BI.chest, noise: 0 });

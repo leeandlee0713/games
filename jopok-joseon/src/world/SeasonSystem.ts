@@ -7,10 +7,10 @@ import { rng } from '../core/Random';
 import type { Season } from '../ui/HudTypes';
 
 const NAMES: Record<Season, [string, string]> = {
-  spring: ['봄', '春'],
-  summer: ['여름', '夏'],
-  autumn: ['가을', '秋'],
-  winter: ['겨울', '冬'],
+  spring: ['봄', '춘'],
+  summer: ['여름', '하'],
+  autumn: ['가을', '추'],
+  winter: ['겨울', '동'],
 };
 const MID_MONTH: Record<Season, number> = { spring: 3, summer: 6, autumn: 9, winter: 12 };
 const MAX_PRINTS = 260;

@@ -1,4 +1,4 @@
-import type { PauseHandlers, TitleOptions } from './HudTypes';
+import type { PauseHandlers, SettingsValues, TitleOptions } from './HudTypes';
 
 /** 첫 화면 · 불러오기 · 일시정지 · 큰 전환 화면 */
 
@@ -51,7 +51,7 @@ const TIPS = [
   // M3: 세력 · 구역 · 사건 · 계절
   '평판이 +30을 넘으면 그 세력의 은신처에서 수배를 식힐 수 있다. 등을 돌리면 그 구역의 왈패들이 먼저 칼을 뽑는다.',
   '거점의 두목을 쓰러뜨리고 깃발을 바꿔 달면 날마다 상납금이 쌓인다. 빼앗긴 구역은 반드시 되찾으러 온다.',
-  '저잣거리엔 하루에도 몇 번씩 일이 터진다. 붉은 테의 사(事) 표식을 따라가면 돈과 평판이 걸린 판이 기다린다.',
+  '저잣거리엔 하루에도 몇 번씩 일이 터진다. 붉은 테의 사 표식을 따라가면 돈과 평판이 걸린 판이 기다린다.',
   '겨울엔 한강이 얼어 나룻배 대신 얼음 위로 건넌다. 눈 위엔 발자국이 남는다.',
   '장마철 폭우엔 조총이 자주 불발한다. 비 오는 날엔 칼과 활을 믿어라.',
 ];
@@ -164,6 +164,14 @@ export class Screens {
   private readonly pauseMsg: HTMLDivElement;
   private pauseOn = false;
   private pauseMsgTimer = 0;
+  private readonly pauseTitle: HTMLSpanElement;
+  private readonly pauseBody: HTMLDivElement;
+  private readonly menuBtn: HTMLButtonElement;
+  private menuClick: (() => void) | null = null;
+  private readonly travelBar: HTMLDivElement;
+  private readonly travelText: HTMLSpanElement;
+  private readonly travelSub: HTMLSpanElement;
+  private travelSig = '';
   // 큰 전환 화면
   private readonly big: HTMLDivElement;
   private bigTimer = 0;
@@ -189,7 +197,7 @@ export class Screens {
     shield(this.loading);
     const lc = make('div', 'jp-loading__card jp-paper jp-brush');
     const lt = make('div', 'jp-loading__title');
-    const ls = make('span', 'jp-seal', '漢陽');
+    const ls = make('span', 'jp-seal', '한양');
     lt.append(ls, make('span', undefined, '한양으로 들어가는 중'));
     const track = make('div', 'jp-loading__track');
     this.loadFill = make('div', 'jp-loading__fill');
@@ -200,7 +208,7 @@ export class Screens {
     row.append(this.loadText, this.loadPct);
     const tip = make('div', 'jp-loading__tip');
     this.tipText = make('div', 'jp-loading__tiptext');
-    tip.append(make('span', 'jp-seal', '傳'), this.tipText);
+    tip.append(make('span', 'jp-seal', '전'), this.tipText);
     lc.append(lt, track, row, tip);
     this.loading.appendChild(lc);
 
@@ -208,11 +216,23 @@ export class Screens {
     shield(this.pause);
     const pc = make('div', 'jp-pause__card jp-paper jp-brush');
     const ph = make('div', 'jp-pause__title');
-    ph.append(make('span', 'jp-seal', '休止'), make('span', undefined, '잠시 멈춤'));
+    this.pauseTitle = make('span', undefined, '메뉴');
+    ph.append(make('span', 'jp-seal', '쉼'), this.pauseTitle);
     this.pauseBtns = make('div', 'jp-title__btns');
+    this.pauseBody = make('div', 'jp-menu__body');
     this.pauseMsg = make('div', 'jp-pause__msg');
-    pc.append(ph, this.pauseBtns, this.pauseMsg);
+    pc.append(ph, this.pauseBtns, this.pauseBody, this.pauseMsg);
     this.pause.appendChild(pc);
+
+    // 화면 위 메뉴 단추
+    this.menuBtn = button('jp-menubtn', '☰ 메뉴', () => this.menuClick?.());
+    this.menuBtn.title = '메뉴 (Esc)';
+    shield(this.menuBtn);
+    this.menuBtn.style.display = 'none';
+    this.travelBar = make('div', 'jp-autotravel');
+    this.travelText = make('span', 'jp-autotravel__text');
+    this.travelSub = make('span', 'jp-autotravel__sub');
+    this.travelBar.append(make('span', 'jp-seal jp-autotravel__seal', '길'), this.travelText, this.travelSub);
 
     this.big = make('div', 'jp-big');
 
@@ -220,7 +240,7 @@ export class Screens {
     this.journey = make('div', 'jp-journey');
     const jc = make('div', 'jp-journey__card jp-paper');
     const jh = make('div', 'jp-journey__head');
-    jh.append(make('span', 'jp-seal jp-journey__seal', '行旅'));
+    jh.append(make('span', 'jp-seal jp-journey__seal', '행려'));
     this.jTitle = make('div', 'jp-journey__title');
     jh.appendChild(this.jTitle);
     this.jText = make('div', 'jp-journey__text');
@@ -245,9 +265,9 @@ export class Screens {
     const mt = document.createElementNS(NS, 'text');
     mt.setAttribute('text-anchor', 'middle');
     mt.setAttribute('dominant-baseline', 'central');
-    mt.textContent = '馬';
+    mt.textContent = '마';
     this.jMark.append(mc, mt);
-    const ends: [number, number, string][] = [[JP[0], JP[1], '發'], [JP[6], JP[7], '着']];
+    const ends: [number, number, string][] = [[JP[0], JP[1], '발'], [JP[6], JP[7], '착']];
     for (const [x, y, ch] of ends) {
       const t = document.createElementNS(NS, 'text');
       t.setAttribute('x', String(x));
@@ -262,7 +282,7 @@ export class Screens {
     jc.append(jh, this.jText, sv, this.jPct);
     this.journey.appendChild(jc);
 
-    root.append(this.journey, this.big, this.pause, this.title, this.loading);
+    root.append(this.travelBar, this.menuBtn, this.journey, this.big, this.pause, this.title, this.loading);
   }
 
   // ─────────────────────────── 첫 화면 ───────────────────────────
@@ -280,10 +300,10 @@ export class Screens {
 
     const left = make('div', 'jp-title__left');
     const era = make('div', 'jp-title__era');
-    era.append(make('span', 'jp-seal', '辛亥'), make('span', undefined, '정조 15년(1791) 한양'));
+    era.append(make('span', 'jp-seal', '신해'), make('span', undefined, '정조 15년(1791) 한양'));
     const logo = make('h1', 'jp-title__logo');
     logo.append(make('span', 'jp-title__br', '《'), document.createTextNode('조폭'), make('span', 'jp-title__br', '》'));
-    const stamp = make('span', 'jp-seal jp-title__stamp', '無賴');
+    const stamp = make('span', 'jp-seal jp-title__stamp', '무뢰');
     logo.appendChild(stamp);
     const sub = make('div', 'jp-title__sub', '조선의 폭력배');
     sub.appendChild(make('small', undefined, 'JOPOK: Joseon Outlaws'));
@@ -306,7 +326,7 @@ export class Screens {
 
     const right = make('div', 'jp-title__right jp-brush');
     const h2 = make('h2', undefined, '조작법');
-    h2.appendChild(make('small', undefined, '操作'));
+    h2.appendChild(make('small', undefined, '조작'));
     const grid = make('div', 'jp-controls');
     for (const group of CONTROLS) {
       for (const [k, d] of group) {
@@ -389,37 +409,159 @@ export class Screens {
     return this.pauseOn;
   }
 
+  setAutoTravel(text: string | null, sub?: string): void {
+    const sig = text === null ? '' : `${text}|${sub ?? ''}`;
+    if (sig === this.travelSig) return;
+    this.travelSig = sig;
+    this.travelBar.classList.toggle('is-on', text !== null);
+    this.travelText.textContent = text ?? '';
+    this.travelSub.textContent = sub ?? '';
+  }
+
+  setMenuButton(visible: boolean, onClick?: () => void): void {
+    if (onClick) this.menuClick = onClick;
+    this.menuBtn.style.display = visible ? '' : 'none';
+  }
+
   showPause(open: boolean, handlers?: PauseHandlers): void {
     if (!open) {
       this.pauseOn = false;
       this.pause.classList.remove('is-on');
       return;
     }
-    this.pauseBtns.replaceChildren();
-    this.pauseMsg.textContent = '';
     const flash = (msg: string): void => {
       this.pauseMsg.textContent = msg;
       window.clearTimeout(this.pauseMsgTimer);
       this.pauseMsgTimer = window.setTimeout(() => (this.pauseMsg.textContent = ''), 2600);
     };
-    const resume = button('jp-bigbtn', '계속', () => handlers?.onResume());
-    const save = button('jp-bigbtn jp-bigbtn--ghost', '저장', () => {
-      handlers?.onSave();
-      flash('행장을 기록하였소.');
-    });
-    const load = button('jp-bigbtn jp-bigbtn--ghost', '불러오기', () => {
-      handlers?.onLoad();
-      flash('기록을 펼치는 중…');
-    });
-    this.pauseBtns.append(resume, save, load);
-    if (handlers?.onTitle) {
-      const onTitle = handlers.onTitle;
-      this.pauseBtns.appendChild(button('jp-bigbtn jp-bigbtn--ghost', '처음 화면', () => onTitle()));
-    }
+    const main = (): void => {
+      this.pauseTitle.textContent = '메뉴';
+      this.pauseBtns.replaceChildren();
+      this.pauseBody.replaceChildren();
+      this.pauseMsg.textContent = '';
+      const resume = button('jp-bigbtn', '계속하기', () => handlers?.onResume());
+      const btns: HTMLButtonElement[] = [resume];
+      if (handlers?.onMap) {
+        const f = handlers.onMap;
+        btns.push(button('jp-bigbtn jp-bigbtn--ghost', '지도  (M)', () => f()));
+      }
+      if (handlers?.onStatus) {
+        const f = handlers.onStatus;
+        btns.push(button('jp-bigbtn jp-bigbtn--ghost', '소지품  (I)', () => f()));
+      }
+      if (handlers?.settings) btns.push(button('jp-bigbtn jp-bigbtn--ghost', '설정', () => settingsView()));
+      btns.push(button('jp-bigbtn jp-bigbtn--ghost', '조작법', () => controlsView()));
+      btns.push(
+        button('jp-bigbtn jp-bigbtn--ghost', '저장', () => {
+          handlers?.onSave();
+          flash('행장을 기록하였소.');
+        }),
+      );
+      btns.push(
+        button('jp-bigbtn jp-bigbtn--ghost', '불러오기', () => {
+          handlers?.onLoad();
+          flash('기록을 펼치는 중…');
+        }),
+      );
+      if (handlers?.onTitle) {
+        const onTitle = handlers.onTitle;
+        btns.push(button('jp-bigbtn jp-bigbtn--ghost', '처음 화면', () => onTitle()));
+      }
+      this.pauseBtns.append(...btns);
+      resume.focus({ preventScroll: true });
+    };
+    const back = (): HTMLButtonElement => button('jp-bigbtn jp-bigbtn--ghost jp-menu__back', '← 돌아가기', () => main());
+    const settingsView = (): void => {
+      const acc = handlers?.settings;
+      if (!acc) return;
+      this.pauseTitle.textContent = '설정';
+      this.pauseBtns.replaceChildren();
+      const body = this.pauseBody;
+      body.replaceChildren();
+      const v = acc.get();
+      const row = (label: string, ctl: HTMLElement, note?: string): void => {
+        const r = make('label', 'jp-menu__row');
+        const l = make('span', 'jp-menu__label', label);
+        r.append(l, ctl);
+        body.appendChild(r);
+        if (note) body.appendChild(make('div', 'jp-menu__note', note));
+      };
+      const toggle = (k: 'freeLook' | 'firstPerson' | 'invertY' | 'hints', on: string, off: string): HTMLElement => {
+        const b = make('button', 'jp-menu__toggle', v[k] ? on : off);
+        b.type = 'button';
+        if (v[k]) b.classList.add('is-on');
+        b.addEventListener('click', () => {
+          const nv = !acc.get()[k];
+          acc.set(k, nv);
+          b.textContent = nv ? on : off;
+          b.classList.toggle('is-on', nv);
+        });
+        return b;
+      };
+      const slider = (k: 'camDistance' | 'sensitivity' | 'volume', min: number, max: number, step: number, fmt: (n: number) => string): HTMLElement => {
+        const w = make('span', 'jp-menu__slider');
+        const inp = make('input');
+        inp.type = 'range';
+        inp.min = String(min);
+        inp.max = String(max);
+        inp.step = String(step);
+        inp.value = String(v[k]);
+        const out = make('span', 'jp-menu__val', fmt(v[k]));
+        inp.addEventListener('input', () => {
+          const n = Number(inp.value);
+          acc.set(k, n as SettingsValues[typeof k]);
+          out.textContent = fmt(n);
+        });
+        w.append(inp, out);
+        return w;
+      };
+      row('시점 조작', toggle('freeLook', '마우스로 둘러보기', '이동 방향 따라가기'), '휠(가운데 단추) 클릭으로도 바꿉니다.');
+      row('보는 방식', toggle('firstPerson', '1인칭', '3인칭'), 'V 키로도 바꿉니다.');
+      row('카메라 거리', slider('camDistance', 3, 14, 0.5, (n) => `${n.toFixed(1)}m`));
+      row('마우스 감도', slider('sensitivity', 0.4, 2.5, 0.1, (n) => `×${n.toFixed(1)}`));
+      row('위아래 반전', toggle('invertY', '반전', '보통'));
+      row('소리 크기', slider('volume', 0, 1, 0.05, (n) => `${Math.round(n * 100)}%`));
+      row('화면 안내문', toggle('hints', '보이기', '숨기기'));
+      const reset = button('jp-menu__reset', '기본값으로', () => {
+        acc.reset();
+        settingsView();
+        flash('설정을 처음대로 돌렸소.');
+      });
+      body.appendChild(reset);
+      this.pauseBtns.append(back());
+    };
+    const controlsView = (): void => {
+      this.pauseTitle.textContent = '조작법';
+      this.pauseBtns.replaceChildren(back());
+      const body = this.pauseBody;
+      body.replaceChildren();
+      const keys: [string, string][] = [
+        ['W A S D', '걷기'],
+        ['Shift', '달리기'],
+        ['Space', '뛰기 · 담 넘기'],
+        ['C', '웅크리기 · 낙법'],
+        ['좌클릭', '치기 (길게 누르면 세게)'],
+        ['우클릭', '막기 · 겨누기'],
+        ['Q', '상대 고정'],
+        ['Tab', '무기 고르기'],
+        ['E', '말 걸기 · 줍기 · 타기'],
+        ['휠 클릭', '마우스 시점 ↔ 이동 방향 시점'],
+        ['V', '1인칭 ↔ 3인칭'],
+        ['Alt + 휠', '카메라 거리'],
+        ['M', '지도 (지도에서 고을을 누르면 자동 이동)'],
+        ['I', '소지품'],
+        ['H', '약 먹기'],
+        ['O', '옷 갈아입기'],
+        ['Esc', '메뉴'],
+      ];
+      const tbl = make('div', 'jp-menu__keys');
+      for (const [k, d] of keys) tbl.append(make('kbd', undefined, k), make('span', undefined, d));
+      body.appendChild(tbl);
+    };
+    main();
     this.pauseOn = true;
     this.pause.classList.add('is-on');
     if (document.pointerLockElement) document.exitPointerLock();
-    resume.focus({ preventScroll: true });
   }
 
   // ─────────────────────────── 큰 전환 화면 ───────────────────────────
@@ -452,8 +594,10 @@ export class Screens {
       big.appendChild(s);
     }
     const inner = make('div', 'jp-big__inner');
-    const seal = make('div', 'jp-seal jp-big__seal', hanja || '印');
-    if (Array.from(hanja).length > 2) seal.classList.add('is-long');
+    // 도장: 제목과 같으면 첫 글자만 찍음
+    const sealText = !hanja ? '인' : hanja === title ? Array.from(title)[0] : hanja;
+    const seal = make('div', 'jp-seal jp-big__seal', sealText);
+    if (Array.from(sealText).length > 2) seal.classList.add('is-long');
     inner.append(seal, make('div', 'jp-big__title', title), make('div', 'jp-big__sub', sub));
     big.appendChild(inner);
     big.classList.add('is-on');

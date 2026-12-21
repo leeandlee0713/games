@@ -21,7 +21,7 @@ const RIVER_OUT = '#2a3b4a';
 const F_HANJA = '"Noto Serif KR", "Noto Serif CJK KR", "Source Han Serif K", "Batang", serif';
 const F_BODY = '"Gowun Batang", "Noto Serif KR", "Batang", serif';
 
-/** 1리(里) — 실측 약 400 m 를 1:15 로 줄인 게임 안 거리 */
+/** 1리 — 실측 약 400 m 를 1:15 로 줄인 게임 안 거리 */
 export const NAT_SEA = SEA;
 export const RI_M = 400 / 15;
 /** 산줄기 톱니 기본 간격 (m) */
@@ -398,7 +398,7 @@ export function drawNatGlyph(ctx: CanvasRenderingContext2D, kind: NatGlyph, x: n
       ctx.stroke();
       ctx.fillStyle = HANJI;
       ctx.font = `700 ${r * 1.3}px ${F_HANJA}`;
-      ctx.fillText('驛', 0, 0.3 * g);
+      ctx.fillText('역', 0, 0.3 * g);
       break;
     }
     case 'ferry': {
@@ -416,7 +416,7 @@ export function drawNatGlyph(ctx: CanvasRenderingContext2D, kind: NatGlyph, x: n
       ctx.stroke();
       ctx.fillStyle = HANJI;
       ctx.font = `700 ${r * 1.25}px ${F_HANJA}`;
-      ctx.fillText('渡', 0, 0.3 * g);
+      ctx.fillText('도', 0, 0.3 * g);
       break;
     }
     case 'hub': {
@@ -428,7 +428,7 @@ export function drawNatGlyph(ctx: CanvasRenderingContext2D, kind: NatGlyph, x: n
       ctx.strokeStyle = SEAL;
       ctx.strokeRect(-s / 2 - 1.6 * g, -s / 2 - 1.6 * g, s + 3.2 * g, s + 3.2 * g);
       ctx.restore();
-      sealBox(ctx, x, y, s, hanja ? Array.from(hanja)[0] : '據');
+      sealBox(ctx, x, y, s, hanja ? Array.from(hanja)[0] : '거');
       return;
     }
     case 'border': {
@@ -591,7 +591,7 @@ export class NationalMap {
       const len = polyLength(p);
       if (len > 0) {
         const [mx, mz] = midPoint(p);
-        this.riverLabels.push({ x: mx, z: mz, text: r.hanja ? `${r.hanja} ${r.name}` : r.name, len });
+        this.riverLabels.push({ x: mx, z: mz, text: r.name, len });
       }
     });
     d.roads.forEach((r, i) => this.roads.push(...chunkify(nums(r.pts), false, i)));
@@ -606,7 +606,7 @@ export class NationalMap {
       const len = polyLength(p);
       if (len > 0 && r.name) {
         const [mx, mz] = midPoint(p);
-        this.rangeLabels.push({ x: mx, z: mz, text: r.hanja ? `${r.hanja} ${r.name}` : r.name, len });
+        this.rangeLabels.push({ x: mx, z: mz, text: r.name, len });
       }
     });
     chainSegments(d.provinceBorders).forEach((b, i) => this.pborders.push(...chunkify(chaikin(b, 3), false, i)));
@@ -867,6 +867,12 @@ export class NationalMap {
     sub: string,
     o: { size: number; g: number; color?: string; subColor?: string; anchor?: 'r' | 'c' | 'b'; off?: number; force?: boolean; box?: string; weight?: number; font?: string },
   ): boolean {
+    // 한자를 한글로 바꾼 뒤 같은 이름이 두 번 나오지 않게
+    if (sub === main) sub = '';
+    if (!main && sub) {
+      main = sub;
+      sub = '';
+    }
     const g = o.g;
     const size = o.size;
     const subSize = size * 0.78;
@@ -1107,7 +1113,7 @@ export class NationalMap {
         });
         ctx.font = `400 ${size * 0.36}px ${F_BODY}`;
         ctx.fillStyle = 'rgba(31, 28, 24, 0.7)';
-        ctx.fillText(p.name, sx, sy + size * 0.98);
+        if (p.hanja && p.hanja !== p.name) ctx.fillText(p.name, sx, sy + size * 0.98);
         ctx.restore();
       }
     }
@@ -1175,12 +1181,12 @@ export class NationalMap {
         if (insetA < 0.99) {
           const [sx, sy] = toS(cx, cz);
           ctx.globalAlpha = 1 - insetA * 0.7;
-          sealBox(ctx, sx, sy, 21 * g, '漢陽', -0.05);
+          sealBox(ctx, sx, sy, 21 * g, '한양', -0.05);
           ctx.globalAlpha = 1;
           this.place(sx - 12 * g, sy - 12 * g, sx + 12 * g, sy + 12 * g);
         } else {
           const [sx, sy] = toS(Math.max(hr[0], hr[2]), Math.min(hr[1], hr[3]));
-          sealBox(ctx, sx + 9 * g, sy + 9 * g, 15 * g, '漢陽', 0.06);
+          sealBox(ctx, sx + 9 * g, sy + 9 * g, 15 * g, '한양', 0.06);
         }
       }
     }

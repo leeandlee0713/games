@@ -5,7 +5,7 @@
     {
       "id": "gyeonggi",
       "name": "경기도",
-      "hanja": "京畿道",
+      "hanja": "경기도",
       "capital": { "name": "경기감영", "location": "한양 돈의문 밖", "approxLatLon": [37.568, 126.965] },
       "lawEnforcement": {
         "wanted1": "면임·이정과 동네 장정",
@@ -27,7 +27,7 @@
     {
       "id": "chungcheong",
       "name": "충청도",
-      "hanja": "忠淸道",
+      "hanja": "충청도",
       "capital": { "name": "충청감영", "location": "공주", "approxLatLon": [36.455, 127.12] },
       "lawEnforcement": {
         "wanted1": "면임·이정과 동네 장정",
@@ -40,7 +40,7 @@
     {
       "id": "jeolla",
       "name": "전라도",
-      "hanja": "全羅道",
+      "hanja": "전라도",
       "capital": { "name": "전라감영", "location": "전주", "approxLatLon": [35.815, 127.147] },
       "lawEnforcement": {
         "wanted1": "면임·이정과 동네 장정",
@@ -54,7 +54,7 @@
     {
       "id": "gyeongsang",
       "name": "경상도",
-      "hanja": "慶尙道",
+      "hanja": "경상도",
       "capital": { "name": "경상감영", "location": "대구", "approxLatLon": [35.871, 128.594] },
       "lawEnforcement": {
         "wanted1": "면임·이정과 동네 장정",
@@ -67,20 +67,20 @@
     {
       "id": "gangwon",
       "name": "강원도",
-      "hanja": "江原道",
+      "hanja": "강원도",
       "capital": { "name": "강원감영", "location": "원주", "approxLatLon": [37.351, 127.947] },
       "lawEnforcement": {
         "wanted1": "면임·이정과 화전민 장정",
         "wanted2": "고을 관아 사령·나졸",
         "wanted3": "강원 토포영(원주·강릉·철원 진영) 포졸·군관",
-        "wanted4": "강원감영 속오군과 산척(山尺) 포수",
+        "wanted4": "강원감영 속오군과 산척 포수",
         "wanted5": "강원 합동 토벌대와 대관령·관문 봉쇄"
       }
     },
     {
       "id": "hwanghae",
       "name": "황해도",
-      "hanja": "黃海道",
+      "hanja": "황해도",
       "capital": { "name": "황해감영", "location": "해주", "approxLatLon": [38.04, 125.714] },
       "lawEnforcement": {
         "wanted1": "면임·이정과 동네 장정",
@@ -93,7 +93,7 @@
     {
       "id": "pyeongan",
       "name": "평안도",
-      "hanja": "平安道",
+      "hanja": "평안도",
       "capital": { "name": "평안감영", "location": "평양", "approxLatLon": [39.02, 125.75] },
       "lawEnforcement": {
         "wanted1": "면임·이정과 동네 장정",
@@ -106,7 +106,7 @@
     {
       "id": "hamgyeong",
       "name": "함경도",
-      "hanja": "咸鏡道",
+      "hanja": "함경도",
       "capital": { "name": "함경감영", "location": "함흥", "approxLatLon": [39.918, 127.536] },
       "lawEnforcement": {
         "wanted1": "면임·이정과 동네 장정",
@@ -121,7 +121,7 @@
     {
       "id": "hanyang",
       "name": "한양",
-      "hanja": "漢陽",
+      "hanja": "한양",
       "provinceId": "gyeonggi",
       "approxLatLon": [37.57, 126.98],
       "architecture": ["사대문·사소문과 여장을 두른 도성", "운종가 시전 행랑(기와 2층 행랑)", "피맛골 초가·기와 뒷골목", "보신각 종루", "좌·우포도청 관아와 옥사", "청계천 광통교", "마포나루 객주 창고"],
@@ -139,13 +139,13 @@
     {
       "id": "gaeseong_pyeongyang",
       "name": "개성·평양",
-      "hanja": "開城·平壤",
+      "hanja": "개성·평양",
       "provinceId": "pyeongan",
       "subZones": [ { "name": "개성부", "provinceId": "gyeonggi", "approxLatLon": [37.97, 126.555] }, { "name": "평양부", "provinceId": "pyeongan", "approxLatLon": [39.02, 125.75] } ],
       "architecture": ["개성 남대문과 송상 객주 거리", "인삼밭 해가림 초막", "평양 대동문·연광정·보통문", "대동강 나루 시전"],
       "terrain": ["송악산 아래 개성 분지", "대동강 넓은 강변 평야", "평안·황해 금·은 광산 골짜기"],
       "rules": [
-        { "id": "eoeum_finance", "trigger": "송상 객주에 엽전 맡김", "effect": { "deathMoneyLossReduction": 0.5 }, "description": "송상 어음(換)으로 돈을 맡기면 쓰러져도 일부가 보전된다." },
+        { "id": "eoeum_finance", "trigger": "송상 객주에 엽전 맡김", "effect": { "deathMoneyLossReduction": 0.5 }, "description": "송상 어음으로 돈을 맡기면 쓰러져도 일부가 보전된다." },
         { "id": "illegal_mining", "trigger": "허가 없는 광산 잠채 중 적발", "effect": { "wantedLevel": 2, "heat": 40 }, "description": "잠채는 관아가 단속하는 죄다." },
         { "id": "ginseng_smuggle", "trigger": "홍삼을 관 허가 없이 반출", "effect": { "heat": 35, "minLevel": 2 }, "description": "개성 홍삼은 나라가 관리하는 물건이다." }
       ],
@@ -154,7 +154,7 @@
     {
       "id": "uiju_chaengmun",
       "name": "의주(책문)",
-      "hanja": "義州·柵門",
+      "hanja": "의주·책문",
       "provinceId": "pyeongan",
       "approxLatLon": [40.2, 124.53],
       "architecture": ["의주읍성과 통군정", "압록강 나루터와 파수막", "책문 교역장의 목책과 청 상인 점포"],
@@ -173,7 +173,7 @@
     {
       "id": "jeonju_honam",
       "name": "전주·호남",
-      "hanja": "全州·湖南",
+      "hanja": "전주·호남",
       "provinceId": "jeolla",
       "approxLatLon": [35.815, 127.15],
       "architecture": ["전라감영 선화당", "풍남문", "경기전", "조창의 긴 기와 창고와 선창"],
@@ -193,7 +193,7 @@
     {
       "id": "daegu",
       "name": "대구(약령시)",
-      "hanja": "大邱",
+      "hanja": "대구",
       "provinceId": "gyeongsang",
       "approxLatLon": [35.87, 128.59],
       "architecture": ["경상감영 선화당과 관풍루", "대구읍성", "약령시 약재 객주와 한약방"],
@@ -207,10 +207,10 @@
     {
       "id": "dongnae_busan",
       "name": "동래·부산(초량 왜관)",
-      "hanja": "東萊·草梁倭館",
+      "hanja": "동래·초량왜관",
       "provinceId": "gyeongsang",
       "approxLatLon": [35.1, 129.035],
-      "architecture": ["동래읍성과 동래부 동헌", "초량 왜관의 담장과 수문·설문(設門)", "왜관 안 일본식 관사와 창고", "부산진성"],
+      "architecture": ["동래읍성과 동래부 동헌", "초량 왜관의 담장과 수문·설문", "왜관 안 일본식 관사와 창고", "부산진성"],
       "terrain": ["바다를 낀 구릉", "용두산 기슭(왜관 자리)", "수영강"],
       "rules": [
         { "id": "waegwan_trespass", "trigger": "허가 없이 왜관 담장·설문 안으로 진입", "effect": { "wantedLevel": 3, "heat": 60 }, "description": "왜관 무단 출입은 잠상죄로 다스려 즉시 3성 수배가 붙는다." },
@@ -225,7 +225,7 @@
     {
       "id": "gangneung_hamheung",
       "name": "강릉·함흥(관동·관북)",
-      "hanja": "江陵·咸興",
+      "hanja": "강릉·함흥",
       "provinceId": "hamgyeong",
       "subZones": [ { "name": "강릉대도호부", "provinceId": "gangwon", "approxLatLon": [37.755, 128.9] }, { "name": "함흥부", "provinceId": "hamgyeong", "approxLatLon": [39.92, 127.54] }, { "name": "6진(회령·종성·온성·경원·경흥·부령)", "provinceId": "hamgyeong", "approxLatLon": [42.44, 129.75] } ],
       "architecture": ["강릉 객사문과 오죽헌 같은 기와집", "화전촌 너와집·굴피집", "함흥 본궁과 만세교", "6진 진보와 봉수대"],
@@ -243,7 +243,7 @@
     {
       "id": "jeju",
       "name": "제주목",
-      "hanja": "濟州牧",
+      "hanja": "제주목",
       "provinceId": "jeolla",
       "approxLatLon": [33.51, 126.52],
       "architecture": ["제주목 관아와 관덕정", "현무암 돌담(밭담·집담)", "바람에 날리지 않게 새끼줄을 그물처럼 엮어 덮은 새(띠)지붕 초가", "말 목장(10소장) 돌담", "포구의 테우(통나무 뗏목배)"],
@@ -269,7 +269,7 @@
     {
       "id": "chullyuk_geumji",
       "name": "출륙금지령",
-      "hanja": "出陸禁止令",
+      "hanja": "출륙금지령",
       "period": [1629, 1823],
       "activeIn1791": true,
       "zones": ["jeju"],
@@ -279,15 +279,15 @@
     {
       "id": "waegwan_control",
       "name": "왜관 통제",
-      "hanja": "倭館統制",
+      "hanja": "왜관통제",
       "zones": ["dongnae_busan"],
-      "description": "1678년 초량으로 옮긴 왜관은 담장과 설문으로 둘러싸 일본인의 바깥 출입과 조선인의 무단 출입을 함께 막았다. 허가 없이 왜관과 몰래 거래하는 자는 잠상죄(潛商罪)로 엄벌했다.",
+      "description": "1678년 초량으로 옮긴 왜관은 담장과 설문으로 둘러싸 일본인의 바깥 출입과 조선인의 무단 출입을 함께 막았다. 허가 없이 왜관과 몰래 거래하는 자는 잠상죄로 엄벌했다.",
       "violation": { "trigger": "왜관 무단 침입·잠상", "effect": { "wantedLevel": 3 } }
     },
     {
       "id": "chaengmun_smuggling",
       "name": "책문 밀무역 금지",
-      "hanja": "柵門後市",
+      "hanja": "책문후시",
       "zones": ["uiju_chaengmun"],
       "description": "사신 행렬을 따라간 상인들이 책문에서 벌이던 사무역(후시)은 18세기 내내 금지와 묵인을 오갔다. 은과 인삼의 유출, 화약 같은 금물의 거래는 특히 엄히 다스렸다.",
       "violation": { "trigger": "책문 밀거래·금물 거래 적발", "effect": { "wantedLevel": 3, "heat": 60 } }
@@ -295,7 +295,7 @@
     {
       "id": "beomwol",
       "name": "범월 금지",
-      "hanja": "犯越",
+      "hanja": "범월",
       "zones": ["uiju_chaengmun", "gangneung_hamheung"],
       "description": "압록강과 두만강을 허가 없이 건너 청나라 땅에 들어가는 범월은 국경 분쟁을 부르는 중죄로, 적발되면 사형에 처하고 수령까지 문책했다.",
       "violation": { "trigger": "국경 무단 월경", "effect": { "wantedLevel": 5, "heat": 160 } }
@@ -303,7 +303,7 @@
     {
       "id": "geumnanjeongwon",
       "name": "금난전권",
-      "hanja": "禁亂廛權",
+      "hanja": "금란전권",
       "zones": ["hanyang"],
       "description": "나라에 물품을 대는 대가로 시전 상인에게 허가 없는 난전을 단속할 권리를 준 제도. 18세기 이현·칠패 같은 난전이 커지며 시전과 다툼이 잦았다.",
       "violation": { "trigger": "시전 구역 무허가 판매·장물 거래", "effect": { "heat": 15, "minLevel": 1 } },
@@ -312,7 +312,7 @@
     {
       "id": "sinhae_tonggong",
       "name": "신해통공",
-      "hanja": "辛亥通共",
+      "hanja": "신해통공",
       "year": 1791,
       "activeIn1791": true,
       "zones": ["hanyang"],
@@ -322,7 +322,7 @@
     {
       "id": "curfew",
       "name": "인정·파루 통행금지",
-      "hanja": "人定·罷漏",
+      "hanja": "인정·파루",
       "zones": ["hanyang"],
       "description": "인정에 종을 28번 쳐 도성 문을 닫고 통행을 막았으며, 파루에 33번 쳐 문을 열었다. 지방 읍성도 밤에는 성문을 닫았다.",
       "violation": { "trigger": "통금 중 통행", "effect": { "heat": 25, "minLevel": 2 } }
@@ -330,7 +330,7 @@
     {
       "id": "hopae",
       "name": "호패법",
-      "hanja": "號牌法",
+      "hanja": "호패법",
       "zones": ["all"],
       "description": "16세 이상 남자는 신분과 이름을 새긴 호패를 차야 했다. 검문에서 호패가 없거나 위조가 드러나면 죄가 무거워진다.",
       "violation": { "trigger": "검문 시 호패 없음·위조 발각", "effect": { "heat": 20, "minLevel": 1 } }

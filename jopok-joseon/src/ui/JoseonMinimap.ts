@@ -3,7 +3,7 @@ import type { BlipKind, HudBlip, HudRegion, HudSnapshot, HudTurf, NationalMapDat
 import { NationalMap, NAT_SEA, RI_M, drawNatGlyph, type Affine, type NatGlyph, type WorldRect } from './NationalMap';
 
 /**
- * 고지도(古地圖) 풍 미니맵과 전체 지도.
+ * 고지도 풍 미니맵과 전체 지도.
  * 지도 전체를 한 번 오프스크린 캔버스에 그려 두고, 매 프레임 회전 원형 미니맵과 블립만 다시 그립니다.
  * 좌표: 월드 x = 동, z = 남. 지도 이미지 픽셀 = ((x − minX)·s, (z − minZ)·s).
  */
@@ -37,26 +37,26 @@ const LOW_KINDS = new Set<BlipKind>(['stones', 'pickup', 'clothesline', 'vehicle
 
 /** M2 장소·탈것: 원(또는 네모) 안의 한자 한 글자 */
 const HANJA_BLIPS: Partial<Record<BlipKind, { ch: string; fill: string; ink: string; ring: string; square?: boolean; alpha?: number; r?: number }>> = {
-  market: { ch: '市', fill: SEAL, ink: HANJI, ring: HANJI, r: 5.4 },
-  shop: { ch: '店', fill: HANJI, ink: INK, ring: INK },
-  clothes: { ch: '衣', fill: INDIGO, ink: HANJI, ring: HANJI },
-  fence: { ch: '贓', fill: '#4a2a3c', ink: '#e8c9a0', ring: HANJI },
-  gambling: { ch: '賭', fill: '#2b1812', ink: '#d9a933', ring: '#d9a933' },
-  vehicle: { ch: '馬', fill: '#6b4a2b', ink: HANJI, ring: HANJI, r: 4.4 },
-  ferry: { ch: '渡', fill: '#3e6d8e', ink: HANJI, ring: HANJI },
-  gama: { ch: '轎', fill: '#b08a3e', ink: INK, ring: INK, r: 4.4 },
-  clothesline: { ch: '衣', fill: 'rgba(244, 236, 216, 0.85)', ink: 'rgba(37, 64, 92, 0.85)', ring: 'rgba(37, 64, 92, 0.6)', alpha: 0.8, r: 3.9 },
-  jail: { ch: '獄', fill: INK, ink: HANJI, ring: SEAL, square: true },
+  market: { ch: '시', fill: SEAL, ink: HANJI, ring: HANJI, r: 5.4 },
+  shop: { ch: '점', fill: HANJI, ink: INK, ring: INK },
+  clothes: { ch: '의', fill: INDIGO, ink: HANJI, ring: HANJI },
+  fence: { ch: '장', fill: '#4a2a3c', ink: '#e8c9a0', ring: HANJI },
+  gambling: { ch: '도', fill: '#2b1812', ink: '#d9a933', ring: '#d9a933' },
+  vehicle: { ch: '마', fill: '#6b4a2b', ink: HANJI, ring: HANJI, r: 4.4 },
+  ferry: { ch: '도', fill: '#3e6d8e', ink: HANJI, ring: HANJI },
+  gama: { ch: '교', fill: '#b08a3e', ink: INK, ring: INK, r: 4.4 },
+  clothesline: { ch: '의', fill: 'rgba(244, 236, 216, 0.85)', ink: 'rgba(37, 64, 92, 0.85)', ring: 'rgba(37, 64, 92, 0.6)', alpha: 0.8, r: 3.9 },
+  jail: { ch: '옥', fill: INK, ink: HANJI, ring: SEAL, square: true },
   // M4
-  station: { ch: '驛', fill: '#6b4a2b', ink: HANJI, ring: HANJI },
-  gaekju: { ch: '客', fill: GOLD, ink: INK, ring: INK },
-  gwana: { ch: '官', fill: INDIGO, ink: HANJI, ring: SEAL, square: true, r: 5.2 },
-  mine: { ch: '鑛', fill: '#55504a', ink: '#e8d9b0', ring: HANJI },
-  trade: { ch: '市', fill: '#8a5a1f', ink: HANJI, ring: GOLD, square: true },
-  border: { ch: '戍', fill: '#5c1510', ink: HANJI, ring: HANJI, square: true },
-  herb: { ch: '藥', fill: JADE, ink: HANJI, ring: HANJI },
-  smuggler: { ch: '密', fill: '#2a2f3a', ink: '#c9d4e0', ring: '#7a8aa0' },
-  camp: { ch: '寨', fill: '#4d3a22', ink: HANJI, ring: SEAL },
+  station: { ch: '역', fill: '#6b4a2b', ink: HANJI, ring: HANJI },
+  gaekju: { ch: '객', fill: GOLD, ink: INK, ring: INK },
+  gwana: { ch: '관', fill: INDIGO, ink: HANJI, ring: SEAL, square: true, r: 5.2 },
+  mine: { ch: '광', fill: '#55504a', ink: '#e8d9b0', ring: HANJI },
+  trade: { ch: '시', fill: '#8a5a1f', ink: HANJI, ring: GOLD, square: true },
+  border: { ch: '수', fill: '#5c1510', ink: HANJI, ring: HANJI, square: true },
+  herb: { ch: '약', fill: JADE, ink: HANJI, ring: HANJI },
+  smuggler: { ch: '밀', fill: '#2a2f3a', ink: '#c9d4e0', ring: '#7a8aa0' },
+  camp: { ch: '채', fill: '#4d3a22', ink: HANJI, ring: SEAL },
 };
 /** M4 블립 종류 (범례용) */
 export const M4_BLIP_LEGEND: [BlipKind, string][] = [
@@ -252,7 +252,7 @@ export function drawBlipGlyph(
       ctx.strokeRect(-r, -r, r * 2, r * 2);
       ctx.fillStyle = INK;
       ctx.font = `700 ${6.6 * g}px ${F_HANJA}`;
-      ctx.fillText('酒', 0, 0.4 * g);
+      ctx.fillText('주', 0, 0.4 * g);
       break;
     }
     case 'stones': {
@@ -276,7 +276,7 @@ export function drawBlipGlyph(
       ctx.strokeRect(-r, -r, r * 2, r * 2);
       ctx.fillStyle = HANJI;
       ctx.font = `700 ${7 * g}px ${F_HANJA}`;
-      ctx.fillText('醫', 0, 0.4 * g);
+      ctx.fillText('의', 0, 0.4 * g);
       break;
     }
     case 'market':
@@ -381,7 +381,7 @@ export function drawBlipGlyph(
       break;
     }
     case 'event': {
-      // 맥동하는 붉은 고리 + 事
+      // 맥동하는 붉은 고리 + 사
       const r = 5.2 * g;
       const p = pulse - Math.floor(pulse);
       ctx.beginPath();
@@ -398,7 +398,7 @@ export function drawBlipGlyph(
       ctx.stroke();
       ctx.fillStyle = HANJI;
       ctx.font = `700 ${r * 1.25}px ${F_HANJA}`;
-      ctx.fillText('事', 0, 0.35 * g);
+      ctx.fillText('사', 0, 0.35 * g);
       break;
     }
     case 'ally': {
@@ -426,7 +426,7 @@ export function drawBlipGlyph(
       ctx.strokeRect(-r + 0.9 * g, -r + 0.9 * g, r * 2 - 1.8 * g, r * 2 - 1.8 * g);
       ctx.fillStyle = HANJI;
       ctx.font = `700 ${7 * g}px ${F_HANJA}`;
-      ctx.fillText('捕', 0, 0.4 * g);
+      ctx.fillText('포', 0, 0.4 * g);
       break;
     }
   }
@@ -484,11 +484,11 @@ function drawWaypointGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, 
 }
 
 const LANDMARK_CHAR: Record<LandmarkType, string> = {
-  jonggak: '鐘',
-  podocheong: '捕',
-  hyeminseo: '醫',
-  hwalteo: '射',
-  geomgye_hut: '劍',
+  jonggak: '종',
+  podocheong: '포',
+  hyeminseo: '의',
+  hwalteo: '사',
+  geomgye_hut: '검',
 };
 
 interface FullView {
@@ -510,7 +510,7 @@ export class JoseonMinimap {
   readonly miniCanvas: HTMLCanvasElement;
   readonly fullEl: HTMLDivElement;
   /** 전체 지도 클릭 (월드 좌표) */
-  onMapClick?: (x: number, z: number, withShift: boolean) => void;
+  onMapClick?: (x: number, z: number, withShift: boolean, hubId?: string | null) => void;
 
   private readonly map: HanyangMapData;
   private readonly scale: number;
@@ -679,12 +679,12 @@ export class JoseonMinimap {
     this.tabNat?.classList.toggle('is-on', nat);
     this.legendHan?.classList.toggle('is-off', nat);
     this.legendNat?.classList.toggle('is-off', !nat);
-    if (this.titleV) this.titleV.textContent = nat ? '八道全圖' : '漢陽都城圖';
+    if (this.titleV) this.titleV.textContent = nat ? '팔도전도' : '한양도성도';
     if (this.titleS) this.titleS.textContent = nat ? '대동여지도 본 · 팔도 전도' : `${this.map.name || '한양'} · ${this.map.era || '정조 15년'}`;
     if (this.helpEl) {
       this.helpEl.textContent = nat
-        ? '휠 확대·축소(1~8배) · 끌어서 옮기기 · 클릭 길잡이 · Shift+클릭 순간이동(개발) · Tab 도성도 · M / Esc 닫기'
-        : '휠 확대·축소 · 끌어서 옮기기 · 클릭 길잡이 · Shift+클릭 순간이동(개발)' + (this.national ? ' · Tab 팔도 전도' : '') + ' · M / Esc 닫기';
+        ? '휠 확대·축소(1~8배) · 끌어서 옮기기 · 고을 클릭 = 자동 이동 · Shift+클릭 순간이동(개발) · Tab 도성도 · M / Esc 닫기'
+        : '휠 확대·축소 · 끌어서 옮기기 · 클릭 = 그곳으로 자동 이동 · Shift+클릭 순간이동(개발)' + (this.national ? ' · Tab 팔도 전도' : '') + ' · M / Esc 닫기';
     }
     this.hoverHub = null;
     this.setTip(null);
@@ -718,15 +718,15 @@ export class JoseonMinimap {
     if (!lg) return;
     lg.replaceChildren();
     const lh = document.createElement('h4');
-    lh.textContent = '범례 凡例 · 팔도';
+    lh.textContent = '범례 · 팔도';
     lg.appendChild(lh);
     const items: [NatGlyph, string, string?][] = [
-      ['town1', '감영 監營'],
+      ['town1', '감영'],
       ['town2', '목·부 읍치'],
       ['town3', '군·현 읍치'],
-      ['hub', '거점 據點', '據'],
-      ['station', '역참 驛站'],
-      ['ferry', '나루 津渡'],
+      ['hub', '거점', '거'],
+      ['station', '역참'],
+      ['ferry', '나루 진도'],
       ['road', '대로 · 10리 방점'],
       ['river', '물길'],
       ['range', '산줄기'],
@@ -771,7 +771,7 @@ export class JoseonMinimap {
     const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
     if (!fonts) return;
     const loads = [
-      fonts.load(`700 16px "Noto Serif KR"`, '雲從街鐘閣淸溪川崇禮門京江南山酒捕醫'),
+      fonts.load(`700 16px "Noto Serif KR"`, '운종가종각청계천숭례문경강남산주포의'),
       fonts.load(`16px "Gowun Batang"`, '운종가종각청계천숭례문한강남산'),
     ];
     Promise.allSettled(loads)
@@ -1010,7 +1010,7 @@ export class JoseonMinimap {
     box.classList.toggle('is-on', seen.size > 0);
     if (seen.size === 0) return;
     const hh = document.createElement('h4');
-    hh.textContent = '세력 구역 勢力';
+    hh.textContent = '세력 구역 세력';
     box.appendChild(hh);
     const owners = Array.from(seen.values()).sort((p, q) => (p.owner === 'player' ? -1 : q.owner === 'player' ? 1 : 0));
     for (const t of owners) {
@@ -1047,7 +1047,7 @@ export class JoseonMinimap {
     ctx.lineWidth = Math.max(0.7, w * 0.03);
     ctx.lineCap = 'round';
     ctx.stroke();
-    // 준법(皴法)
+    // 준법
     ctx.strokeStyle = 'rgba(31, 28, 24, 0.32)';
     ctx.lineWidth = Math.max(0.4, w * 0.015);
     const n = 2 + Math.floor(rnd() * 3);
@@ -1357,7 +1357,7 @@ export class JoseonMinimap {
       ctx.strokeStyle = 'rgba(160, 150, 130, 0.55)';
       ctx.lineWidth = wall.thickness * 0.35;
       ctx.stroke();
-      // 여장(女墻)
+      // 여장
       ctx.fillStyle = '#2b2620';
       const off = wall.thickness * 0.62 + 0.9;
       for (let d = 2.5; d < len - 1; d += 5) {
@@ -1398,7 +1398,7 @@ export class JoseonMinimap {
     ctx.font = `700 ${Math.max(4, rd * 0.9)}px ${F_HANJA}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('門', 0, 0.3);
+    ctx.fillText('문', 0, 0.3);
     ctx.restore();
   }
 
@@ -1451,7 +1451,7 @@ export class JoseonMinimap {
       ctx.strokeRect(-sz / 2 + sz * 0.1, -sz / 2 + sz * 0.1, sz * 0.8, sz * 0.8);
       ctx.fillStyle = HANJI;
       ctx.font = `700 ${sz * 0.62}px ${F_HANJA}`;
-      ctx.fillText(LANDMARK_CHAR[lm.type] ?? (lm.hanja ? lm.hanja.charAt(0) : '印'), 0, sz * 0.04);
+      ctx.fillText(LANDMARK_CHAR[lm.type] ?? (lm.hanja ? lm.hanja.charAt(0) : '인'), 0, sz * 0.04);
       ctx.restore();
     }
   }
@@ -1500,7 +1500,7 @@ export class JoseonMinimap {
       ctx.stroke();
       ctx.fillStyle = INK;
       ctx.font = `700 7px ${F_HANJA}`;
-      ctx.fillText('酒', j.x, j.z + 0.4);
+      ctx.fillText('주', j.x, j.z + 0.4);
     }
   }
 
@@ -1754,7 +1754,7 @@ export class JoseonMinimap {
     }
     ctx.stroke();
 
-    // 北 표지
+    // 북 표지
     const mx = C + Math.cos(nAng) * (R + rim / 2);
     const my = C + Math.sin(nAng) * (R + rim / 2);
     ctx.beginPath();
@@ -1768,14 +1768,14 @@ export class JoseonMinimap {
     ctx.font = `700 ${10 * g}px ${F_HANJA}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('北', mx, my + 0.6 * g);
+    ctx.fillText('북', mx, my + 0.6 * g);
   }
 
-  /** 미니맵 아래쪽 '十里' 축척 막대 (게임 안 1리 ≈ 27 m) */
+  /** 미니맵 아래쪽 '십리' 축척 막대 (게임 안 1리 ≈ 27 m) */
   private drawScaleBar(ctx: CanvasRenderingContext2D, cx: number, cy: number, k: number, g: number, R: number): void {
-    const opts: [number, string][] = [[20, '二十里'], [10, '十里'], [5, '五里'], [2, '二里'], [1, '一里']];
+    const opts: [number, string][] = [[20, '이십리'], [10, '십리'], [5, '오리'], [2, '이리'], [1, '일리']];
     let ri = 10;
-    let label = '十里';
+    let label = '십리';
     for (const [n, l] of opts) {
       ri = n;
       label = l;
@@ -1819,13 +1819,13 @@ export class JoseonMinimap {
     title.className = 'jp-map__title';
     const tv = document.createElement('div');
     tv.className = 'jp-map__title-v';
-    tv.textContent = '漢陽都城圖';
+    tv.textContent = '한양도성도';
     const ts = document.createElement('div');
     ts.className = 'jp-map__title-s';
     ts.textContent = `${this.map.name || '한양'} · ${this.map.era || '정조 15년'}`;
     const seal = document.createElement('div');
     seal.className = 'jp-seal';
-    seal.textContent = '圖書';
+    seal.textContent = '도서';
     title.append(tv, ts, seal);
     this.titleV = tv;
     this.titleS = ts;
@@ -1849,8 +1849,8 @@ export class JoseonMinimap {
       tabs.appendChild(b);
       return b;
     };
-    this.tabHan = mkTab('漢陽都城圖', '한양 도성도', 'hanyang');
-    this.tabNat = mkTab('八道全圖', '팔도 전도', 'national');
+    this.tabHan = mkTab('한양 도성도', '도성 안', 'hanyang');
+    this.tabNat = mkTab('팔도 전도', '조선 팔도', 'national');
     const tabKey = document.createElement('span');
     tabKey.className = 'jp-key jp-map__tabkey';
     tabKey.textContent = 'Tab';
@@ -1869,7 +1869,7 @@ export class JoseonMinimap {
     legend.className = 'jp-map__legend';
     this.legendHan = legend;
     const lh = document.createElement('h4');
-    lh.textContent = '범례 凡例';
+    lh.textContent = '범례';
     legend.appendChild(lh);
     const glyphItems: [BlipKind, string][] = [
       ['podocheong', '포도청'],
@@ -1935,7 +1935,7 @@ export class JoseonMinimap {
 
     const help = document.createElement('div');
     help.className = 'jp-map__help';
-    help.textContent = '휠 확대·축소 · 끌어서 옮기기 · 클릭 길잡이 · Shift+클릭 순간이동(개발) · M / Esc 닫기';
+    help.textContent = '휠 확대·축소 · 끌어서 옮기기 · 클릭 = 그곳으로 자동 이동 · Shift+클릭 순간이동(개발) · M / Esc 닫기';
     this.helpEl = help;
 
     el.append(frame, title, legend, legendNat, tabs, tip, help);
@@ -2005,7 +2005,13 @@ export class JoseonMinimap {
       if (e.type === 'pointerup' && dr.moved <= 5) {
         const rect = cv.getBoundingClientRect();
         const [wx, wz] = this.fullToWorld((e.clientX - rect.left) * this.dpr, (e.clientY - rect.top) * this.dpr);
-        this.onMapClick?.(wx, wz, e.shiftKey);
+        // 팔도 지도: 마우스 아래 거점 (화면 기준으로 판정)
+        let hubId: string | null = null;
+        if (this.mode === 'national' && this.national) {
+          const hb = this.national.hubAt((e.clientX - rect.left) * this.dpr, (e.clientY - rect.top) * this.dpr, this.natAffine(), this.nview.zoom, this.natG());
+          hubId = hb ? hb.id : null;
+        }
+        this.onMapClick?.(wx, wz, e.shiftKey, hubId);
       }
     };
     cv.addEventListener('pointerup', end);
@@ -2041,8 +2047,8 @@ export class JoseonMinimap {
     this.setTip({
       x: e.clientX - host.left + 16,
       y: e.clientY - host.top + 14,
-      title: `${hb.name} ${hb.hanja}`,
-      sub: pv ? `${pv.hanja} ${pv.name}` : '',
+      title: hb.name,
+      sub: pv ? pv.name : '',
       desc: hb.desc,
     });
   }

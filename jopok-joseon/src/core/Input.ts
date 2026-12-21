@@ -23,6 +23,9 @@ export class Input {
   /** 포인터 락 미지원·거부 시 드래그로 시점 조작 */
   dragLook = false;
   sensitivity = 0.0022;
+  invertY = false;
+  /** 자동 이동이 누르는 가상 키 (매 프레임 새로 채움) */
+  readonly virtual = new Set<string>();
   private guardInstalled = false;
 
   constructor(private canvas: HTMLCanvasElement) {
@@ -108,7 +111,7 @@ export class Input {
   };
 
   private onMouseMove = (e: MouseEvent): void => {
-    if (this.locked || (this.dragLook && this.dragging)) {
+    if (this.locked || this.dragging) {
       this.dx += e.movementX;
       this.dy += e.movementY;
     }
@@ -130,7 +133,7 @@ export class Input {
   }
 
   down(code: string): boolean {
-    return this.enabled && this.keys.has(code);
+    return this.enabled && (this.keys.has(code) || this.virtual.has(code));
   }
   pressed(code: string): boolean {
     return this.enabled && this.pressedSet.has(code);
@@ -158,7 +161,7 @@ export class Input {
   }
   /** 이번 프레임 마우스 이동량 (rad 단위로 환산하지 않은 px) */
   mouseDelta(): { x: number; y: number } {
-    return { x: this.dx, y: this.dy };
+    return { x: this.dx, y: this.invertY ? -this.dy : this.dy };
   }
   wheel(): number {
     return this.enabled ? this.wheelAcc : 0;

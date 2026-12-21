@@ -98,8 +98,17 @@ export class AudioSynth {
     if (ctx.state === 'suspended') void ctx.resume();
   }
 
+  /** 설정 메뉴의 음량 (일시정지 감쇠와 곱해짐) */
+  private userVolume = 1;
+  private duckVolume = 1;
+  setUserVolume(v: number): void {
+    this.userVolume = clamp(v, 0, 1);
+    this.setMasterVolume(this.duckVolume);
+  }
+
   setMasterVolume(v: number): void {
-    this.volume = clamp(v, 0, 1);
+    this.duckVolume = clamp(v, 0, 1);
+    this.volume = this.duckVolume * this.userVolume;
     if (this.ctx && this.master) {
       this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.05);
     }
@@ -306,7 +315,7 @@ export class AudioSynth {
       this.partial(v, lpf, t, f, amp * 0.5, 0.008, d);
       this.partial(v, lpf, t, f + det, amp * 0.5, 0.008, d * 0.95);
     }
-    // 당목(撞木) 타격음: 부드러운 저음 쿵
+    // 당목 타격음: 부드러운 저음 쿵
     const th = this.osc(v, 'sine', 110, t, 0.4);
     th.frequency.exponentialRampToValueAtTime(45, t + 0.25);
     const the = this.env(v, t, 0.004, 0.5, 0.35);

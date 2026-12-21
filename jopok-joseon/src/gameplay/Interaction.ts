@@ -27,7 +27,7 @@ export function interactPrompt(ctx: GameContext, it: Interactable): Prompt {
     case 'pickup': {
       const w = ctx.data.weapons[it.ref ?? ''];
       const crime = it.crime ? ctx.data.wanted.crimes[it.crime] : undefined;
-      return { key: 'E', text: `${w?.name ?? '병기'} 줍기`, detail: crime ? `⚠ ${crime.label}` : w?.hanja };
+      return { key: 'E', text: `${w?.name ?? '병기'} 줍기`, detail: crime ? `⚠ ${crime.label}` : undefined };
     }
     case 'hide': {
       const zone = ctx.zones.hide.find((z) => z.id === it.ref);
@@ -125,7 +125,7 @@ async function openJumak(ctx: GameContext, it: Interactable): Promise<void> {
   ctx.input.exitLock();
   const choice = await ctx.hud.openModal({
     title: it.ref ?? '주막',
-    hanja: '酒幕',
+    hanja: '주막',
     body: `주모: "어서 오시오, 나그네 양반. 무얼 드릴까?"  (가진 돈 ${formatMoney(p.money)})`,
     options,
     cancelLabel: '그냥 나가기',

@@ -133,7 +133,7 @@ export class EconomySystem {
       dist: bd,
       prompt: {
         key: 'E',
-        text: `${s.name} (${s.hanja})`,
+        text: s.name,
         detail: !open ? `문 닫음 · ${s.open[0]}시~${s.open[1]}시` : refuse ? '수배 중에는 상대해 주지 않는다' : s.type === 'fence' ? '장물 팔기 · 위조 호패' : '물건 사기',
         disabled: !open || refuse,
       },
@@ -448,7 +448,7 @@ export class EconomySystem {
     const o = ctx.data.economy.outfits[id];
     return {
       dist: bd,
-      prompt: { key: 'E', text: `${o.short} 옷 벗겨 입기`, detail: this.outfits.has(id) ? '갈아입기만 한다' : o.hanja },
+      prompt: { key: 'E', text: `${o.short} 옷 벗겨 입기`, detail: this.outfits.has(id) ? '갈아입기만 한다' : o.name },
       run: () => {
         this.stripped.add(n);
         this.giveOutfit(id, false);

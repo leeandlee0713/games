@@ -628,6 +628,8 @@ html {
   bottom: 1.4rem;
   width: 13rem;
   height: 13rem;
+  pointer-events: auto;
+  cursor: zoom-in;
   filter: drop-shadow(0 0.25rem 0.6rem rgba(0, 0, 0, 0.5));
 }
 .jp-mm canvas {
@@ -4522,4 +4524,149 @@ html {
   font-style: normal;
   font-size: 0.62rem;
   color: var(--ink-soft);
+}
+
+/* ───────── 메뉴 단추·메뉴 화면 ───────── */
+.jp-menubtn {
+  position: absolute;
+  top: 0.8rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: auto;
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  padding: 0.35rem 1.1rem 0.4rem;
+  font-family: var(--f-title);
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+  color: var(--hanji);
+  background: rgba(31, 28, 24, 0.72);
+  border-radius: 0.2rem;
+  box-shadow: 0 0.15rem 0.6rem rgba(0, 0, 0, 0.35);
+}
+.jp-menubtn:hover {
+  background: var(--seal);
+}
+.jp-pause__card {
+  max-height: 92vh;
+  overflow-y: auto;
+}
+.jp-menu__body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.jp-menu__body:empty {
+  display: none;
+}
+.jp-menu__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  font-size: 0.95rem;
+}
+.jp-menu__label {
+  font-family: var(--f-title);
+  white-space: nowrap;
+}
+.jp-menu__note {
+  margin: -0.3rem 0 0.2rem;
+  font-size: 0.75rem;
+  color: rgba(31, 28, 24, 0.6);
+  text-align: right;
+}
+.jp-menu__toggle {
+  appearance: none;
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  padding: 0.2rem 0.7rem;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 0.2rem;
+  min-width: 8.5rem;
+}
+.jp-menu__toggle.is-on {
+  background: var(--ink);
+  color: var(--hanji);
+}
+.jp-menu__slider {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.jp-menu__slider input {
+  width: 8rem;
+  accent-color: var(--seal);
+}
+.jp-menu__val {
+  min-width: 3rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.jp-menu__reset {
+  align-self: flex-end;
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--seal);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+  margin-top: 0.3rem;
+}
+.jp-menu__keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 0.9rem;
+  font-size: 0.9rem;
+  align-items: center;
+}
+.jp-menu__keys kbd {
+  font-family: inherit;
+  font-weight: 600;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid rgba(31, 28, 24, 0.5);
+  border-radius: 0.2rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ───────── 자동 이동 띠 ───────── */
+.jp-autotravel {
+  position: absolute;
+  top: 3.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 39;
+  display: none;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 1rem 0.35rem 0.4rem;
+  background: rgba(239, 232, 214, 0.94);
+  color: var(--ink);
+  border-radius: 0.2rem;
+  box-shadow: 0 0.2rem 0.8rem rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.jp-autotravel.is-on {
+  display: flex;
+}
+.jp-autotravel__seal {
+  width: 1.8rem;
+  height: 1.8rem;
+  font-size: 0.95rem;
+}
+.jp-autotravel__text {
+  font-family: var(--f-title);
+  font-size: 1.05rem;
+}
+.jp-autotravel__sub {
+  font-size: 0.78rem;
+  color: rgba(31, 28, 24, 0.65);
 }

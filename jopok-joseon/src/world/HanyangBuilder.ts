@@ -404,7 +404,7 @@ export class HanyangBuilder {
     }
     // 숭례문
     const gy = this.footY(g.x, g.z, g.width, g.depth, 0);
-    const obj = this.assets.create('bldg_sungnyemun', { w: g.width, d: g.depth, archWidth: g.archWidth, archHeight: g.archHeight, baseHeight: g.baseHeight, plaque: '崇禮門', plaqueVertical: true, open: true });
+    const obj = this.assets.create('bldg_sungnyemun', { w: g.width, d: g.depth, archWidth: g.archWidth, archHeight: g.archHeight, baseHeight: g.baseHeight, plaque: '숭례문', plaqueVertical: true, open: true });
     obj.position.set(g.x, gy - 0.3, g.z);
     const ud = obj.userData as AssetUserData;
     this.addColliders(ud, obj.position, 0, true);
@@ -559,7 +559,7 @@ export class HanyangBuilder {
         case 'podocheong': {
           this.compoundWalls(c, 'wall_gwana', 2.7, 6.2);
           const [sx, sz] = this.toWorld(0, hd - 2, c);
-          this.place('bldg_samun', sx, sz, l.rot, { w: 12, d: 4, plaque: '左捕盜廳' }, { homes: false });
+          this.place('bldg_samun', sx, sz, l.rot, { w: 12, d: 4, plaque: '좌포도청' }, { homes: false });
           const [gx, gz] = this.toWorld(0, -hd + 11, c);
           this.place('bldg_gwana', gx, gz, l.rot, { w: 20, d: 10 }, { homes: false });
           const [ox, oz] = this.toWorld(hw - 10, -hd + 8, c);
@@ -589,7 +589,7 @@ export class HanyangBuilder {
         case 'hyeminseo': {
           this.compoundWalls(c, 'wall_stone', 2.2, 3.0);
           const [mx, mz] = this.toWorld(0, -hd + 9, c);
-          const ud = this.place('bldg_giwa', mx, mz, l.rot, { w: 16, d: 8, plaque: '惠民署', seed: 5 }, { homes: false });
+          const ud = this.place('bldg_giwa', mx, mz, l.rot, { w: 16, d: 8, plaque: '혜민서', seed: 5 }, { homes: false });
           const door = ud.doors?.[0];
           const [ix, iz] = door ? this.toWorld(door.x, -hd + 9 + door.z, c) : this.toWorld(0, -hd + 14, c);
           this.world.addInteractable({ kind: 'hyeminseo', x: ix, y: this.terrain.heightAt(ix, iz), z: iz, radius: 1.8, label: '혜민서 의원에게 치료 받기', enabled: true });
@@ -1012,7 +1012,7 @@ export class HanyangBuilder {
     }
 
     // 3) 시전 간판과 길가 초롱 (운종가·남대문로)
-    const signs = ['布', '米', '酒', '藥', '紙', '鹽', '魚', '履', '笠', '綿', '絲', '錦', '油', '飯', '茶', '鐵', '器', '書'];
+    const signs = ['포목', '쌀', '술', '약방', '종이', '소금', '생선', '엿', '갓', '국수', '실', '비단', '기름', '국밥', '차', '철물', '그릇', '책'];
     for (const id of ['jongno', 'namdaemunno']) {
       const r = roads.find((q) => q.id === id);
       if (!r) continue;
@@ -1243,7 +1243,7 @@ export class HanyangBuilder {
     for (const p of this.placements) {
       if (p.assetId === 'bldg_sungnyemun') {
         const g = this.map.wall.gate;
-        const obj = this.assets.create(p.assetId, { w: g.width, d: g.depth, archWidth: g.archWidth, archHeight: g.archHeight, baseHeight: g.baseHeight, plaque: '崇禮門', plaqueVertical: true, open: true });
+        const obj = this.assets.create(p.assetId, { w: g.width, d: g.depth, archWidth: g.archWidth, archHeight: g.archHeight, baseHeight: g.baseHeight, plaque: '숭례문', plaqueVertical: true, open: true });
         for (const l of (obj.userData as AssetUserData).gateLeaves ?? []) l.removeFromParent();
         obj.position.set(p.x, p.y, p.z);
         b.add(obj);

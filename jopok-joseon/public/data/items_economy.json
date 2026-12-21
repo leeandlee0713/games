@@ -2,7 +2,7 @@
  "version": 1,
  "currency": {
   "name": "상평통보",
-  "hanja": "常平通寶",
+  "hanja": "상평통보",
   "units": [
    {
     "id": "pun",
@@ -161,7 +161,7 @@
   },
   {
    "id": "smuggled_ginseng",
-   "name": "밀삼(密蔘)",
+   "name": "밀삼",
    "basePrice": 600,
    "heatIfSeen": 12,
    "note": "관동·관북 삼채단에게서 흘러나온 인삼."
@@ -185,7 +185,7 @@
   "yangban": {
    "name": "양반 복색",
    "short": "양반",
-   "hanja": "兩班",
+   "hanja": "양반",
    "asset": "chr_disguise_yangban",
    "price": 260,
    "description": "흑립에 도포. 포졸이 함부로 대하지 못하고, 통금 검문도 너그럽다. 다만 양반이 뛰거나 담을 넘으면 의심을 산다.",
@@ -204,7 +204,7 @@
   "bobusang": {
    "name": "보부상 차림",
    "short": "보부상",
-   "hanja": "褓負商",
+   "hanja": "보부상",
    "asset": "chr_disguise_bobusang",
    "price": 60,
    "description": "패랭이에 지게. 장터와 난전 사이에선 아무도 눈여겨보지 않는다.",
@@ -224,7 +224,7 @@
   "wanderer": {
    "name": "방랑객 삿갓",
    "short": "방랑객",
-   "hanja": "笠客",
+   "hanja": "입객",
    "asset": "chr_disguise_wanderer",
    "price": 40,
    "description": "큰 삿갓이 얼굴을 가린다. 얼굴을 알아보기 어렵지만 밤에는 오히려 수상하게 여긴다.",
@@ -244,7 +244,7 @@
   "pojol": {
    "name": "포졸 복색",
    "short": "포졸",
-   "hanja": "捕卒",
+   "hanja": "포졸",
    "asset": "chr_disguise_pojol",
    "price": 480,
    "description": "전립에 남색 전복, 붉은 전대. 통금에도 다닐 수 있고 관아에도 드나든다. 순라가 군호(암호)를 물으면 대답해야 한다.",
@@ -265,7 +265,7 @@
   "byeolgam": {
    "name": "별감 철릭",
    "short": "별감",
-   "hanja": "別監",
+   "hanja": "별감",
    "asset": "chr_disguise_byeolgam",
    "price": 360,
    "description": "초립에 붉은 철릭. 궁궐 뒷배를 믿고 거들먹거리는 별감 차림이라 왈자와 검계가 시비를 걸지 않고 포졸도 눈치를 본다.",
@@ -324,7 +324,7 @@
    "description": "달구지로 실어 나른 쌀 한 섬."
   },
   "smuggled_ginseng": {
-   "name": "밀삼(密蔘)",
+   "name": "밀삼",
    "price": 600,
    "contraband": true,
    "description": "관동에서 흘러나온 인삼."
@@ -418,10 +418,10 @@
    "id": "uijeon",
    "type": "clothes",
    "name": "운종가 의전",
-   "hanja": "衣廛",
+   "hanja": "의전",
    "x": -340,
    "z": -259.5,
-   "sign": "衣",
+   "sign": "의",
    "greet": "어서 오시오. 갓이며 도포며 패랭이며, 철 따라 다 갖췄소.",
    "stock": [
     "outfit:yangban",
@@ -437,10 +437,10 @@
    "id": "daejangan",
    "type": "smithy",
    "name": "운종가 대장간",
-   "hanja": "冶匠",
+   "hanja": "야장",
    "x": 262,
    "z": -259.5,
-   "sign": "鍛",
+   "sign": "단",
    "greet": "쇠 다루는 데는 이 동네서 내가 제일이오. 칼은… 아는 사람한테만 팔지.",
    "stock": [
     "weapon:club:40",
@@ -459,10 +459,10 @@
    "id": "yakbang",
    "type": "pharmacy",
    "name": "광통교 약방",
-   "hanja": "藥房",
+   "hanja": "약방",
    "x": -96,
    "z": -186,
-   "sign": "藥",
+   "sign": "약",
    "greet": "어디가 편찮으시오? 청심환이면 웬만한 건 다 낫소.",
    "stock": [
     "item:cheongsimhwan"
@@ -476,10 +476,10 @@
    "id": "jangmul",
    "type": "fence",
    "name": "피맛골 장물아비",
-   "hanja": "贓物",
+   "hanja": "장물",
    "x": -150,
    "z": -272.75,
-   "sign": "當",
+   "sign": "당",
    "greet": "쉿… 물건이 있으면 내놓고, 필요한 게 있으면 말만 하시오. 값은 묻지도 따지지도 말고.",
    "stock": [
     "item:hopae_forged",
@@ -500,10 +500,10 @@
    "id": "mapo_gaekju",
    "type": "fence",
    "name": "마포 객주 뒷방",
-   "hanja": "客主",
+   "hanja": "객주",
    "x": -352,
    "z": 380,
-   "sign": "客",
+   "sign": "객",
    "greet": "경강 바닥에서 안 도는 물건은 없소. 쌀이든 인삼이든 실어만 오시오.",
    "stock": [
     "item:hopae_forged"

@@ -31,7 +31,7 @@ export interface GameEventInstance {
 
 const TYPES: { id: string; name: string }[] = [
   { id: 'amhaeng', name: '암행어사 출두' },
-  { id: 'seokjeon', name: '석전(石戰)' },
+  { id: 'seokjeon', name: '석전' },
   { id: 'brawl', name: '유곽쟁웅 (기방 난투)' },
   { id: 'segok', name: '세곡 행렬' },
 ];
@@ -182,7 +182,7 @@ function standing(ctx: GameContext, list: NPC[]): number {
 
 class AmhaengEvent implements GameEventInstance {
   readonly id = 'amhaeng';
-  readonly hanja = '出頭';
+  readonly hanja = '출두';
   readonly tone = 'info' as const;
   title = '암행어사 출두';
   readonly center: { x: number; z: number };
@@ -243,7 +243,7 @@ class AmhaengEvent implements GameEventInstance {
       }
     }
     if (ctx.prison.jailed) ctx.prison.chaosOpen();
-    ctx.hud.showBigMessage('암행어사 출두요!', '暗行御史 出頭', '좌포도청이 발칵 뒤집혔다 — 국고와 옥사가 비었다', 3.2);
+    ctx.hud.showBigMessage('암행어사 출두요!', '암행어사 출두', '좌포도청이 발칵 뒤집혔다 — 국고와 옥사가 비었다', 3.2);
     ctx.audio.gong?.(new THREE.Vector3(this.center.x, 0, this.center.z));
   }
 
@@ -362,9 +362,9 @@ class AmhaengEvent implements GameEventInstance {
 
 class SeokjeonEvent implements GameEventInstance {
   readonly id = 'seokjeon';
-  readonly hanja = '石戰';
+  readonly hanja = '석전';
   readonly tone = 'info' as const;
-  title = '석전(石戰) — 칠패 들판';
+  title = '석전 — 칠패 들판';
   readonly center: { x: number; z: number };
   private east: NPC[] = [];
   private west: NPC[] = [];
@@ -439,7 +439,7 @@ class SeokjeonEvent implements GameEventInstance {
     ctx.input.exitLock();
     const r = await ctx.hud.openModal({
       title: '석전에 끼어들겠는가',
-      hanja: '石戰',
+      hanja: '석전',
       body: '동편은 칠패 장꾼(보부상 접장패가 뒤를 봐줌), 서편은 서강 뱃사람(마포패가 뒤를 봐줌)이다. 석전판에선 포졸도 손을 놓는다. 이긴 편에 서면 상금과 평판을 얻는다.',
       options: [
         { id: 'east', label: '동편(칠패)에 선다', detail: '흰 머리띠' },
@@ -459,7 +459,7 @@ class SeokjeonEvent implements GameEventInstance {
       ctx.player.addMoney(prize);
       const g: GangId = winner === 'east' ? 'busang' : 'mapo';
       ctx.factions.addRep(g, 10, false, '석전 승리');
-      ctx.hud.showBigMessage('석전 승리', '勝', `${name}이 이겼다 — 상금 ${formatMoney(prize)}`, 3);
+      ctx.hud.showBigMessage('석전 승리', '승', `${name}이 이겼다 — 상금 ${formatMoney(prize)}`, 3);
     } else if (this.joined && this.joined !== 'watch') {
       ctx.hud.notify(`${name}이 이겼다 — 우리 편이 졌다`, 'warn', 3);
     } else ctx.hud.notify(`석전은 ${name}의 승리로 끝났다`, 'info', 3);
@@ -476,7 +476,7 @@ class SeokjeonEvent implements GameEventInstance {
 
 class BrawlEvent implements GameEventInstance {
   readonly id = 'brawl';
-  readonly hanja = '爭雄';
+  readonly hanja = '쟁웅';
   readonly tone = 'info' as const;
   title = '유곽쟁웅 — 다방골 기방 앞 난투';
   readonly center: { x: number; z: number };
@@ -566,7 +566,7 @@ class BrawlEvent implements GameEventInstance {
 
 class SegokEvent implements GameEventInstance {
   readonly id = 'segok';
-  readonly hanja = '稅穀';
+  readonly hanja = '세곡';
   tone: 'info' | 'danger' = 'info';
   title = '세곡 행렬';
   private carts: Vehicle[] = [];

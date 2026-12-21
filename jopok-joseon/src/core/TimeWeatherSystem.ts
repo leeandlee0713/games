@@ -5,18 +5,18 @@ import { rng } from './Random';
 
 /** 12시진: 자시(23~1시)부터 */
 export const SIJIN = [
-  { hanja: '子時', name: '자시', label: '한밤' },
-  { hanja: '丑時', name: '축시', label: '깊은 밤' },
-  { hanja: '寅時', name: '인시', label: '새벽' },
-  { hanja: '卯時', name: '묘시', label: '해 뜰 녘' },
-  { hanja: '辰時', name: '진시', label: '아침' },
-  { hanja: '巳時', name: '사시', label: '늦은 아침' },
-  { hanja: '午時', name: '오시', label: '한낮' },
-  { hanja: '未時', name: '미시', label: '한낮 지나' },
-  { hanja: '申時', name: '신시', label: '오후' },
-  { hanja: '酉時', name: '유시', label: '해 질 녘' },
-  { hanja: '戌時', name: '술시', label: '저녁' },
-  { hanja: '亥時', name: '해시', label: '밤' },
+  { hanja: '자시', name: '자시', label: '한밤' },
+  { hanja: '축시', name: '축시', label: '깊은 밤' },
+  { hanja: '인시', name: '인시', label: '새벽' },
+  { hanja: '묘시', name: '묘시', label: '해 뜰 녘' },
+  { hanja: '진시', name: '진시', label: '아침' },
+  { hanja: '사시', name: '사시', label: '늦은 아침' },
+  { hanja: '오시', name: '오시', label: '한낮' },
+  { hanja: '미시', name: '미시', label: '한낮 지나' },
+  { hanja: '신시', name: '신시', label: '오후' },
+  { hanja: '유시', name: '유시', label: '해 질 녘' },
+  { hanja: '술시', name: '술시', label: '저녁' },
+  { hanja: '해시', name: '해시', label: '밤' },
 ];
 
 const DAY_NAMES = [

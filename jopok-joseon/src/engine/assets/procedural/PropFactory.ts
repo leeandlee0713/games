@@ -703,7 +703,7 @@ function pClothesline(ctx: Ctx, M: M4): PropOut {
   return { footprint: [3.7, 0.4], height: ph + 0.2, noAutoCollider: true };
 }
 
-/** 가게 깃발: 장대 + 가로 팔 + 글자 천 (params.text 또는 procedural.text, 기본 '衣') */
+/** 가게 깃발: 장대 + 가로 팔 + 글자 천 (params.text 또는 procedural.text, 기본 '의') */
 function pShopSign(ctx: Ctx, M: M4, text: string): PropOut {
   const S = ctx.std;
   const wood = WOOD();
@@ -836,7 +836,7 @@ function pTurfBanner(ctx: Ctx, M: M4, p: AssetParams, entry: AssetManifestEntry)
   const wood = WOOD_D();
   const poleH = 6.2;
   const color = hexOr(p.color, hexOr(entry.procedural.color, '#b83227'));
-  const text = typeof p.text === 'string' && p.text ? p.text : typeof entry.procedural.text === 'string' ? entry.procedural.text : '劍';
+  const text = typeof p.text === 'string' && p.text ? p.text : typeof entry.procedural.text === 'string' ? entry.procedural.text : '검';
   // 받침: 돌 두 덩이 + 쐐기
   S.boxUp(0.7, 0.32, 0.7, M, { color: pal('stone', '#9a958b'), noise: 0.1, shadeBottom: 0.3 });
   S.boxUp(0.42, 0.16, 0.42, mul(M, T(0, 0.32, 0)), { color: shade(pal('stone', '#9a958b'), 0.9), noise: 0.08 });
@@ -873,11 +873,11 @@ function pTurfBanner(ctx: Ctx, M: M4, p: AssetParams, entry: AssetManifestEntry)
   return { footprint: [0.7, 0.7], height: poleH + 0.3, noAutoCollider: true };
 }
 
-/** 세곡 조운 깃발: 수레에 꽂는 짧은 깃대 + 누런 '漕' 깃발 (원점 = 깃대 밑동) */
+/** 세곡 조운 깃발: 수레에 꽂는 짧은 깃대 + 누런 '조' 깃발 (원점 = 깃대 밑동) */
 function pSegokFlag(ctx: Ctx, M: M4, p: AssetParams): PropOut {
   const S = ctx.std;
   const poleH = 2.3;
-  const text = typeof p.text === 'string' && p.text ? p.text : '漕';
+  const text = typeof p.text === 'string' && p.text ? p.text : '조';
   S.cylinder(0.025, 0.035, poleH, 5, mul(M, T(0, poleH / 2, 0)), { color: WOOD(), shadeBottom: 0.1 }, true);
   S.cone(0.03, 0.14, 4, mul(M, T(0, poleH + 0.07, 0)), { color: '#8a8a86', noise: 0 });
   S.sphere(0.05, 5, 3, mul(M, T(0, poleH - 0.04, 0)), { color: '#a8322a', noise: 0 });
@@ -993,7 +993,7 @@ function jangseungPost(ctx: Ctx, M: M4, h: number, male: boolean, text: string):
 
 function pJangseung(ctx: Ctx, M: M4): PropOut {
   const h = 2.6;
-  for (const [sx, male, text] of [[-1, true, '天下大將軍'], [1, false, '地下女將軍']] as [number, boolean, string][]) {
+  for (const [sx, male, text] of [[-1, true, '천하대장군'], [1, false, '지하녀장군']] as [number, boolean, string][]) {
     const Mp = mul(M, T(sx * 0.85, 0, 0, 0, -sx * 0.12, 0));
     jangseungPost(ctx, Mp, male ? h : h * 0.92, male, text);
     ctx.std.dome(0.45, 6, 2, mul(Mp, T(0, -0.05, 0, 0, 0, 0, 1, 0.3, 1)), { color: '#8a8478', noise: 0.12 });
@@ -1003,7 +1003,7 @@ function pJangseung(ctx: Ctx, M: M4): PropOut {
 }
 
 function pMilestone(ctx: Ctx, M: M4, p: AssetParams): PropOut {
-  const text = typeof p.text === 'string' && p.text ? p.text : '十里';
+  const text = typeof p.text === 'string' && p.text ? p.text : '십리';
   jangseungPost(ctx, M, 1.45, true, text);
   return { footprint: [0.4, 0.4], height: 1.7 };
 }
@@ -1208,7 +1208,7 @@ const ferryFlagCache = new Map<string, THREE.MeshStandardMaterial>();
 function pFerryPost(ctx: Ctx, M: M4, p: AssetParams): PropOut {
   const S = ctx.std;
   const poleH = 5.2;
-  const text = typeof p.text === 'string' && p.text ? p.text : '渡';
+  const text = typeof p.text === 'string' && p.text ? p.text : '도';
   S.cylinder(0.3, 0.36, 0.3, 7, mul(M, T(0, 0.15, 0)), { color: pal('stone', '#9a958b'), noise: 0.1 }, true);
   S.cylinder(0.055, 0.085, poleH, 6, mul(M, T(0, poleH / 2, 0)), { color: shade(WOOD(), 0.85), shadeBottom: 0.2 }, true);
   S.cone(0.06, 0.2, 5, mul(M, T(0, poleH + 0.1, 0)), { color: '#8a8a86', noise: 0 });
@@ -1404,6 +1404,89 @@ function pTreeCamellia(ctx: Ctx, M: M4, p: AssetParams): PropOut {
   return { footprint: [0.44, 0.44], height: th + 3.3 * s };
 }
 
+/** 덤불 (잎 뭉치 몇 개, 계절색) */
+function pBush(ctx: Ctx, M: M4): PropOut {
+  const F = ctx.foliage;
+  const r = ctx.rng;
+  const hue = 0.2 + r.next() * 0.3;
+  const n = 3 + Math.floor(r.next() * 3);
+  for (let i = 0; i < n; i++) {
+    const a = r.next() * Math.PI * 2, d = r.next() * 0.55;
+    const rad = 0.45 + r.next() * 0.35;
+    F.sphere(rad, 6, 4, mul(M, T(Math.cos(a) * d, rad * 0.6, Math.sin(a) * d, 0, r.next() * 3, 0, 1, 0.75, 1)), { color: leafCol(0.7 + r.next() * 0.25, r.next(), hue), noise: 0.12, shadeBottom: 0.45 });
+  }
+  return { footprint: [1.6, 1.6], height: 1.1 };
+}
+
+/** 쓰러진 통나무 (이끼 낀) */
+function pFallenLog(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const L = 3 + r.next() * 2.5, rad = 0.22 + r.next() * 0.14;
+  S.cylinder(rad, rad * 1.1, L, 7, mul(M, T(0, rad, 0, 0, 0, Math.PI / 2)), { color: '#5d5044', noise: 0.12, shadeBottom: 0.3 });
+  for (const sx of [1, -1]) S.cylinder(rad * 0.92, rad * 0.92, 0.02, 7, mul(M, T((sx * L) / 2, rad, 0, 0, 0, Math.PI / 2)), { color: '#a08a68', noise: 0.08 });
+  // 이끼
+  for (let i = 0; i < 4; i++) S.sphere(rad * 0.55, 5, 3, mul(M, T((r.next() - 0.5) * L * 0.8, rad * 1.7, (r.next() - 0.5) * rad, 0, 0, 0, 1.6, 0.35, 1)), { color: '#5d7a3a', noise: 0.15 });
+  // 꺾인 가지
+  S.cylinder(0.05, 0.07, 0.9, 5, mul(M, T(L * 0.15, rad * 1.6, 0.1, 0.5, 0, 0.6)), { color: '#4e4238' });
+  ctx.col(M, [0, rad, 0], [L / 2, rad, rad], null, 'solid');
+  return { footprint: [L, rad * 2], height: rad * 2, noAutoCollider: true };
+}
+
+/** 들꽃 무더기 (풀 + 작은 꽃) */
+function pWildflowers(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const cols = [['#e8d24a', '#f0f0e6'], ['#c45a9a', '#e9a8c8'], ['#5a7ad0', '#e8e4f0'], ['#e07030', '#f0d040']][Math.floor(r.next() * 4)];
+  for (let i = 0; i < 9; i++) {
+    const a = r.next() * Math.PI * 2, d = r.next() * 0.9;
+    const h = 0.25 + r.next() * 0.35;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    S.cone(0.09, h, 4, mul(M, T(x, h / 2, z)), { color: '#5f8a3c', noise: 0.15 });
+    if (r.next() < 0.75) S.sphere(0.06, 5, 3, mul(M, T(x, h + 0.03, z, 0, 0, 0, 1, 0.6, 1)), { color: cols[i % 2], noise: 0.05 });
+  }
+  return { footprint: [1.8, 1.8], height: 0.6 };
+}
+
+/** 풀포기 */
+function pGrassTuft(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  const g = ['#6d8f44', '#7a9a4a', '#8a9a52'][Math.floor(r.next() * 3)];
+  for (let i = 0; i < 6; i++) {
+    const a = r.next() * Math.PI * 2, d = r.next() * 0.3;
+    const h = 0.35 + r.next() * 0.4;
+    S.cone(0.07, h, 3, mul(M, T(Math.cos(a) * d, h / 2, Math.sin(a) * d, (r.next() - 0.5) * 0.5, 0, (r.next() - 0.5) * 0.5)), { color: shade(g, 0.85 + r.next() * 0.3), noise: 0.1 });
+  }
+  return { footprint: [0.8, 0.8], height: 0.7 };
+}
+
+/** 장작더미 (쪼갠 나무를 쌓고 거적) */
+function pWoodpile(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  for (let row = 0; row < 4; row++)
+    for (let i = 0; i < 6 - row; i++) {
+      const x = (i - (5 - row) / 2) * 0.24;
+      S.cylinder(0.11, 0.11, 1.2, 6, mul(M, T(x, 0.11 + row * 0.2, 0, Math.PI / 2, 0, 0)), { color: shade('#8a6a48', 0.8 + r.next() * 0.35), noise: 0.1 });
+    }
+  S.box(1.6, 0.05, 1.4, mul(M, T(0, 0.95, 0, 0.05, 0, 0.04)), { color: '#a68a52', noise: 0.1 });
+  return { footprint: [1.6, 1.3], height: 1.0 };
+}
+
+/** 빨랫줄 대신 쓰는 소쿠리·채반 더미 */
+function pBaskets(ctx: Ctx, M: M4): PropOut {
+  const S = ctx.std;
+  const r = ctx.rng;
+  for (let i = 0; i < 3; i++) {
+    const y = i * 0.12;
+    S.cylinder(0.42 - i * 0.04, 0.3 - i * 0.03, 0.14, 10, mul(M, T((r.next() - 0.5) * 0.1, 0.07 + y, (r.next() - 0.5) * 0.1)), { color: shade('#c2a160', 0.85 + r.next() * 0.25), noise: 0.12 }, true);
+  }
+  S.cylinder(0.35, 0.3, 0.28, 8, mul(M, T(0.7, 0.14, 0.1)), { color: '#b8995a', noise: 0.12 });
+  S.sphere(0.25, 6, 4, mul(M, T(0.7, 0.3, 0.1, 0, 0, 0, 1, 0.4, 1)), { color: ['#c8402a', '#e0c050', '#7a9a4a'][Math.floor(r.next() * 3)], noise: 0.1 });
+  return { footprint: [1.4, 0.9], height: 0.5 };
+}
+
 export function buildProp(entry: AssetManifestEntry, params: AssetParams): THREE.Group {
   const kind = String(entry.procedural.kind ?? 'jar');
   const seed = num(params.seed, hashStr(entry.assetId)) >>> 0;
@@ -1442,7 +1525,7 @@ export function buildProp(entry: AssetManifestEntry, params: AssetParams): THREE
     case 'ssireum_ring': out = pSsireumRing(ctx, M); break;
     case 'clothesline': out = pClothesline(ctx, M); break;
     case 'shop_sign': {
-      const t = typeof params.text === 'string' && params.text ? params.text : typeof entry.procedural.text === 'string' ? entry.procedural.text : '衣';
+      const t = typeof params.text === 'string' && params.text ? params.text : typeof entry.procedural.text === 'string' ? entry.procedural.text : '의';
       out = pShopSign(ctx, M, t);
       break;
     }
@@ -1470,6 +1553,12 @@ export function buildProp(entry: AssetManifestEntry, params: AssetParams): THREE
     case 'tree_bamboo': out = pTreeBamboo(ctx, M, params); break;
     case 'tree_oak': out = pTreeOak(ctx, M, params); break;
     case 'tree_camellia': out = pTreeCamellia(ctx, M, params); break;
+    case 'bush': out = pBush(ctx, M); break;
+    case 'fallen_log': out = pFallenLog(ctx, M); break;
+    case 'wildflowers': out = pWildflowers(ctx, M); break;
+    case 'grass_tuft': out = pGrassTuft(ctx, M); break;
+    case 'woodpile': out = pWoodpile(ctx, M); break;
+    case 'baskets': out = pBaskets(ctx, M); break;
     default: out = pJar(ctx, M); break;
   }
   const he = entry.transform?.colliderHalfExtents;

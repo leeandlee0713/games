@@ -160,7 +160,7 @@ export class PrisonSystem {
       Object.keys(items).length ? '장물' : '',
       outfit ? ctx.data.economy.outfits[outfit].short + ' 옷' : '',
     ].filter(Boolean).join(' · ');
-    ctx.hud.showBigMessage('하옥(下獄)', '下獄', `좌포도청 옥사에 갇혔다 · 형기 ${this.hoursLeft}시간${seizedTxt ? ` · 압수: ${seizedTxt}` : ''}`, 4.5);
+    ctx.hud.showBigMessage('하옥', '하옥', `좌포도청 옥사에 갇혔다 · 형기 ${this.hoursLeft}시간${seizedTxt ? ` · 압수: ${seizedTxt}` : ''}`, 4.5);
     setTimeout(() => ctx.hud.notify('창살 앞에서 [E] 창살 뜯기 · 옥문 앞에서 [E] 옥졸 부르기 · 안쪽에서 [E] 형기 채우기', 'info', 6), 4600);
   }
 
@@ -263,7 +263,7 @@ export class PrisonSystem {
     ctx.input.exitLock();
     const res = await ctx.hud.openTimingGame({
       title: '창살 뜯기',
-      hanja: '破欄',
+      hanja: '파란',
       body: '썩은 살창 밑동을 흔든다. 막대가 금빛 자리에 오면 힘을 준다. 옥졸이 돌아오면 멈춰야 한다.',
       successes: cfg.barSuccesses,
       maxFails: 2,
@@ -320,7 +320,7 @@ export class PrisonSystem {
     const bribe = Math.max(60, Math.round(this.hoursLeft * 25));
     const choice = await ctx.hud.openModal({
       title: '옥졸',
-      hanja: '獄卒',
+      hanja: '옥졸',
       body: '옥졸이 살창 너머로 눈을 부라린다. "뭐냐?"',
       options: [
         { id: 'sick', label: '꾀병을 부린다', detail: '배를 움켜쥐고 쓰러지는 척 — 옥문을 열면 덮친다' },
@@ -351,7 +351,7 @@ export class PrisonSystem {
       this.gameOpen = true;
       const res = await ctx.hud.openTimingGame({
         title: '옥졸 덮치기',
-        hanja: '襲',
+        hanja: '습',
         body: '옥문이 열리는 순간이다. 옥졸이 고개를 숙일 때를 맞춰 덮친다.',
         successes: 2,
         maxFails: 1,
@@ -387,7 +387,7 @@ export class PrisonSystem {
     ctx.input.exitLock();
     const ok = await ctx.hud.openModal({
       title: '형기 채우기',
-      hanja: '服役',
+      hanja: '복역',
       body: `거적 위에 누워 형기를 채운다. 남은 ${Math.ceil(this.hoursLeft)}시간이 지나면 ${this.beating}을 맞고 풀려난다.`,
       options: [{ id: 'yes', label: '눈을 붙인다' }],
       cancelLabel: '아직 아니다',
@@ -429,7 +429,7 @@ export class PrisonSystem {
     const r = ctx.data.map.spawns.release;
     p.teleport(r[0], r[1]);
     p.actor.yaw = r[2] ?? 0;
-    ctx.hud.showBigMessage('방면(放免)', '放免', `${this.beating}을 맞고 풀려났다 · 압수된 엽전과 장물은 돌려받지 못했다`, 4);
+    ctx.hud.showBigMessage('방면', '방면', `${this.beating}을 맞고 풀려났다 · 압수된 엽전과 장물은 돌려받지 못했다`, 4);
     ctx.audio.stamp();
     ctx.bus.emit('player:respawn', { reason: 'release' });
     this.relieveJailer();
@@ -445,7 +445,7 @@ export class PrisonSystem {
     if (this.quietEscape) {
       ctx.hud.notify('옥사를 빠져나왔다 — 압수품 궤짝은 옥사 서쪽에 있다', 'info', 4);
     } else {
-      ctx.hud.showBigMessage('파옥(破獄)', '破獄', '옥사를 깨고 달아났다 — 포도청이 뒤집혔다', 3);
+      ctx.hud.showBigMessage('파옥', '파옥', '옥사를 깨고 달아났다 — 포도청이 뒤집혔다', 3);
       ctx.audio.whistle(p.actor.pos);
       ctx.wanted.reportCrime('jailbreak', p.actor.pos.clone());
     }

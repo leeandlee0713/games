@@ -164,7 +164,7 @@ export class PlayerController {
       this.ammo[id] = Math.min(w.ranged.ammoMax, (this.ammo[id] ?? 0) + add);
     }
     if (announce) {
-      this.ctx.hud.notify(`${w.name}${w.hanja ? ` (${w.hanja})` : ''}${isNew ? '을(를) 손에 넣었다' : ' — 탄약을 챙겼다'}`, 'info', 2.6);
+      this.ctx.hud.notify(`${w.name}${isNew ? '을(를) 손에 넣었다' : ' — 탄약을 챙겼다'}`, 'info', 2.6);
       this.ctx.audio.uiConfirm();
     }
     if (isNew && w.slot > 0) this.selectSlot(w.slot);
@@ -415,7 +415,7 @@ export class PlayerController {
   private onDied(): void {
     if (this.deathT >= 0) return;
     this.deathT = 3.5;
-    this.ctx.hud.showBigMessage('쓰러졌다', '昏絶', '정신이 아득해진다…', 3.2);
+    this.ctx.hud.showBigMessage('쓰러졌다', '혼절', '정신이 아득해진다…', 3.2);
     this.ctx.stats.deaths = (this.ctx.stats.deaths ?? 0) + 1;
   }
 
@@ -438,7 +438,7 @@ export class PlayerController {
     this.teleport(s[0], s[1]);
     a.yaw = s[2] ?? 0;
     ctx.npcs.releaseChase(true);
-    ctx.hud.showBigMessage('혜민서(惠民署)', '惠民署', `의원이 목숨을 건졌다 · 약값 ${fee}푼`, 3.5);
+    ctx.hud.showBigMessage('혜민서', '혜민서', `의원이 목숨을 건졌다 · 약값 ${fee}푼`, 3.5);
     ctx.bus.emit('player:respawn', { reason: 'death' });
   }
 
@@ -472,7 +472,20 @@ export class PlayerController {
 
     // 카메라 입력
     const md = inp.mouseDelta();
-    if (!ctx.hud.wheel.isOpen && !ctx.hud.modalOpen && !ctx.hud.mapOpen) ctx.camera.look(md.x, md.y, inp.sensitivity);
+    // 시점 전환: 휠 클릭 = 마우스 시점 켜기/끄기, V = 1인칭/3인칭
+    if (inp.btnPressed(1) && !ctx.hud.modalOpen && !ctx.hud.mapOpen) {
+      ctx.camera.freeLook = !ctx.camera.freeLook;
+      ctx.engineRelock?.();
+      ctx.hud.hint(ctx.camera.freeLook ? '마우스 시점 — 마우스로 둘러보기 (휠 클릭: 이동 방향 따라가기)' : '이동 방향 따라가기 시점 (휠 클릭: 마우스 시점)', 2.2);
+      ctx.settings?.save();
+    }
+    if (inp.pressed('KeyV') && !ctx.hud.modalOpen && !ctx.hud.mapOpen) {
+      ctx.camera.firstPerson = !ctx.camera.firstPerson;
+      ctx.engineRelock?.();
+      ctx.hud.hint(ctx.camera.firstPerson ? '1인칭 시점 (V: 3인칭)' : '3인칭 시점 (V: 1인칭)', 1.8);
+      ctx.settings?.save();
+    }
+    if (!ctx.hud.wheel.isOpen && !ctx.hud.modalOpen && !ctx.hud.mapOpen && (ctx.camera.mouseControlled || this.aiming || this.lockTarget)) ctx.camera.look(md.x, md.y, inp.sensitivity);
     else if (ctx.hud.wheel.isOpen) ctx.hud.wheel.pointer(md.x, md.y);
     const wheel = inp.wheel();
     if (wheel !== 0 && !this.aiming && !ctx.hud.wheel.isOpen) {
@@ -659,7 +672,7 @@ export class PlayerController {
     this.speedNow = Math.hypot(this.hVel.x, this.hVel.z);
 
     // 방향
-    const faceCam = this.aiming || this.drawing || (this.lockTarget === null && a.blocking);
+    const faceCam = this.aiming || this.drawing || (this.lockTarget === null && a.blocking) || ctx.camera.firstPerson;
     if (this.lockTarget && !this.lockTarget.dead && !this.lockTarget.isDowned(now)) {
       a.yaw = dampAngle(a.yaw, yawTo(a.pos.x, a.pos.z, this.lockTarget.pos.x, this.lockTarget.pos.z), 14, dt);
     } else if (faceCam) {
@@ -782,7 +795,7 @@ export class PlayerController {
     if (this.rollBuffer > 0 || ctx.input.down('KeyC') || ctx.input.down('ControlLeft')) {
       dmg *= 1 - ROLL_REDUCTION;
       a.rig?.play('roll', { duration: 0.55 });
-      ctx.hud.hint('낙법(落法)! 충격을 흘려보냈다', 1.4);
+      ctx.hud.hint('낙법! 충격을 흘려보냈다', 1.4);
       ctx.stats.rolls = (ctx.stats.rolls ?? 0) + 1;
       a.forward(_fwd);
       this.hVel.copy(_fwd).multiplyScalar(5);
@@ -1245,7 +1258,7 @@ export class PlayerController {
         if (b !== a && !b.dead && !b.isDowned(ctx.now) && b.kind === 'npc' && !wrestle) wrestle = b;
       });
     }
-    this.prompt = this.nearInteract ? interactPrompt(ctx, this.nearInteract) : vPrompt ? vPrompt : wrestle ? { key: 'E', text: '씨름 메치기 (角抵)' } : null;
+    this.prompt = this.nearInteract ? interactPrompt(ctx, this.nearInteract) : vPrompt ? vPrompt : wrestle ? { key: 'E', text: '씨름 메치기' } : null;
     if (!ctx.input.pressed('KeyE') || ctx.hud.modalOpen || ctx.hud.minigameOpen || this.busy) return;
     if (this.nearInteract) {
       handleInteract(ctx, this.nearInteract);

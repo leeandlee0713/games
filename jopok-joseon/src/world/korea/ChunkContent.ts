@@ -191,11 +191,16 @@ export function buildChunkContent(geo: KoreaGeo, p: Placer, ci: number, cj: numb
         const fx = hx + Math.sin(yaw) * 7, fz = hz + Math.cos(yaw) * 7;
         info.points.push({ x: fx, z: fz, tag: 'village' });
         if (giwa) p.place('prop_jangdok', hx + Math.cos(yaw) * 6, hz - Math.sin(yaw) * 6, yaw);
+        // 집 둘레 살림살이
+        if (r2() < 0.55) p.place('prop_woodpile', hx - Math.cos(yaw) * 5.5 - Math.sin(yaw) * 3, hz + Math.sin(yaw) * 5.5 - Math.cos(yaw) * 3, yaw + Math.PI / 2);
+        if (r2() < 0.5) p.instance('prop_baskets', fx + Math.cos(yaw) * 2.5, fz - Math.sin(yaw) * 2.5, r2() * 6, 1, false);
+        for (let b = 0; b < 2; b++) if (r2() < 0.6) p.instance(r2() < 0.6 ? 'prop_bush' : 'prop_wildflowers', hx + (r2() - 0.5) * 16, hz + (r2() - 0.5) * 16, r2() * 6, 0.8 + r2() * 0.4, false);
         else if (r2() < 0.6) p.place(jeju ? 'prop_jangdok' : 'prop_haystack', hx - Math.cos(yaw) * 6.5, hz + Math.sin(yaw) * 6.5, yaw);
         if (jeju && r2() < 0.7) p.wallLine('wall_basalt', fx - Math.cos(yaw) * 6, fz + Math.sin(yaw) * 6, fx - Math.cos(yaw) * 2, fz + Math.sin(yaw) * 2, 1.2);
         if (!jeju && r2() < 0.35) p.wallLine('wall_sari', fx - Math.cos(yaw) * 6, fz + Math.sin(yaw) * 6, fx - Math.cos(yaw) * 1.8, fz + Math.sin(yaw) * 1.8, 1.4);
       }
       if (jeju) p.place('prop_dolhareubang', v.x - 9, v.z + 6, r2() * 6, {}, { collide: false });
+      else if (r2() < 0.45) p.place('prop_seonangdang', v.x - v.r * 0.7, v.z + v.r * 0.5, r2() * 6, {}, { collide: false });
       else {
         // 마을 어귀 장승 (길 쪽)
         const road = geo.nearestRoad(v.x, v.z, 600);
@@ -228,7 +233,18 @@ export function buildChunkContent(geo: KoreaGeo, p: Placer, ci: number, cj: numb
         continue;
       }
       const prob = 0.04 + forest * 0.62;
-      if (r > prob) continue;
+      if (r > prob) {
+        // 나무가 없는 자리: 풀포기·들꽃·덤불, 숲 바닥엔 쓰러진 통나무
+        const g = rnd();
+        if (slope > 0.6 || !freeOfRoad(x, z, 4) || geo.nearestRiver(x, z, 4)) continue;
+        if (avoid.some((a) => Math.hypot(a.x - x, a.z - z) < a.r)) continue;
+        if (geo.hubAt(x, z, 1.1)) continue;
+        if (forest > 0.4 && g < 0.05) p.instance('prop_fallen_log', x, z, rnd() * 6, 0.9 + rnd() * 0.3, false);
+        else if (g < 0.1 + forest * 0.18) p.instance('prop_bush', x, z, rnd() * 6, 0.7 + rnd() * 0.6, false);
+        else if (!jeju && g < 0.32 + forest * 0.1) p.instance('prop_grass_tuft', x, z, rnd() * 6, 1.1 + rnd() * 0.9, false);
+        else if (g < 0.4 + (1 - forest) * 0.05 && h < 60) p.instance('prop_wildflowers', x, z, rnd() * 6, 0.9 + rnd() * 0.6, false);
+        continue;
+      }
       if (!freeOfRoad(x, z, 9)) continue;
       const rv = geo.nearestRiver(x, z, 8);
       if (rv) continue;
@@ -239,6 +255,15 @@ export function buildChunkContent(geo: KoreaGeo, p: Placer, ci: number, cj: numb
       if (jeju) id = q < 0.35 ? 'tree_camellia' : q < 0.55 ? 'tree_bamboo' : 'tree_pine';
       else id = q < 0.12 * southK ? 'tree_bamboo' : q < 0.6 - southK * 0.05 ? 'tree_pine' : h < 15 && rnd() < 0.3 ? 'tree_willow' : 'tree_oak';
       p.instance(id, x, z, rnd() * 6, 0.8 + rnd() * 0.55, true);
+      // 나무 밑 덤불·풀·통나무 (숲이 짙을수록 많이)
+      for (let k = 0; k < 3; k++) {
+        if (rnd() > 0.75) continue;
+        const a = rnd() * Math.PI * 2, d = 1.8 + rnd() * 4;
+        const u = rnd();
+        const kind = forest > 0.5 && u < 0.06 ? 'prop_fallen_log' : u < 0.5 ? 'prop_bush' : jeju ? 'prop_bush' : u < 0.88 ? 'prop_grass_tuft' : 'prop_wildflowers';
+        const sc = kind === 'prop_bush' ? 0.9 + rnd() * 0.8 : kind === 'prop_grass_tuft' ? 1.2 + rnd() * 0.9 : 0.9 + rnd() * 0.4;
+        p.instance(kind, x + Math.cos(a) * d, z + Math.sin(a) * d, rnd() * 6, sc, false);
+      }
     }
   }
   // 들판 사람 자리

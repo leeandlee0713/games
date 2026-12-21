@@ -1,17 +1,23 @@
 import * as THREE from 'three';
 import type { PhysicsWorld } from './PhysicsWorld';
 import { G } from './PhysicsWorld';
-import { clamp, damp, dampAngle, lerp } from '../core/MathUtil';
+import { angleDiff, clamp, damp, dampAngle, lerp } from '../core/MathUtil';
 
 /** 3인칭 궤도 카메라: 스프링 암 충돌 줌인, 휠 거리, 어깨 너머 조준, 락온, 흔들림 */
 export class CameraRig {
   yaw = Math.PI; // 북쪽(-z)을 바라보며 시작
   pitch = -0.18;
-  distance = 4.6;
-  minDist = 2.2;
-  maxDist = 9;
+  distance = 6.4;
+  minDist = 2.5;
+  maxDist = 14;
   aimBlend = 0;
-  currentDist = 4.6;
+  currentDist = 6.4;
+  /** 마우스 시점 (휠 클릭으로 켜고 끔). 꺼져 있으면 이동 방향을 따라 카메라가 돎 */
+  freeLook = false;
+  /** 1인칭 */
+  firstPerson = false;
+  private followHeading = 0;
+  private followAmount = 0;
   private pivot = new THREE.Vector3();
   private shake = 0;
   private shakeT = 0;
@@ -30,10 +36,21 @@ export class CameraRig {
     this.fovKick = Math.max(this.fovKick, amount);
   }
 
+  /** 이동 방향 따라가기 입력 (매 프레임): heading = 진행 방향, amount 0~1 = 얼마나 따라갈지 */
+  follow(heading: number, amount: number): void {
+    this.followHeading = heading;
+    this.followAmount = amount;
+  }
+
+  /** 마우스로 직접 돌리는 중인지 (1인칭·조준은 늘 마우스) */
+  get mouseControlled(): boolean {
+    return this.freeLook || this.firstPerson || this.aimBlend > 0.3;
+  }
+
   look(dx: number, dy: number, sens: number): void {
     const s = sens * (1 - this.aimBlend * 0.45);
     this.yaw -= dx * s;
-    this.pitch = clamp(this.pitch - dy * s, -1.25, 0.85);
+    this.pitch = clamp(this.pitch - dy * s, this.firstPerson ? -1.4 : -1.25, this.firstPerson ? 1.35 : 0.85);
   }
 
   zoom(steps: number): void {
@@ -54,6 +71,38 @@ export class CameraRig {
       const dist = Math.hypot(lockTarget.x - target.x, lockTarget.z - target.z);
       const wantPitch = clamp(-0.12 - Math.atan2(target.y - lockTarget.y, Math.max(2, dist)) * 0.5, -0.6, 0.3);
       this.pitch = damp(this.pitch, wantPitch, 4, dt);
+    }
+    // GTA 식 자동 시점: 마우스 시점이 꺼져 있으면 진행 방향 뒤로 천천히 돌아감
+    if (!lockTarget && !this.mouseControlled && this.followAmount > 0.01) {
+      // 천천히 따라 돎: 차이에 비례하되 초당 0.9rad 를 넘지 않음 (옆걸음으로 맴돌지 않게)
+      const diff = angleDiff(this.yaw, this.followHeading);
+      const step = clamp(diff * 1.6 * this.followAmount, -0.9 * this.followAmount, 0.9 * this.followAmount) * dt;
+      this.yaw += step;
+      this.pitch = damp(this.pitch, -0.2, 1.2 * this.followAmount, dt);
+    }
+    if (this.firstPerson) {
+      // 1인칭: 눈높이에서 바로 봄
+      const eye = (crouch ? 0.62 : 0.93) * height;
+      const cp1 = Math.cos(this.pitch), sp1 = Math.sin(this.pitch);
+      this.forward.set(Math.sin(this.yaw) * cp1, sp1, Math.cos(this.yaw) * cp1);
+      this.right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+      this.pivot.set(target.x, target.y + eye, target.z);
+      this.cam.position.set(target.x + Math.sin(this.yaw) * 0.18, target.y + eye, target.z + Math.cos(this.yaw) * 0.18);
+      this.currentDist = 0;
+      if (this.shake > 0.001) {
+        this.shakeT += dt * 38;
+        const a = this.shake * this.shake * 0.05;
+        this.cam.position.y += Math.sin(this.shakeT * 1.7) * a;
+        this.shake = Math.max(0, this.shake - dt * 2.4);
+      }
+      this.tmp.copy(this.cam.position).addScaledVector(this.forward, 20);
+      this.cam.lookAt(this.tmp);
+      const fov1 = lerp(70, 52, this.aimBlend) + Math.max(0, (this.fovKick = Math.max(0, this.fovKick - dt * 8)));
+      if (Math.abs(this.cam.fov - fov1) > 0.05) {
+        this.cam.fov = fov1;
+        this.cam.updateProjectionMatrix();
+      }
+      return;
     }
     const pivotH = (crouch ? 0.72 : 0.86) * height + 0.25;
     this.pivot.set(target.x, damp(this.pivot.y || target.y + pivotH, target.y + pivotH, 14, dt), target.z);

@@ -7,10 +7,10 @@ import { rng } from '../core/Random';
 import type { Actor } from './Actor';
 import type { InteractOffer } from './PlayerController';
 
-/** 밤 군호(軍號) 짝 — 묻는 말과 답하는 말 */
+/** 밤 군호 짝 — 묻는 말과 답하는 말 */
 const GUNHO: [string, string][] = [
-  ['산(山)', '천(川)'], ['송(松)', '죽(竹)'], ['청(靑)', '홍(紅)'], ['용(龍)', '호(虎)'],
-  ['매(梅)', '란(蘭)'], ['금(金)', '석(石)'], ['일(日)', '월(月)'], ['풍(風)', '운(雲)'],
+  ['산', '천'], ['송', '죽'], ['청', '홍'], ['용', '호'],
+  ['매', '란'], ['금', '석'], ['일', '월'], ['풍', '운'],
 ];
 
 /**
@@ -133,13 +133,13 @@ export class DisguiseSystem {
     ctx.input.exitLock();
     const choice = await ctx.hud.openModal({
       title: '옷 갈아입기',
-      hanja: '更衣',
+      hanja: '경의',
       body: this.worn ? `지금 ${this.def!.name}을(를) 입고 있다. 관헌 눈앞에서 갈아입으면 들통난다.` : '지금 평복 차림이다. 관헌 눈앞에서 갈아입으면 들통난다.',
       options: [
         { id: 'plain', label: '평복 (무명 왈패)', detail: '본래 차림', disabled: this.worn === null },
         ...owned.map((id) => {
           const o = ctx.data.economy.outfits[id];
-          return { id, label: `${o.name} (${o.hanja})`, detail: o.description, disabled: this.worn === id };
+          return { id, label: o.name, detail: o.description, disabled: this.worn === id };
         }),
       ],
       cancelLabel: '그만두기',
@@ -346,7 +346,7 @@ export class DisguiseSystem {
     ctx.simScale = 0.05;
     const choice = await ctx.hud.openModal({
       title: '순라의 군호 문답',
-      hanja: '軍號',
+      hanja: '군호',
       body: `순라군이 초롱을 들이대며 묻는다: "군호! ${q}!"${hasNote ? `  (쪽지에 적힌 오늘 밤 답: ${a})` : ''}`,
       options: opts.map((o) => ({ id: o, label: `"${o}!"` })),
       cancelLabel: '얼버무린다',
@@ -431,7 +431,7 @@ export class DisguiseSystem {
     ctx.bus.emit('bark', { actorId: by.id, text: curfew ? '이 밤중에 어딜 쏘다니느냐!' : '꼼짝 마라!', duration: 2 });
     const res = await ctx.hud.openBribe({
       title: curfew ? '통금 검문' : '포교와의 흥정',
-      hanja: curfew ? '巡邏' : '賂物',
+      hanja: curfew ? '순라' : '뇌물',
       body: curfew
         ? `순라군: "인정이 지났는데 웬 놈이냐? 호패를 보자."`
         : `포교: "네 죄를 알렷다! …허나 사정이 딱하다면 들어나 보마."`,

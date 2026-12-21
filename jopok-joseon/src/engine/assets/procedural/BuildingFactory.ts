@@ -299,7 +299,7 @@ export function jumakBanner(ctx: Ctx, M: THREE.Matrix4, x: number, z: number, po
   const wood = pal('wood', '#6b4a2b');
   S.cylinder(0.055, 0.08, poleH, 6, mul(M, T(x, poleH / 2, z)), { color: shade(wood, 0.9), shadeBottom: 0.2 }, true);
   beam(S, M, [x + 0.05, poleH - 0.18, z], [x - 1.05, poleH - 0.1, z], 0.06, 0.06, shade(wood, 0.8));
-  const mat = bannerMaterial('酒');
+  const mat = bannerMaterial('주');
   const aspect = (mat.userData.aspect as number) || 0.45;
   const bw = 0.78;
   const bh = Math.min(2.2, bw / aspect);
@@ -978,7 +978,7 @@ function bGwana(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
     for (let k = 0; k < 3; k++) paperPanel(ctx, M, x0 + 0.15 + lw * (k + 0.5), L.floorY + 0.3, L.coreFront, lw - 0.06, doorH, 0, '#5a2a1e');
   }
   sideAndBackWindows(ctx, M, L, L.floorY + 1.2, 1.0, 0.8, 2);
-  // 계단 양옆 등주(燈柱) 두 개
+  // 계단 양옆 등주 두 개
   const zl = d / 2 + 0.5;
   for (const sx of [1, -1]) {
     const x = sx * 2.4;
@@ -1231,7 +1231,7 @@ function bJumak(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
   const yU = fm.yAt(1 - lz / Lm.roof.ez, lx, lz) - fm.th - 0.02;
   chorong(ctx, Mm, lx, Math.min(yU, 2.0), lz, { body: '#f0d39a', cap: '#3a2c1c' });
 
-  // 酒 깃발
+  // 주 깃발
   jumakBanner(ctx, M, w / 2 - 0.5, d / 2 - 0.5, 5.4);
   plaqueIf(ctx, Mm, p, Lm.wallTop - 0.45, Lm.hz + 0.14);
   return { footprint: [w, d], eave, ridge: 3.5 + dE };
@@ -1447,7 +1447,7 @@ function bJonggak(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
   ctx.metal.torus(0.12, 0.03, 4, 8, mul(M, T(0, yTopBell + 0.12, 0)), { color: '#3a3a38' });
 
   roof(ctx, M, rs);
-  plaque(ctx, M, 0, wallTop - 0.69 - 0.42, hz + 0.18, '鐘閣', false, 0.62);
+  plaque(ctx, M, 0, wallTop - 0.69 - 0.42, hz + 0.18, '종각', false, 0.62);
   return { footprint: [w, d], eave, ridge };
 }
 
@@ -1744,7 +1744,7 @@ function bSungnyemun(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
   ctx.col(M, [0, (ub + upEave - 0.1) / 2, 0], [uhx, (upEave - 0.1 - ub) / 2, uhz], null, 'solid');
   roof(ctx, M, ur);
   const plaqueY = (ub + upWallTop - 0.72) / 2;
-  plaque(ctx, M, 0, plaqueY, uhz + 0.08, '崇禮門', true, 0.85);
+  plaque(ctx, M, 0, plaqueY, uhz + 0.08, '숭례문', true, 0.85);
 
   // ── 성문짝 (홍예 안, z = 0 평면)
   const hingeX = ar - 0.35;
@@ -1950,7 +1950,7 @@ function bEupseongGate(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
     ctx.col(M, [0, railY + 0.33, sz * phz], [phx, 0.33, 0.06], null, 'solid');
   }
   roof(ctx, M, rs);
-  plaque(ctx, M, 0, wallTop - 0.75, phz + 0.2, plaqueText(p, '南門'), false, 0.55);
+  plaque(ctx, M, 0, wallTop - 0.75, phz + 0.2, plaqueText(p, '남문'), false, 0.55);
   ctx.door(M, 0, D / 2 + 1.0, 0, 'gate');
   ctx.door(M, 0, -D / 2 - 1.0, Math.PI, 'gate');
   return { footprint: [W, D], eave, ridge: eave + 2.0 + 0.42 };
@@ -1988,7 +1988,7 @@ function bGamyeong(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
     chorong(ctx, M, x, 2.2, zl + 0.4);
     ctx.col(M, [x, 1.15, zl], [0.2, 1.15, 0.2], null, 'solid');
   }
-  plaque(ctx, M, 0, L.wallTop - 1.15, L.hz + 0.22, plaqueText(p, '宣化堂'), false, 0.65);
+  plaque(ctx, M, 0, L.wallTop - 1.15, L.hz + 0.22, plaqueText(p, '선화당'), false, 0.65);
   return { footprint: [w, d], eave, ridge };
 }
 
@@ -2074,7 +2074,7 @@ function bJochang(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
     steps(ctx, M, xc, d / 2, 2.6, 0.3, pal('stone', '#9a958b'));
     ctx.door(M, xc, d / 2 + 0.6, 0, 'house');
   }
-  if (!(typeof p.plaque === 'string' && p.plaque)) plaque(ctx, M, 0, dims.eave - 0.35, coreFront + 0.12, plaqueText(p, '漕倉'), false, 0.5);
+  if (!(typeof p.plaque === 'string' && p.plaque)) plaque(ctx, M, 0, dims.eave - 0.35, coreFront + 0.12, plaqueText(p, '조창'), false, 0.5);
   return dims;
 }
 
@@ -2252,7 +2252,7 @@ function bQingShop(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
   }
   ts.flush(S, M, 0.03);
   // 붉은 간판 천 (차양 기둥에 세로로)
-  const text = typeof p.text === 'string' && p.text ? p.text : '綢緞';
+  const text = typeof p.text === 'string' && p.text ? p.text : '주단';
   const mat = redSignMaterial(text);
   const aspect = (mat.userData.aspect as number) || 0.5;
   const sw = 0.5, sh = Math.min(1.6, sw / aspect);
@@ -2338,7 +2338,7 @@ function bTongunjeong(ctx: Ctx, p: AssetParams, M: THREE.Matrix4): Dims {
   const pw = Math.min(W - 2.4, num(p.pavilionW, 8));
   const pd = Math.min(D - 2.4, num(p.pavilionD, 6));
   const Mp = mul(M, T(0, BH, -0.3));
-  const pp: AssetParams = { w: pw, d: pd, h: num(p.h, 3.4), plaque: plaqueText(p, '統軍亭') };
+  const pp: AssetParams = { w: pw, d: pd, h: num(p.h, 3.4), plaque: plaqueText(p, '통군정') };
   const dims = bPavilion(ctx, pp, Mp);
   const run = (Math.max(1, Math.ceil(BH / 0.18) - 1)) * 0.3 + 0.15;
   return { footprint: [W, D + 2 * run], eave: BH + dims.eave, ridge: BH + dims.ridge };

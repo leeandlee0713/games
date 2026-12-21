@@ -75,4 +75,10 @@ export interface GameContext {
   stats: Record<string, number>;
   /** M4 팔도 (데이터를 못 읽으면 없음) */
   region?: import('../gameplay/RegionSystem').RegionSystem;
+  /** 플레이 설정 (시점·감도·소리) */
+  settings?: import('./Settings').Settings;
+  /** 시점 모드에 맞게 포인터 잠금 다시 맞추기 */
+  engineRelock?: () => void;
+  /** 지도에서 고른 곳으로 자동 이동 */
+  autoTravel?: import('../gameplay/AutoTravel').AutoTravel;
 }

@@ -5,7 +5,7 @@
   {
    "id": "kaesong",
    "name": "개성부",
-   "hanja": "開城府",
+   "hanja": "개성부",
    "zone": "gaeseong_pyeongyang",
    "provinceId": "gyeonggi",
    "lat": 37.972,
@@ -19,7 +19,7 @@
      "z": 150,
      "rot": 0,
      "name": "남대문",
-     "hanja": "南大門"
+     "hanja": "남대문"
     },
     {
      "t": "street",
@@ -170,7 +170,7 @@
   {
    "id": "pyeongyang",
    "name": "평양부",
-   "hanja": "平壤府",
+   "hanja": "평양부",
    "zone": "gaeseong_pyeongyang",
    "provinceId": "pyeongan",
    "lat": 39.025,
@@ -187,17 +187,17 @@
       {
        "side": "E",
        "name": "대동문",
-       "hanja": "大同門"
+       "hanja": "대동문"
       },
       {
        "side": "W",
        "name": "보통문",
-       "hanja": "普通門"
+       "hanja": "보통문"
       },
       {
        "side": "N",
        "name": "칠성문",
-       "hanja": "七星門"
+       "hanja": "칠성문"
       }
      ]
     },
@@ -217,7 +217,7 @@
      "rot": -1.5708,
      "p": {
       "name": "연광정",
-      "hanja": "練光亭"
+      "hanja": "연광정"
      }
     },
     {
@@ -352,14 +352,14 @@
   {
    "id": "suan",
    "name": "수안 금광촌",
-   "hanja": "遂安金鑛",
+   "hanja": "수안금광",
    "zone": "gaeseong_pyeongyang",
    "provinceId": "hwanghae",
    "lat": 38.63,
    "lon": 126.33,
    "r": 120,
    "flatten": 0.55,
-   "desc": "황해 금광. 덕대패가 갱도를 쥐고 있다. 몰래 캐면 잠채(潛採)다.",
+   "desc": "황해 금광. 덕대패가 갱도를 쥐고 있다. 몰래 캐면 잠채다.",
    "features": [
     {
      "t": "b",
@@ -470,7 +470,7 @@
   {
    "id": "uiju",
    "name": "의주부",
-   "hanja": "義州府",
+   "hanja": "의주부",
    "zone": "uiju_chaengmun",
    "provinceId": "pyeongan",
    "lat": 40.166,
@@ -487,12 +487,12 @@
       {
        "side": "S",
        "name": "남문",
-       "hanja": "南門"
+       "hanja": "남문"
       },
       {
        "side": "N",
        "name": "북문",
-       "hanja": "北門"
+       "hanja": "북문"
       }
      ]
     },
@@ -504,7 +504,7 @@
      "rot": 0.785,
      "p": {
       "name": "통군정",
-      "hanja": "統軍亭"
+      "hanja": "통군정"
      }
     },
     {
@@ -604,7 +604,7 @@
   {
    "id": "chaengmun",
    "name": "책문 교역장",
-   "hanja": "柵門",
+   "hanja": "책문",
    "zone": "uiju_chaengmun",
    "provinceId": "qing",
    "lat": 40.228,
@@ -706,7 +706,7 @@
   {
    "id": "jeonju",
    "name": "전주부",
-   "hanja": "全州府",
+   "hanja": "전주부",
    "zone": "jeonju_honam",
    "provinceId": "jeolla",
    "lat": 35.815,
@@ -723,12 +723,12 @@
       {
        "side": "S",
        "name": "풍남문",
-       "hanja": "豐南門"
+       "hanja": "풍남문"
       },
       {
        "side": "N",
        "name": "공북문",
-       "hanja": "拱北門"
+       "hanja": "공북문"
       }
      ]
     },
@@ -880,7 +880,7 @@
   {
    "id": "gunsan",
    "name": "군산 조창",
-   "hanja": "群山漕倉",
+   "hanja": "군산조창",
    "zone": "jeonju_honam",
    "provinceId": "jeolla",
    "lat": 35.99,
@@ -966,7 +966,7 @@
   {
    "id": "daegu",
    "name": "대구부",
-   "hanja": "大邱府",
+   "hanja": "대구부",
    "zone": "daegu",
    "provinceId": "gyeongsang",
    "lat": 35.87,
@@ -983,12 +983,12 @@
       {
        "side": "S",
        "name": "영남제일관",
-       "hanja": "嶺南第一關"
+       "hanja": "영남제일관"
       },
       {
        "side": "W",
        "name": "서문",
-       "hanja": "西門"
+       "hanja": "서문"
       }
      ]
     },
@@ -1137,7 +1137,7 @@
   {
    "id": "dongnae",
    "name": "동래부",
-   "hanja": "東萊府",
+   "hanja": "동래부",
    "zone": "dongnae_busan",
    "provinceId": "gyeongsang",
    "lat": 35.205,
@@ -1154,7 +1154,7 @@
       {
        "side": "S",
        "name": "남문",
-       "hanja": "南門"
+       "hanja": "남문"
       }
      ]
     },
@@ -1234,7 +1234,7 @@
   {
    "id": "waegwan",
    "name": "초량 왜관",
-   "hanja": "草梁倭館",
+   "hanja": "초량왜관",
    "zone": "dongnae_busan",
    "provinceId": "gyeongsang",
    "lat": 35.112,
@@ -1257,7 +1257,7 @@
       "side": "N",
       "asset": "prop_wae_gate",
       "name": "설문",
-      "hanja": "設門"
+      "hanja": "설문"
      }
     },
     {
@@ -1343,7 +1343,7 @@
   {
    "id": "gangneung",
    "name": "강릉대도호부",
-   "hanja": "江陵大都護府",
+   "hanja": "강릉대도호부",
    "zone": "gangneung_hamheung",
    "provinceId": "gangwon",
    "lat": 37.755,
@@ -1360,7 +1360,7 @@
       {
        "side": "S",
        "name": "남문",
-       "hanja": "南門"
+       "hanja": "남문"
       }
      ]
     },
@@ -1372,7 +1372,7 @@
      "rot": 0,
      "p": {
       "name": "임영관",
-      "hanja": "臨瀛館"
+      "hanja": "임영관"
      },
      "label": "임영관"
     },
@@ -1445,7 +1445,7 @@
   {
    "id": "hamheung",
    "name": "함흥부",
-   "hanja": "咸興府",
+   "hanja": "함흥부",
    "zone": "gangneung_hamheung",
    "provinceId": "hamgyeong",
    "lat": 39.92,
@@ -1462,12 +1462,12 @@
       {
        "side": "S",
        "name": "남문",
-       "hanja": "南門"
+       "hanja": "남문"
       },
       {
        "side": "N",
        "name": "북문",
-       "hanja": "北門"
+       "hanja": "북문"
       }
      ]
     },
@@ -1547,7 +1547,7 @@
   {
    "id": "hoeryong",
    "name": "회령 개시",
-   "hanja": "會寧開市",
+   "hanja": "회녕개시",
    "zone": "gangneung_hamheung",
    "provinceId": "hamgyeong",
    "lat": 42.39,
@@ -1661,7 +1661,7 @@
   {
    "id": "jeju",
    "name": "제주목",
-   "hanja": "濟州牧",
+   "hanja": "제주목",
    "zone": "jeju",
    "provinceId": "jeolla",
    "lat": 33.505,
@@ -1679,12 +1679,12 @@
       {
        "side": "S",
        "name": "남문",
-       "hanja": "南門"
+       "hanja": "남문"
       },
       {
        "side": "E",
        "name": "동문",
-       "hanja": "東門"
+       "hanja": "동문"
       }
      ]
     },
@@ -1704,7 +1704,7 @@
      "rot": 0,
      "p": {
       "name": "관덕정",
-      "hanja": "觀德亭"
+      "hanja": "관덕정"
      }
     },
     {
@@ -1802,7 +1802,7 @@
   {
    "id": "hwabuk",
    "name": "화북포",
-   "hanja": "禾北浦",
+   "hanja": "화북포",
    "zone": "jeju",
    "provinceId": "jeolla",
    "lat": 33.522,
@@ -1866,7 +1866,7 @@
   {
    "id": "jeju_ranch",
    "name": "제주 목장",
-   "hanja": "濟州牧場",
+   "hanja": "제주목장",
    "zone": "jeju",
    "provinceId": "jeolla",
    "lat": 33.41,
@@ -1937,7 +1937,7 @@
   {
    "id": "seogwipo_cove",
    "name": "서귀포 후미",
-   "hanja": "西歸浦",
+   "hanja": "서귀포",
    "zone": "jeju",
    "provinceId": "jeolla",
    "lat": 33.238,
@@ -1984,7 +1984,7 @@
   {
    "id": "jirisan_camp",
    "name": "지리산 명화적 산채",
-   "hanja": "智異山寨",
+   "hanja": "지이산채",
    "zone": null,
    "provinceId": "gyeongsang",
    "lat": 35.29,
@@ -2043,7 +2043,7 @@
   {
    "id": "sujeok_den",
    "name": "진도 수적 소굴",
-   "hanja": "珍島水賊窟",
+   "hanja": "진도수적굴",
    "zone": null,
    "provinceId": "jeolla",
    "lat": 34.53,
@@ -2083,7 +2083,7 @@
   {
    "id": "samchae_camp",
    "name": "오대산 삼채막",
-   "hanja": "五臺山蔘採幕",
+   "hanja": "오대산삼채막",
    "zone": "gangneung_hamheung",
    "provinceId": "gangwon",
    "lat": 37.81,

@@ -55,12 +55,12 @@ function pick<T>(a: readonly T[]): T {
 
 // ───────────────────────────── 투전 ─────────────────────────────
 
-const NUM_HJ = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+const NUM_HJ = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구', '십'];
 const SUITS = [
-  { ch: '人', name: '사람' },
-  { ch: '魚', name: '물고기' },
-  { ch: '鳥', name: '새' },
-  { ch: '雉', name: '꿩' },
+  { ch: '인', name: '사람' },
+  { ch: '어', name: '물고기' },
+  { ch: '조', name: '새' },
+  { ch: '치', name: '꿩' },
 ];
 
 interface Card {
@@ -121,7 +121,7 @@ class TujeonMode implements GambleMode {
     make('span', undefined, ctx.def.opponent, oh);
     this.oppLabel = make('div', 'jp-tj__score', '', oh);
     this.oppRow = make('div', 'jp-tj__cards', undefined, oppSide);
-    make('div', 'jp-tj__mat', '投牋', table);
+    make('div', 'jp-tj__mat', '투전', table);
     const meSide = make('div', 'jp-tj__side is-me', undefined, table);
     this.meRow = make('div', 'jp-tj__cards', undefined, meSide);
     const mh = make('div', 'jp-tj__who', undefined, meSide);
@@ -366,7 +366,7 @@ class YutMode implements GambleMode {
     const startTx = svgEl('text', { x: sx, y: sy + 21, class: 'jp-yut__start', 'text-anchor': 'middle' }, s);
     startTx.textContent = '출발·나기';
     const center = svgEl('text', { x: 100, y: 104, class: 'jp-yut__center', 'text-anchor': 'middle', 'dominant-baseline': 'middle' }, s);
-    center.textContent = '柶';
+    center.textContent = '사';
     for (let side = 0; side < 2; side++) {
       const g = svgEl('g', { class: `jp-yut__tok ${side === 0 ? 'is-me' : 'is-opp'}` }, s);
       svgEl('circle', { cx: 0, cy: 0, r: 9 }, g);
@@ -601,7 +601,7 @@ export class GambleWindow extends M2Window<void> {
     this.standBtn.disabled = false;
     this.card.classList.toggle('is-yut', def.game === 'yut');
     this.titleEl.textContent = def.title;
-    this.sealEl.textContent = def.game === 'yut' ? '柶戱' : '投牋';
+    this.sealEl.textContent = def.game === 'yut' ? '사희' : '투전';
     this.oppEl.textContent = `상대 · ${def.opponent}`;
     this.outcome.textContent = '';
     this.outcome.className = 'jp-gm__outcome';

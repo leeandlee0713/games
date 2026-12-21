@@ -7,11 +7,13 @@ import { loadGameData } from './DataLoader';
 import { TimeWeatherSystem, INJEONG_HOUR, PARU_HOUR } from './TimeWeatherSystem';
 import { SaveSystem, type SaveData } from './SaveSystem';
 import type { GameContext } from './GameContext';
-import { formatMoney } from './MathUtil';
+import { formatMoney, angleDiff } from './MathUtil';
 import { RendererAdapter } from '../engine/RendererAdapter';
 import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { AudioSynth } from '../engine/AudioSynth';
 import { CameraRig } from '../engine/CameraRig';
+import { Settings } from './Settings';
+import { AutoTravel, HANYANG_CENTER } from '../gameplay/AutoTravel';
 import { SkySystem } from '../engine/SkySystem';
 import { FXSystem } from '../engine/FXSystem';
 import { AssetRegistry } from '../engine/assets/AssetRegistry';
@@ -54,6 +56,7 @@ const _fwd = new THREE.Vector3();
 export class GameEngine {
   /** 카메라가 너무 가까워 주인공을 숨긴 상태 */
   private playerHiddenByCam = false;
+  private lastCamPos: THREE.Vector3 | null = null;
   private ctx!: GameContext;
   private builder!: HanyangBuilder;
   private sky!: SkySystem;
@@ -149,6 +152,10 @@ export class GameEngine {
     ctx.events.init();
     ctx.region?.init();
     camera.yaw = ctx.player.actor.yaw;
+    ctx.settings = new Settings(ctx);
+    ctx.engineRelock = () => this.relock();
+    ctx.autoTravel = new AutoTravel(ctx);
+    ctx.settings.apply();
     world.setMarketOpen(time.marketOpen);
     world.setGate(!time.curfew);
 
@@ -156,11 +163,27 @@ export class GameEngine {
     hud.mount(this.uiRoot, data.map);
     if (ctx.region) hud.setNationalMap(ctx.region.nationalMap());
     hud.attachDebug(this.debugActions());
-    hud.onMapClick = (x, z, shift) => {
-      if (shift || ctx.god) {
+    hud.onMinimapClick = () => {
+      if (!this.started || this.paused || ctx.hud.modalOpen || ctx.hud.minigameOpen) return;
+      ctx.hud.toggleMap(true);
+      ctx.input.exitLock();
+    };
+    hud.onMapClick = (x, z, shift, hubId) => {
+      if (shift) {
         if (ctx.region) ctx.region.teleport(x, z);
         else ctx.player.teleport(x, z);
         hud.hint(`순간 이동 (${x.toFixed(0)}, ${z.toFixed(0)})`, 1.4);
+        return;
+      }
+      const hub = hubId && ctx.region ? ctx.region.geo.hubs.find((h) => h.id === hubId) : null;
+      const dest = hub ? { name: hub.name, x: hub.x, z: hub.z } : this.mapDest(x, z);
+      if (!dest) {
+        hud.hint('고을 표식을 누르면 그리로 저절로 걸어갑니다', 2.2);
+        return;
+      }
+      if (ctx.autoTravel?.start(dest)) {
+        hud.toggleMap(false);
+        this.relock();
       }
     };
     hud.setLoading(1, '준비 완료');
@@ -181,7 +204,7 @@ export class GameEngine {
     requestAnimationFrame(this.frame);
     this.canvas.addEventListener('mousedown', () => {
       if (!this.started || this.paused) return;
-      if (!ctx.hud.modalOpen && !ctx.hud.minigameOpen && !ctx.hud.mapOpen && !ctx.hud.statusOpen) ctx.input.requestLock();
+      if (!ctx.hud.modalOpen && !ctx.hud.minigameOpen && !ctx.hud.mapOpen && !ctx.hud.statusOpen) this.relock();
     });
     window.addEventListener('resize', () => renderer.resize());
   }
@@ -194,10 +217,17 @@ export class GameEngine {
     this.started = true;
     this.paused = false;
     ctx.input.installLeaveGuard();
-    ctx.input.requestLock();
-    this.hud.showBigMessage('정조 15년 신해년 한양', '漢陽', `${ctx.time.dateLabel} · 운종가 종루 앞`, 4);
+    this.relock();
+    this.hud.setMenuButton(true, () => {
+      if (ctx.hud.modalOpen || ctx.hud.minigameOpen) return;
+      if (ctx.hud.mapOpen) ctx.hud.toggleMap(false);
+      if (ctx.hud.statusOpen) ctx.hud.toggleStatus(false);
+      this.setPaused(true);
+    });
+    this.hud.showBigMessage('정조 15년 신해년 한양', '한양', `${ctx.time.dateLabel} · 운종가 종루 앞`, 4);
     setTimeout(() => this.hud.hint('WASD 이동 · Shift 달리기 · Space 점프/담 넘기 · 좌클릭 공격(길게=강공격) · 우클릭 막기/조준 · E 상호작용', 7), 4200);
-    setTimeout(() => this.hud.hint('Tab 무기 바퀴 · Q 락온 · C 웅크리기/낙법 · M 지도 · I 소지품 · F2 디버그 · Esc 일시정지', 7), 11500);
+    setTimeout(() => this.hud.hint('휠 클릭 마우스 시점 ↔ 이동 방향 시점 · V 1인칭 · 미니맵을 누르면 큰 지도 · 지도에서 고을을 누르면 자동 이동', 7), 19000);
+    setTimeout(() => this.hud.hint('Tab 무기 바퀴 · Q 락온 · C 웅크리기/낙법 · M 지도 · I 소지품 · Esc 메뉴', 7), 11500);
   }
 
   // ───────────────────────── 이벤트 ─────────────────────────
@@ -218,24 +248,24 @@ export class GameEngine {
     bus.on('time:bell', (e) => {
       ctx.audio.bell(ctx.world.bellPos);
       if (e.strike === 1) {
-        if (e.kind === 'injeong') hud.notify(`인정(人定) — 종루에서 ${e.total}번 종이 울린다. 도성 문을 닫는다`, 'seal', 5);
-        else hud.notify(`파루(罷漏) — 종루에서 ${e.total}번 종이 울린다. 통금이 풀렸다`, 'seal', 5);
+        if (e.kind === 'injeong') hud.notify(`인정 — 종루에서 ${e.total}번 종이 울린다. 도성 문을 닫는다`, 'seal', 5);
+        else hud.notify(`파루 — 종루에서 ${e.total}번 종이 울린다. 통금이 풀렸다`, 'seal', 5);
       }
     });
     bus.on('time:injeong', () => {
       ctx.world.setGate(false);
       bus.emit('world:gate', { open: false });
-      hud.showBigMessage('인정(人定)', '人定', '밤 10시 — 통행금지. 순라군이 돈다', 3.5);
+      hud.showBigMessage('인정', '종',  '밤 10시 — 통행금지. 순라군이 돈다', 3.5);
     });
     bus.on('time:paru', () => {
       if (ctx.wanted.def?.gateLockdown) return;
       ctx.world.setGate(true);
       bus.emit('world:gate', { open: true });
-      hud.showBigMessage('파루(罷漏)', '罷漏', '새벽 4시 — 통금이 풀리고 도성 문이 열린다', 3.5);
+      hud.showBigMessage('파루', '종',  '새벽 4시 — 통금이 풀리고 도성 문이 열린다', 3.5);
     });
     bus.on('time:sijin', (e) => {
       const s = SIJIN[e.index];
-      if (s) hud.hint(`${s.hanja} ${s.name} — ${s.label}`, 2.5);
+      if (s) hud.hint(`${s.name} — ${s.label}`, 2.5);
     });
     bus.on('wanted:level', (e) => {
       const lock = !!ctx.wanted.def?.gateLockdown;
@@ -295,6 +325,7 @@ export class GameEngine {
       ctx.bus.emit('world:market', { open: ctx.time.marketOpen });
       ctx.hud.hint(ctx.time.marketOpen ? '난전이 열렸다' : '해가 져 난전이 파한다', 2.2);
     }
+    ctx.autoTravel?.update(dt);
     ctx.player.update(dt);
     ctx.combat.update(dt);
     ctx.npcs.update(dt);
@@ -377,15 +408,53 @@ export class GameEngine {
     if (inp.pressed('KeyM') && !hud.modalOpen && !hud.minigameOpen) {
       const open = hud.toggleMap();
       if (open) inp.exitLock();
-      else inp.requestLock();
+      else this.relock();
     }
     if (inp.pressed('KeyI') && !hud.modalOpen && !hud.minigameOpen) {
       const open = !hud.statusOpen;
       hud.toggleStatus(open, open ? this.statusInfo() : undefined);
       if (open) inp.exitLock();
-      else inp.requestLock();
+      else this.relock();
     }
     if (inp.pressed('Backquote')) hud.toggleDebug();
+  }
+
+  /** 지도에서 누른 곳 → 목적지 (고을, 한양, 또는 도성 안의 한 점) */
+  private mapDest(x: number, z: number): { name: string; x: number; z: number } | null {
+    const ctx = this.ctx;
+    const reg = ctx.region;
+    const p = ctx.player.actor.pos;
+    if (reg) {
+      // 가장 가까운 고을 (반경의 2배 또는 1.2km 안)
+      let best: { name: string; x: number; z: number } | null = null, bd = Infinity;
+      for (const h of reg.geo.hubs) {
+        if (h.camp) continue;
+        const d = Math.hypot(h.x - x, h.z - z);
+        if (d < Math.max(h.r * 2, 1200) && d < bd) {
+          bd = d;
+          best = { name: h.name, x: h.x, z: h.z };
+        }
+      }
+      const inCity = reg.geo.inHanyang(x, z);
+      if (inCity && reg.geo.inHanyang(p.x, p.z)) {
+        // 도성 안에서 도성 안 한 점: 그 자리로 걸어감
+        const w = ctx.nav.nearestWalkable(x, z, 10);
+        return w ? { name: '그곳', x: w.x, z: w.z } : null;
+      }
+      if (inCity) return { name: '한양', ...HANYANG_CENTER };
+      if (best && Math.hypot(best.x - p.x, best.z - p.z) < 60) return null;
+      return best;
+    }
+    const w = ctx.nav.nearestWalkable(x, z, 10);
+    return w ? { name: '그곳', x: w.x, z: w.z } : null;
+  }
+
+  /** 마우스 시점·1인칭일 때만 포인터를 잠금 (따라가기 시점은 커서를 풀어 두어 지도·메뉴를 누를 수 있게) */
+  relock(): void {
+    const ctx = this.ctx, c = ctx.camera, hud = ctx.hud;
+    const uiOpen = !this.started || this.paused || hud.modalOpen || hud.minigameOpen || hud.mapOpen || hud.statusOpen;
+    if ((c.freeLook || c.firstPerson) && !uiOpen) ctx.input.requestLock();
+    else if (!(c.freeLook || c.firstPerson)) ctx.input.exitLock();
   }
 
   private setPaused(p: boolean): void {
@@ -398,11 +467,28 @@ export class GameEngine {
         onResume: () => this.setPaused(false),
         onSave: () => void this.saveGame('slot1'),
         onLoad: () => void this.loadGame().then(() => this.setPaused(false)),
+        onMap: () => {
+          this.setPaused(false);
+          if (!ctx.hud.mapOpen) ctx.hud.toggleMap(true);
+          ctx.input.exitLock();
+        },
+        onStatus: () => {
+          this.setPaused(false);
+          ctx.hud.toggleStatus(true, this.statusInfo());
+          ctx.input.exitLock();
+        },
+        settings: ctx.settings
+          ? {
+              get: () => ({ ...ctx.settings!.data }),
+              set: (k, v) => ctx.settings!.set(k, v),
+              reset: () => ctx.settings!.reset(),
+            }
+          : undefined,
       });
       ctx.audio.setMasterVolume(0.35);
     } else {
       ctx.hud.showPause(false);
-      ctx.input.requestLock();
+      this.relock();
       ctx.audio.setMasterVolume(1);
       this.last = performance.now();
     }
@@ -412,9 +498,24 @@ export class GameEngine {
     const ctx = this.ctx;
     const p = ctx.player;
     const lock = p.lockTarget && !p.lockTarget.dead ? p.lockTarget.chest.clone() : null;
+    // 진행 방향 (위치 변화로) — 자동 시점이 이 방향 뒤로 돎
+    const pos = p.actor.pos;
+    if (this.lastCamPos && dt > 0) {
+      const dx = pos.x - this.lastCamPos.x, dz = pos.z - this.lastCamPos.z;
+      const sp = Math.hypot(dx, dz) / dt;
+      const riding = !!ctx.vehicles.active;
+      if (sp > 1.2 && sp < 60) {
+        const heading = Math.atan2(dx, dz);
+        // 뒷걸음질(카메라 쪽으로 오는 이동)은 따라 돌지 않음
+        const back = Math.abs(angleDiff(heading, ctx.camera.yaw)) > 2.2;
+        const amt = back ? 0 : Math.min(1, (sp - 1.2) / 3) * (riding ? 1.4 : 1);
+        ctx.camera.follow(heading, amt);
+      } else ctx.camera.follow(ctx.camera.yaw, 0);
+    }
+    (this.lastCamPos ??= pos.clone()).copy(pos);
     ctx.camera.update(dt, p.actor.pos, p.actor.height, p.aiming, lock, p.actor.crouching);
-    // 좁은 곳(옥사·골목·벽 앞)에서 카메라가 몸에 붙으면 주인공을 숨겨 화면을 가리지 않게 함
-    const near = ctx.camera.currentDist < (this.playerHiddenByCam ? 1.05 : 0.9);
+    // 좁은 곳(옥사·골목·벽 앞)에서 카메라가 몸에 붙으면, 또는 1인칭이면 주인공을 숨김
+    const near = ctx.camera.firstPerson || ctx.camera.currentDist < (this.playerHiddenByCam ? 1.05 : 0.9);
     if (near !== this.playerHiddenByCam && p.actor.rig && !p.actor.hidden) {
       this.playerHiddenByCam = near;
       p.actor.rig.setVisible(!near);
@@ -531,7 +632,7 @@ export class GameEngine {
       season: ctx.seasons.hud(),
       turfHere: ctx.factions.turfHere(),
       event: ctx.events.hud(),
-      region: ctx.region ? ctx.region.hudRegion() : { inHanyang: true, provinceId: 'gyeonggi', province: '경기도', provinceHanja: '京畿道', place: '한양 도성', hubId: null, lawOrg: '좌·우포도청' },
+      region: ctx.region ? ctx.region.hudRegion() : { inHanyang: true, provinceId: 'gyeonggi', province: '경기도', provinceHanja: '경기도', place: '한양 도성', hubId: null, lawOrg: '좌·우포도청' },
       journey: ctx.region?.journeyHud() ?? null,
     };
     ctx.hud.update(snapshot, dt);

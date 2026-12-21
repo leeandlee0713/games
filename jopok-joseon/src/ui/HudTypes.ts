@@ -55,12 +55,12 @@ export interface HudSnapshot {
   /** '한양부 중부 운종가' */
   zoneName: string;
   // ── 우상단
-  sijinHanja: string; // '酉時'
+  sijinHanja: string; // '유시'
   sijinName: string; // '유시'
   sijinLabel: string; // '해 질 녘'
   /** 시진 안 경과 0~1 */
   sijinProgress: number;
-  /** '초각'·'이각'… 또는 '정초' 등 각(刻) 표기 */
+  /** '초각'·'이각'… 또는 '정초' 등 각 표기 */
   gakLabel: string;
   /** 'HH:MM' (시스템 보조 표기) */
   clock: string;
@@ -135,7 +135,7 @@ export interface HudDisguise {
   id: string;
   /** '양반' */
   name: string;
-  /** '兩班' */
+  /** '양반' */
   hanja: string;
   /** 정체가 들통났는가 (붉게 표시) */
   blown: boolean;
@@ -432,6 +432,28 @@ export interface PauseHandlers {
   onSave(): void;
   onLoad(): void;
   onTitle?(): void;
+  /** 메뉴에서 지도 열기 */
+  onMap?(): void;
+  /** 메뉴에서 소지품 열기 */
+  onStatus?(): void;
+  /** 설정 읽기·바꾸기 */
+  settings?: SettingsAccess;
+}
+
+/** 메뉴의 설정 화면이 쓰는 값들 */
+export interface SettingsValues {
+  freeLook: boolean;
+  firstPerson: boolean;
+  camDistance: number;
+  sensitivity: number;
+  invertY: boolean;
+  volume: number;
+  hints: boolean;
+}
+export interface SettingsAccess {
+  get(): SettingsValues;
+  set<K extends keyof SettingsValues>(k: K, v: SettingsValues[K]): void;
+  reset(): void;
 }
 
 /** HUDManager 가 구현하는 공개 API */
@@ -442,19 +464,25 @@ export interface IHud {
   setBarks(barks: HudBark[]): void;
   notify(text: string, kind?: 'info' | 'warn' | 'danger' | 'seal' | 'quiet', duration?: number): void;
   hint(text: string, duration?: number): void;
+  hintsEnabled: boolean;
+  onMinimapClick: (() => void) | null;
+  /** 자동 이동 띠 (null 이면 숨김) */
+  setAutoTravel(text: string | null, sub?: string): void;
   /** 0~1 진행률과 문구 (null 이면 로딩 화면 닫기) */
   setLoading(progress: number | null, text?: string): void;
   showTitle(opts: TitleOptions): void;
   hideTitle(): void;
   showPause(open: boolean, handlers?: PauseHandlers): void;
-  /** '체포(逮捕)'·'기절(氣絶)' 같은 큰 전환 화면 */
+  /** 화면 위 '메뉴' 단추 (보이기·누를 때 할 일) */
+  setMenuButton(visible: boolean, onClick?: () => void): void;
+  /** '체포'·'기절' 같은 큰 전환 화면 */
   showBigMessage(title: string, hanja: string, sub: string, duration: number): void;
   openModal(def: ModalDef): Promise<string | null>;
   readonly modalOpen: boolean;
   toggleMap(open?: boolean): boolean;
   readonly mapOpen: boolean;
   /** 전체 지도에서 클릭으로 길잡이 지정 / 디버그 순간이동 */
-  onMapClick?: (x: number, z: number, withShift: boolean) => void;
+  onMapClick?: (x: number, z: number, withShift: boolean, hubId?: string | null) => void;
   toggleStatus(open: boolean, info?: StatusInfo): void;
   readonly statusOpen: boolean;
   readonly wheel: IWeaponWheel;
@@ -493,7 +521,7 @@ export interface HudRegion {
   provinceId: string;
   /** '경상도' */
   province: string;
-  /** '慶尙道' */
+  /** '경상도' */
   provinceHanja: string;
   /** '대구부 약령시' / '동래대로 문경새재' / '지리산 기슭' */
   place: string;

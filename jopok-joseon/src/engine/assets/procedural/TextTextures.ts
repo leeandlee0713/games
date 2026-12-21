@@ -279,8 +279,8 @@ export function createTurfFlag(color: string, text: string): TurfFlagTexture {
   };
 }
 
-/** 조운(漕運) 깃발 — 누런 바탕 붉은 테, 먹 한자. 공유 캐시 */
-export function convoyFlagMaterial(text = '漕'): THREE.MeshStandardMaterial {
+/** 조운 깃발 — 누런 바탕 붉은 테, 먹 한자. 공유 캐시 */
+export function convoyFlagMaterial(text = '조'): THREE.MeshStandardMaterial {
   const key = `convoy|${text}`;
   let m = matCache.get(key);
   if (!m) {

@@ -12,7 +12,7 @@ import type { GameEventInstance } from './DynamicEventSystem';
 
 export type TurfOwner = GangId | 'player';
 const PLAYER_COLOR = '#c8a03c';
-const PLAYER_FLAG = '暴';
+const PLAYER_FLAG = '폭';
 const GANGS: GangId[] = ['geomgye', 'byeolgam', 'mapo', 'busang', 'myeonghwajeok', 'sujeok', 'chaengmun', 'deokdae', 'samchae'];
 
 interface TurfState {
@@ -150,7 +150,7 @@ export class FactionSystem {
     const w0 = this.standing(before), w1 = this.standing(after);
     if (w0 !== w1) {
       const d = this.defs.get(g)!;
-      this.ctx.hud.notify(`${d.name}(${d.hanja}) — ${w1}${why ? ` · ${why}` : ''}`, after < before ? 'warn' : 'seal', 3.2);
+      this.ctx.hud.notify(`${d.name} — ${w1}${why ? ` · ${why}` : ''}`, after < before ? 'warn' : 'seal', 3.2);
     }
     if (spill) {
       const rel = this.defs.get(g)?.relations ?? {};
@@ -514,7 +514,7 @@ export class FactionSystem {
     t.tribute = 0;
     ctx.stats.turfs = (ctx.stats.turfs ?? 0) + 1;
     ctx.audio.uiConfirm?.();
-    ctx.hud.showBigMessage('구역 차지', '奪取', `${t.def.name} — 날마다 상납금 ${formatMoney(t.def.tribute)}`, 3);
+    ctx.hud.showBigMessage('구역 차지', '탈취', `${t.def.name} — 날마다 상납금 ${formatMoney(t.def.tribute)}`, 3);
   }
 
   private collect(t: TurfState): void {
@@ -666,7 +666,7 @@ export class FactionSystem {
 /** 빼앗긴 세력이 거점을 되찾으러 옴 */
 class TurfRaid implements GameEventInstance {
   readonly id = 'turf_raid';
-  readonly hanja = '奪還';
+  readonly hanja = '탈환';
   readonly tone = 'danger' as const;
   title: string;
   private raiders: NPC[] = [];

@@ -31,7 +31,7 @@ export interface AssetParams {
   thickness?: number;
   /** 결정적 변형용 시드 */
   seed?: number;
-  /** 현판 한자 (예: '左捕盜廳', '惠民署') */
+  /** 현판 한자 (예: '좌포도청', '혜민서') */
   plaque?: string;
   /** 세로 현판 여부 (숭례문) */
   plaqueVertical?: boolean;

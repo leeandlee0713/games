@@ -18,12 +18,12 @@
     "teardownAt": "유시",
     "description_spawn": "장날 파루 종이 울리면 천막·좌판·보부상·사당패·투전판·소시장이 생기고, 유시 파장 때 철수한다. 장날이 아니면 빈 장터 마당만 남는다."
   },
-  "hanyangNote": "한양 도성에는 5일장이 서지 않았다. 운종가(종로)의 시전과 그 으뜸인 육의전이 날마다 문을 열었고, 금난전권을 쥔 시전 상인이 허가 없는 난전을 단속했다. 18세기에는 동대문 안 이현(梨峴)과 남대문 밖 칠패(七牌)에 난전이 크게 일어 시전과 다투었고, 1791년(정조 15) 신해통공으로 육의전을 뺀 시전의 금난전권이 없어져 난전 장사가 허용되었다. 도성 밖 송파장은 한양으로 드는 물산이 모이는 경기의 큰 장이었다.",
+  "hanyangNote": "한양 도성에는 5일장이 서지 않았다. 운종가(종로)의 시전과 그 으뜸인 육의전이 날마다 문을 열었고, 금난전권을 쥔 시전 상인이 허가 없는 난전을 단속했다. 18세기에는 동대문 안 이현과 남대문 밖 칠패에 난전이 크게 일어 시전과 다투었고, 1791년(정조 15) 신해통공으로 육의전을 뺀 시전의 금난전권이 없어져 난전 장사가 허용되었다. 도성 밖 송파장은 한양으로 드는 물산이 모이는 경기의 큰 장이었다.",
   "hanyangMarkets": [
     {
       "id": "yugeuijeon",
       "name": "육의전",
-      "hanja": "六矣廛",
+      "hanja": "육의전",
       "location": "운종가(종로) 시전 행랑",
       "regionId": "hanyang_jongno",
       "schedule": "daily",
@@ -37,7 +37,7 @@
     {
       "id": "unjongga_sijeon",
       "name": "운종가 시전",
-      "hanja": "雲從街市廛",
+      "hanja": "운종가시전",
       "location": "종로 네거리에서 광통교에 이르는 행랑",
       "regionId": "hanyang_jongno",
       "schedule": "daily",
@@ -51,7 +51,7 @@
     {
       "id": "ihyeon",
       "name": "이현 난전",
-      "hanja": "梨峴",
+      "hanja": "이현",
       "location": "동대문 안 배오개",
       "regionId": "hanyang_dongdaemun",
       "schedule": "daily",
@@ -65,7 +65,7 @@
     {
       "id": "chilpae",
       "name": "칠패 난전",
-      "hanja": "七牌",
+      "hanja": "칠패",
       "location": "남대문(숭례문) 밖",
       "regionId": "hanyang_sungnyemun",
       "schedule": "daily",
@@ -78,32 +78,32 @@
     }
   ],
   "markets": [
-    { "id": "songpa", "name": "송파장", "hanja": "松坡場", "province": "gyeonggi", "county": "광주부", "cycle": [5, 10], "cycleConfidence": "assumed", "approxLatLon": [37.505, 127.11], "size": "large", "specialty": ["미곡", "우시장", "어물", "목재"], "notes": "한강 나루를 낀 도성 밖 최대의 장. 송파 산대놀이가 장날 흥을 돋웠다." },
-    { "id": "anseong", "name": "안성장", "hanja": "安城場", "province": "gyeonggi", "county": "안성군", "cycle": [2, 7], "cycleConfidence": "traditional", "approxLatLon": [37.008, 127.27], "size": "large", "specialty": ["유기(놋그릇)", "미곡", "갓", "가죽신"], "notes": "삼남대로와 영남길이 갈리는 길목. '안성맞춤' 유기의 본고장이며 남사당패의 근거지와 가깝다." },
-    { "id": "suwon", "name": "수원장", "hanja": "水原場", "province": "gyeonggi", "county": "수원부", "cycle": [4, 9], "cycleConfidence": "assumed", "approxLatLon": [37.28, 127.015], "size": "medium", "specialty": ["미곡", "소", "채소"], "notes": "1789년 읍치를 팔달산 아래로 옮긴 뒤 새 읍내 장이 커졌다." },
-    { "id": "gaeseong", "name": "개성 송도장", "hanja": "松都場", "province": "gyeonggi", "county": "개성부", "cycle": [1, 6], "cycleConfidence": "assumed", "approxLatLon": [37.97, 126.555], "size": "large", "specialty": ["인삼(홍삼)", "비단", "어음", "유기"], "notes": "개성부는 경기에 속한 유수부이며 송상의 본거지. 시전이 상설로 열리고 장날에는 인근 물산이 더 모인다.", "provinceNote": "개성은 행정상 경기도 개성부" },
-    { "id": "haeju", "name": "해주장", "hanja": "海州場", "province": "hwanghae", "county": "해주목", "cycle": [3, 8], "cycleConfidence": "assumed", "approxLatLon": [38.04, 125.715], "size": "medium", "specialty": ["소금", "어물", "먹"], "notes": "황해감영이 있는 고을. 해주 먹이 이름났다." },
-    { "id": "hwangju", "name": "황주장", "hanja": "黃州場", "province": "hwanghae", "county": "황주목", "cycle": [5, 10], "cycleConfidence": "assumed", "approxLatLon": [38.67, 125.75], "size": "small", "specialty": ["사과·배", "미곡", "소"], "notes": "의주대로 위 역참 고을 장." },
-    { "id": "pyeongyang", "name": "평양장", "hanja": "平壤場", "province": "pyeongan", "county": "평양부", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [39.02, 125.75], "size": "large", "specialty": ["명주", "놋그릇", "청 물산", "사금"], "notes": "평안감영 소재지. 대동문 밖 시전과 장이 함께 섰다." },
-    { "id": "anju", "name": "안주장", "hanja": "安州場", "province": "pyeongan", "county": "안주목", "cycle": [1, 6], "cycleConfidence": "assumed", "approxLatLon": [39.62, 125.66], "size": "medium", "specialty": ["명주", "사금", "말"], "notes": "청천강 가 병영 고을. 광산촌 사금이 흘러든다." },
-    { "id": "uiju", "name": "의주장", "hanja": "義州場", "province": "pyeongan", "county": "의주부", "cycle": [3, 8], "cycleConfidence": "assumed", "approxLatLon": [40.2, 124.53], "size": "medium", "specialty": ["청 비단", "약재", "말", "모피"], "notes": "압록강 국경 고을. 만상의 본거지이며 책문 후시로 가는 물건이 여기서 꾸려진다." },
-    { "id": "chungju", "name": "충주장", "hanja": "忠州場", "province": "chungcheong", "county": "충주목", "cycle": [5, 10], "cycleConfidence": "assumed", "approxLatLon": [36.97, 127.93], "size": "medium", "specialty": ["담배", "목재", "소금"], "notes": "남한강 수운과 영남대로가 만나는 길목." },
-    { "id": "gongju", "name": "공주장", "hanja": "公州場", "province": "chungcheong", "county": "공주목", "cycle": [1, 6], "cycleConfidence": "assumed", "approxLatLon": [36.455, 127.12], "size": "medium", "specialty": ["미곡", "밤", "무명"], "notes": "충청감영 소재지. 금강 뱃길 장." },
-    { "id": "ganggyeong", "name": "강경장", "hanja": "江景場", "province": "chungcheong", "county": "은진현", "cycle": [4, 9], "cycleConfidence": "traditional", "approxLatLon": [36.155, 127.01], "size": "large", "specialty": ["젓갈", "어물", "소금", "미곡"], "notes": "금강 하류 포구에 선 장으로, 평양장·대구장과 함께 조선 3대 시장으로 꼽혔다. 서해 배가 바로 닿는다." },
-    { "id": "jeonju", "name": "전주장", "hanja": "全州場", "province": "jeolla", "county": "전주부", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [35.815, 127.15], "size": "large", "specialty": ["한지", "부채", "생강", "미곡"], "notes": "전라감영 소재지. 풍남문 밖 남문장과 서문장이 커서 호남 물산이 모였다." },
-    { "id": "namwon", "name": "남원장", "hanja": "南原場", "province": "jeolla", "county": "남원부", "cycle": [4, 9], "cycleConfidence": "assumed", "approxLatLon": [35.415, 127.39], "size": "medium", "specialty": ["목기", "약초", "삼베"], "notes": "지리산 들머리 장. 산채 사람과 화적의 소문이 오간다." },
-    { "id": "naju", "name": "나주장", "hanja": "羅州場", "province": "jeolla", "county": "나주목", "cycle": [5, 10], "cycleConfidence": "assumed", "approxLatLon": [35.03, 126.715], "size": "medium", "specialty": ["배", "쪽물감", "미곡"], "notes": "영산강 뱃길로 목포 앞바다와 이어진다." },
-    { "id": "beopseongpo", "name": "법성포장", "hanja": "法聖浦場", "province": "jeolla", "county": "영광군", "cycle": [3, 8], "cycleConfidence": "assumed", "approxLatLon": [35.36, 126.44], "size": "small", "specialty": ["조기", "소금", "굴비"], "notes": "법성창 조창이 있는 포구. 조운선이 떠나는 철이면 북적인다." },
-    { "id": "daegu", "name": "대구장", "hanja": "大邱場", "province": "gyeongsang", "county": "대구부", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [35.87, 128.59], "size": "large", "specialty": ["약재", "명주", "미곡", "담배"], "notes": "경상감영 소재지. 읍성 서문 밖 큰장이 영남 최대의 장이었다." },
-    { "id": "daegu_yangnyeongsi", "name": "대구 약령시", "hanja": "大邱藥令市", "province": "gyeongsang", "county": "대구부", "cycle": [2, 7], "cycleConfidence": "assumed", "seasonal": true, "seasons": [ { "name": "춘령시(春令市)", "lunarMonths": [2, 3] }, { "name": "추령시(秋令市)", "lunarMonths": [10, 11] } ], "approxLatLon": [35.868, 128.588], "size": "large", "specialty": ["인삼", "산삼", "당귀", "감초", "녹용", "한약재 일체"], "priceModifiers": { "ginseng": 1.5, "wildGinseng": 1.5, "herbs": 0.8 }, "notes": "17세기 중엽 경상감영 객사 근처에서 비롯된 약재 전문 시장. 봄과 가을 두 차례 한 달 남짓 열려 전국과 청·왜의 약상이 몰려들었다." },
-    { "id": "sangju", "name": "상주장", "hanja": "尙州場", "province": "gyeongsang", "county": "상주목", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [36.41, 128.16], "size": "medium", "specialty": ["곶감", "명주", "미곡"], "notes": "낙동강 상류 뱃길과 영남대로가 지나는 고을." },
-    { "id": "jinju", "name": "진주장", "hanja": "晉州場", "province": "gyeongsang", "county": "진주목", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [35.19, 128.085], "size": "medium", "specialty": ["삼베", "죽물", "어물"], "notes": "경상우병영이 있는 고을. 남강 가 촉석루 아래 장." },
-    { "id": "dongnae", "name": "동래장", "hanja": "東萊場", "province": "gyeongsang", "county": "동래부", "cycle": [2, 7], "cycleConfidence": "traditional", "approxLatLon": [35.205, 129.085], "size": "medium", "specialty": ["어물", "왜 물산(구리·후추)", "소금"], "notes": "초량 왜관과 가까운 장. 왜관의 물건이 몰래 흘러나와 잠상(潛商)의 표적이 된다." },
-    { "id": "wonju", "name": "원주장", "hanja": "原州場", "province": "gangwon", "county": "원주목", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [37.345, 127.95], "size": "medium", "specialty": ["약초", "목재", "꿀", "옻칠"], "notes": "강원감영 소재지. 산골 약초와 산삼이 모인다." },
-    { "id": "gangneung", "name": "강릉장", "hanja": "江陵場", "province": "gangwon", "county": "강릉대도호부", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [37.755, 128.9], "size": "medium", "specialty": ["어물", "미역", "산삼", "꿀"], "notes": "대관령 너머 영동의 큰 장. 삼채꾼이 몰래 산삼을 내놓는다." },
-    { "id": "hamheung", "name": "함흥장", "hanja": "咸興場", "province": "hamgyeong", "county": "함흥부", "cycle": [1, 6], "cycleConfidence": "assumed", "approxLatLon": [39.92, 127.54], "size": "large", "specialty": ["삼베(북포)", "명태", "모피", "산삼"], "notes": "함경감영 소재지. 북도의 삼베와 명태가 모여 남쪽으로 팔려 나갔다." },
-    { "id": "hoeryeong", "name": "회령장", "hanja": "會寧場", "province": "hamgyeong", "county": "회령부", "cycle": [3, 8], "cycleConfidence": "assumed", "approxLatLon": [42.44, 129.75], "size": "small", "specialty": ["소", "모피", "청 물산", "솥"], "notes": "두만강 6진 고을. 청과의 공식 교역인 회령 개시가 열리던 곳으로 범월 밀거래의 소문이 끊이지 않는다." },
-    { "id": "jeju", "name": "제주 읍내장", "hanja": "濟州邑場", "province": "jeolla", "county": "제주목", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [33.51, 126.52], "size": "small", "specialty": ["말총(갓 재료)", "감귤", "미역", "전복", "조랑말"], "notes": "제주목은 전라도 소속. 섬 안 물자가 적어 장이 작고 육지 상선이 들어올 때만 북적인다. 출륙금지령 탓에 섬사람은 장을 보러 육지로 나갈 수 없다." }
+    { "id": "songpa", "name": "송파장", "hanja": "송파장", "province": "gyeonggi", "county": "광주부", "cycle": [5, 10], "cycleConfidence": "assumed", "approxLatLon": [37.505, 127.11], "size": "large", "specialty": ["미곡", "우시장", "어물", "목재"], "notes": "한강 나루를 낀 도성 밖 최대의 장. 송파 산대놀이가 장날 흥을 돋웠다." },
+    { "id": "anseong", "name": "안성장", "hanja": "안성장", "province": "gyeonggi", "county": "안성군", "cycle": [2, 7], "cycleConfidence": "traditional", "approxLatLon": [37.008, 127.27], "size": "large", "specialty": ["유기(놋그릇)", "미곡", "갓", "가죽신"], "notes": "삼남대로와 영남길이 갈리는 길목. '안성맞춤' 유기의 본고장이며 남사당패의 근거지와 가깝다." },
+    { "id": "suwon", "name": "수원장", "hanja": "수원장", "province": "gyeonggi", "county": "수원부", "cycle": [4, 9], "cycleConfidence": "assumed", "approxLatLon": [37.28, 127.015], "size": "medium", "specialty": ["미곡", "소", "채소"], "notes": "1789년 읍치를 팔달산 아래로 옮긴 뒤 새 읍내 장이 커졌다." },
+    { "id": "gaeseong", "name": "개성 송도장", "hanja": "송도장", "province": "gyeonggi", "county": "개성부", "cycle": [1, 6], "cycleConfidence": "assumed", "approxLatLon": [37.97, 126.555], "size": "large", "specialty": ["인삼(홍삼)", "비단", "어음", "유기"], "notes": "개성부는 경기에 속한 유수부이며 송상의 본거지. 시전이 상설로 열리고 장날에는 인근 물산이 더 모인다.", "provinceNote": "개성은 행정상 경기도 개성부" },
+    { "id": "haeju", "name": "해주장", "hanja": "해주장", "province": "hwanghae", "county": "해주목", "cycle": [3, 8], "cycleConfidence": "assumed", "approxLatLon": [38.04, 125.715], "size": "medium", "specialty": ["소금", "어물", "먹"], "notes": "황해감영이 있는 고을. 해주 먹이 이름났다." },
+    { "id": "hwangju", "name": "황주장", "hanja": "황주장", "province": "hwanghae", "county": "황주목", "cycle": [5, 10], "cycleConfidence": "assumed", "approxLatLon": [38.67, 125.75], "size": "small", "specialty": ["사과·배", "미곡", "소"], "notes": "의주대로 위 역참 고을 장." },
+    { "id": "pyeongyang", "name": "평양장", "hanja": "평양장", "province": "pyeongan", "county": "평양부", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [39.02, 125.75], "size": "large", "specialty": ["명주", "놋그릇", "청 물산", "사금"], "notes": "평안감영 소재지. 대동문 밖 시전과 장이 함께 섰다." },
+    { "id": "anju", "name": "안주장", "hanja": "안주장", "province": "pyeongan", "county": "안주목", "cycle": [1, 6], "cycleConfidence": "assumed", "approxLatLon": [39.62, 125.66], "size": "medium", "specialty": ["명주", "사금", "말"], "notes": "청천강 가 병영 고을. 광산촌 사금이 흘러든다." },
+    { "id": "uiju", "name": "의주장", "hanja": "의주장", "province": "pyeongan", "county": "의주부", "cycle": [3, 8], "cycleConfidence": "assumed", "approxLatLon": [40.2, 124.53], "size": "medium", "specialty": ["청 비단", "약재", "말", "모피"], "notes": "압록강 국경 고을. 만상의 본거지이며 책문 후시로 가는 물건이 여기서 꾸려진다." },
+    { "id": "chungju", "name": "충주장", "hanja": "충주장", "province": "chungcheong", "county": "충주목", "cycle": [5, 10], "cycleConfidence": "assumed", "approxLatLon": [36.97, 127.93], "size": "medium", "specialty": ["담배", "목재", "소금"], "notes": "남한강 수운과 영남대로가 만나는 길목." },
+    { "id": "gongju", "name": "공주장", "hanja": "공주장", "province": "chungcheong", "county": "공주목", "cycle": [1, 6], "cycleConfidence": "assumed", "approxLatLon": [36.455, 127.12], "size": "medium", "specialty": ["미곡", "밤", "무명"], "notes": "충청감영 소재지. 금강 뱃길 장." },
+    { "id": "ganggyeong", "name": "강경장", "hanja": "강경장", "province": "chungcheong", "county": "은진현", "cycle": [4, 9], "cycleConfidence": "traditional", "approxLatLon": [36.155, 127.01], "size": "large", "specialty": ["젓갈", "어물", "소금", "미곡"], "notes": "금강 하류 포구에 선 장으로, 평양장·대구장과 함께 조선 3대 시장으로 꼽혔다. 서해 배가 바로 닿는다." },
+    { "id": "jeonju", "name": "전주장", "hanja": "전주장", "province": "jeolla", "county": "전주부", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [35.815, 127.15], "size": "large", "specialty": ["한지", "부채", "생강", "미곡"], "notes": "전라감영 소재지. 풍남문 밖 남문장과 서문장이 커서 호남 물산이 모였다." },
+    { "id": "namwon", "name": "남원장", "hanja": "남원장", "province": "jeolla", "county": "남원부", "cycle": [4, 9], "cycleConfidence": "assumed", "approxLatLon": [35.415, 127.39], "size": "medium", "specialty": ["목기", "약초", "삼베"], "notes": "지리산 들머리 장. 산채 사람과 화적의 소문이 오간다." },
+    { "id": "naju", "name": "나주장", "hanja": "나주장", "province": "jeolla", "county": "나주목", "cycle": [5, 10], "cycleConfidence": "assumed", "approxLatLon": [35.03, 126.715], "size": "medium", "specialty": ["배", "쪽물감", "미곡"], "notes": "영산강 뱃길로 목포 앞바다와 이어진다." },
+    { "id": "beopseongpo", "name": "법성포장", "hanja": "법성포장", "province": "jeolla", "county": "영광군", "cycle": [3, 8], "cycleConfidence": "assumed", "approxLatLon": [35.36, 126.44], "size": "small", "specialty": ["조기", "소금", "굴비"], "notes": "법성창 조창이 있는 포구. 조운선이 떠나는 철이면 북적인다." },
+    { "id": "daegu", "name": "대구장", "hanja": "대구장", "province": "gyeongsang", "county": "대구부", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [35.87, 128.59], "size": "large", "specialty": ["약재", "명주", "미곡", "담배"], "notes": "경상감영 소재지. 읍성 서문 밖 큰장이 영남 최대의 장이었다." },
+    { "id": "daegu_yangnyeongsi", "name": "대구 약령시", "hanja": "대구약령시", "province": "gyeongsang", "county": "대구부", "cycle": [2, 7], "cycleConfidence": "assumed", "seasonal": true, "seasons": [ { "name": "춘령시", "lunarMonths": [2, 3] }, { "name": "추령시", "lunarMonths": [10, 11] } ], "approxLatLon": [35.868, 128.588], "size": "large", "specialty": ["인삼", "산삼", "당귀", "감초", "녹용", "한약재 일체"], "priceModifiers": { "ginseng": 1.5, "wildGinseng": 1.5, "herbs": 0.8 }, "notes": "17세기 중엽 경상감영 객사 근처에서 비롯된 약재 전문 시장. 봄과 가을 두 차례 한 달 남짓 열려 전국과 청·왜의 약상이 몰려들었다." },
+    { "id": "sangju", "name": "상주장", "hanja": "상주장", "province": "gyeongsang", "county": "상주목", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [36.41, 128.16], "size": "medium", "specialty": ["곶감", "명주", "미곡"], "notes": "낙동강 상류 뱃길과 영남대로가 지나는 고을." },
+    { "id": "jinju", "name": "진주장", "hanja": "진주장", "province": "gyeongsang", "county": "진주목", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [35.19, 128.085], "size": "medium", "specialty": ["삼베", "죽물", "어물"], "notes": "경상우병영이 있는 고을. 남강 가 촉석루 아래 장." },
+    { "id": "dongnae", "name": "동래장", "hanja": "동래장", "province": "gyeongsang", "county": "동래부", "cycle": [2, 7], "cycleConfidence": "traditional", "approxLatLon": [35.205, 129.085], "size": "medium", "specialty": ["어물", "왜 물산(구리·후추)", "소금"], "notes": "초량 왜관과 가까운 장. 왜관의 물건이 몰래 흘러나와 잠상의 표적이 된다." },
+    { "id": "wonju", "name": "원주장", "hanja": "원주장", "province": "gangwon", "county": "원주목", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [37.345, 127.95], "size": "medium", "specialty": ["약초", "목재", "꿀", "옻칠"], "notes": "강원감영 소재지. 산골 약초와 산삼이 모인다." },
+    { "id": "gangneung", "name": "강릉장", "hanja": "강릉장", "province": "gangwon", "county": "강릉대도호부", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [37.755, 128.9], "size": "medium", "specialty": ["어물", "미역", "산삼", "꿀"], "notes": "대관령 너머 영동의 큰 장. 삼채꾼이 몰래 산삼을 내놓는다." },
+    { "id": "hamheung", "name": "함흥장", "hanja": "함흥장", "province": "hamgyeong", "county": "함흥부", "cycle": [1, 6], "cycleConfidence": "assumed", "approxLatLon": [39.92, 127.54], "size": "large", "specialty": ["삼베(북포)", "명태", "모피", "산삼"], "notes": "함경감영 소재지. 북도의 삼베와 명태가 모여 남쪽으로 팔려 나갔다." },
+    { "id": "hoeryeong", "name": "회령장", "hanja": "회녕장", "province": "hamgyeong", "county": "회령부", "cycle": [3, 8], "cycleConfidence": "assumed", "approxLatLon": [42.44, 129.75], "size": "small", "specialty": ["소", "모피", "청 물산", "솥"], "notes": "두만강 6진 고을. 청과의 공식 교역인 회령 개시가 열리던 곳으로 범월 밀거래의 소문이 끊이지 않는다." },
+    { "id": "jeju", "name": "제주 읍내장", "hanja": "제주읍장", "province": "jeolla", "county": "제주목", "cycle": [2, 7], "cycleConfidence": "assumed", "approxLatLon": [33.51, 126.52], "size": "small", "specialty": ["말총(갓 재료)", "감귤", "미역", "전복", "조랑말"], "notes": "제주목은 전라도 소속. 섬 안 물자가 적어 장이 작고 육지 상선이 들어올 때만 북적인다. 출륙금지령 탓에 섬사람은 장을 보러 육지로 나갈 수 없다." }
   ],
   "stallTypes": [
     { "id": "cloth", "name": "포목전", "goods": ["무명", "삼베", "모시", "명주"], "asset": "prop_stall_cloth", "priceRangePun": [30, 500] },
@@ -132,6 +132,6 @@
     { "id": "medicine_peddler", "name": "약장수 놀음", "description": "차력과 재담으로 사람을 모아 고약과 환약을 파는 떠돌이 약장수.", "spawnProbability": 0.2, "minMarketSize": "small", "sijin": ["사시", "오시"], "effects": { "healingItemDiscount": 0.2 } },
     { "id": "pickpocket_ring", "name": "소매치기패 출몰", "description": "사람이 붐비는 틈에 들치기꾼 무리가 주머니를 노린다.", "spawnProbability": 0.2, "minMarketSize": "medium", "sijin": ["사시", "오시", "미시"], "effects": { "playerPurseStealChance": 0.1, "chaseReward": 50 } },
     { "id": "official_inspection", "name": "장세 수납·관원 순시", "description": "아전과 사령이 장세를 거두며 장터를 돈다. 수배 중이면 검문을 당한다.", "spawnProbability": 0.3, "minMarketSize": "small", "sijin": ["사시", "오시"], "effects": { "lawPresenceMultiplier": 2.0, "searchChance": 0.3 } },
-    { "id": "bang_posting", "name": "방(榜) 게시", "description": "장터 어귀 담벼락에 관아의 방이 붙는다. 5성 수배 시에는 플레이어의 용모파기가 걸린다.", "spawnProbability": 1.0, "condition": "wantedLevel>=5", "effects": { "recognitionChanceMultiplier": 1.5 } }
+    { "id": "bang_posting", "name": "방 게시", "description": "장터 어귀 담벼락에 관아의 방이 붙는다. 5성 수배 시에는 플레이어의 용모파기가 걸린다.", "spawnProbability": 1.0, "condition": "wantedLevel>=5", "effects": { "recognitionChanceMultiplier": 1.5 } }
   ]
 }

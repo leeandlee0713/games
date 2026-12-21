@@ -311,7 +311,9 @@ function streetLife(
   const clear = (x: number, z: number, r: number): boolean =>
     !landmarks.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r) && !rt.gates.some((g) => Math.hypot(g.x - x, g.z - z) < 12 + r);
   const jeju = hub.zone === 'jeju';
-  const kinds = jeju ? ['jar', 'jar', 'hay', 'sacks', 'jangdok'] : ['sacks', 'sacks', 'jars', 'jars', 'rice', 'hay', 'cart', 'bench', 'jangdok'];
+  const kinds = jeju
+    ? ['jar', 'jar', 'hay', 'sacks', 'jangdok', 'wood', 'baskets', 'bush']
+    : ['sacks', 'sacks', 'jars', 'jars', 'rice', 'hay', 'cart', 'bench', 'jangdok', 'wood', 'baskets', 'baskets', 'bush', 'flowers'];
   for (let sgi = 0; sgi < pts.length - 1; sgi++) {
     const [ax, az] = pts[sgi], [bx, bz] = pts[sgi + 1];
     const L = Math.hypot(bx - ax, bz - az);
@@ -367,6 +369,18 @@ function streetLife(
             break;
           case 'bench':
             p.place('prop_pyeongsang', x + ox * 0.3, z + oz * 0.3, along + Math.PI / 2);
+            break;
+          case 'wood':
+            p.place('prop_woodpile', x + ox * 0.35, z + oz * 0.35, along);
+            break;
+          case 'baskets':
+            p.instance('prop_baskets', x + ox * 0.2, z + oz * 0.2, range(0, 6.28), 1, false);
+            break;
+          case 'bush':
+            p.instance('prop_bush', x + ox * 0.5, z + oz * 0.5, range(0, 6.28), range(0.7, 1.1), false);
+            break;
+          case 'flowers':
+            p.instance('prop_wildflowers', x + ox * 0.5, z + oz * 0.5, range(0, 6.28), range(0.8, 1.2), false);
             break;
         }
       }

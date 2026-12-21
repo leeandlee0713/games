@@ -57,7 +57,7 @@ const ZONE_RULE: Record<string, string> = {
   gangneung_hamheung: '관북 겨울 눈보라 — 몸이 얼어붙는다 · 산삼 밀채 2성 · 회령 개시 10~12월',
   jeju: '출륙금지령 — 도항 공문 없이 뭍으로 나가면 국사범(5성)',
 };
-const PROVINCE_HANJA: Record<string, string> = { qing: '淸國' };
+const PROVINCE_HANJA: Record<string, string> = { qing: '청국' };
 
 /** 지역 상점 */
 interface RShop {
@@ -72,21 +72,21 @@ interface RShop {
 }
 const yangnyeong = (ctx: GameContext): boolean => [2, 3, 10, 11].includes(ctx.time.month);
 const SHOPS: Record<string, RShop> = {
-  kaesong_insam: { title: '개성 홍삼 도가', hanja: '紅蔘', greet: '개성 홍삼이오. 책문이나 왜관에 가져가면 곱절은 받을 게요.', buy: [['hongsam', 380], ['cheongsimhwan', 90]], sell: [['wild_ginseng', 950]] },
-  uiju_mansang: { title: '의주 만상 객주', hanja: '灣商', greet: '책문 물건이면 무엇이든 받소. 홍삼은 값을 잘 쳐 주지.', buy: [['qing_silk', 330]], sell: [['hongsam', 560], ['wild_ginseng', 1300], ['gold_ore', 360]] },
-  chaengmun_qing: { title: '책문 청 상인', hanja: '柵門', greet: '조선 인삼! 좋소, 좋소. 은으로 셈하겠소.', buy: [['qing_silk', 240], ['silver_ingot', 820]], sell: [['hongsam', 760], ['wild_ginseng', 1650], ['gold_ore', 430], ['copper', 330]] },
-  jeonju_market: { title: '전주장', hanja: '全州場', greet: '삼남 물건은 다 여기 모이지요.', buy: [['cheongsimhwan', 85], ['herbs', 130]], sell: [['qing_silk', 430], ['stolen_silk', 200], ['copper', 300], ['hongsam', 470]] },
+  kaesong_insam: { title: '개성 홍삼 도가', hanja: '홍삼', greet: '개성 홍삼이오. 책문이나 왜관에 가져가면 곱절은 받을 게요.', buy: [['hongsam', 380], ['cheongsimhwan', 90]], sell: [['wild_ginseng', 950]] },
+  uiju_mansang: { title: '의주 만상 객주', hanja: '만상', greet: '책문 물건이면 무엇이든 받소. 홍삼은 값을 잘 쳐 주지.', buy: [['qing_silk', 330]], sell: [['hongsam', 560], ['wild_ginseng', 1300], ['gold_ore', 360]] },
+  chaengmun_qing: { title: '책문 청 상인', hanja: '책문', greet: '조선 인삼! 좋소, 좋소. 은으로 셈하겠소.', buy: [['qing_silk', 240], ['silver_ingot', 820]], sell: [['hongsam', 760], ['wild_ginseng', 1650], ['gold_ore', 430], ['copper', 330]] },
+  jeonju_market: { title: '전주장', hanja: '전주장', greet: '삼남 물건은 다 여기 모이지요.', buy: [['cheongsimhwan', 85], ['herbs', 130]], sell: [['qing_silk', 430], ['stolen_silk', 200], ['copper', 300], ['hongsam', 470]] },
   daegu_herb: {
-    title: '대구 약령시 도가', hanja: '藥令市', greet: '약령시가 섰소! 오늘 값은 오늘뿐이오.', buy: [['herbs', 120], ['cheongsimhwan', 80]], sell: [['herbs', 170], ['wild_ginseng', 1200], ['hongsam', 520]], vol: true,
+    title: '대구 약령시 도가', hanja: '약령시', greet: '약령시가 섰소! 오늘 값은 오늘뿐이오.', buy: [['herbs', 120], ['cheongsimhwan', 80]], sell: [['herbs', 170], ['wild_ginseng', 1200], ['hongsam', 520]], vol: true,
     open: (ctx) => (yangnyeong(ctx) ? null : '약령시는 봄(2~3월)·가을(10~11월)에만 선다'),
   },
-  gangneung_herb: { title: '강릉 약재 객주', hanja: '藥材', greet: '심마니가 가져온 삼이면 값을 잘 쳐 드리지.', buy: [['herbs', 140]], sell: [['wild_ginseng', 1100], ['herbs', 150]] },
+  gangneung_herb: { title: '강릉 약재 객주', hanja: '약재', greet: '심마니가 가져온 삼이면 값을 잘 쳐 드리지.', buy: [['herbs', 140]], sell: [['wild_ginseng', 1100], ['herbs', 150]] },
   hoeryong_gaesi: {
-    title: '회령 개시', hanja: '開市', greet: '개시 날이오. 청 상인과 거래하시오.', buy: [['qing_silk', 260], ['silver_ingot', 880]], sell: [['hongsam', 700], ['copper', 420], ['wild_ginseng', 1400]],
+    title: '회령 개시', hanja: '개시', greet: '개시 날이오. 청 상인과 거래하시오.', buy: [['qing_silk', 260], ['silver_ingot', 880]], sell: [['hongsam', 700], ['copper', 420], ['wild_ginseng', 1400]],
     open: (ctx) => (ctx.time.month >= 10 ? null : '회령 개시는 10~12월에만 선다'),
   },
   waegwan: {
-    title: '왜관 뒷거래', hanja: '倭館', greet: '쉿… 은이나 인삼이 있소? 칼과 구리를 내주지.', buy: [['waegeom', 700], ['copper', 240]], sell: [['hongsam', 720], ['silver_ingot', 1150], ['gold_ore', 450], ['wild_ginseng', 1500]], crime: 'wae_smuggling',
+    title: '왜관 뒷거래', hanja: '왜관', greet: '쉿… 은이나 인삼이 있소? 칼과 구리를 내주지.', buy: [['waegeom', 700], ['copper', 240]], sell: [['hongsam', 720], ['silver_ingot', 1150], ['gold_ore', 450], ['wild_ginseng', 1500]], crime: 'wae_smuggling',
     open: (ctx) => (ctx.time.hour >= 21 || ctx.time.hour < 4 ? null : '낮에는 보는 눈이 많소. 밤(해시 이후)에 다시 오시오'),
   },
 };
@@ -138,7 +138,7 @@ export class RegionSystem {
       floorAt: (x, z) => geo.floorAt(x, z),
       roadSurfaceAt: (x, z) => geo.roadSurfaceAt(x, z),
     };
-    this.region = { inHanyang: true, provinceId: 'gyeonggi', province: '경기도', provinceHanja: '京畿道', place: '한양 도성', placeHanja: '漢陽', hubId: null, lawOrg: '좌·우포도청' };
+    this.region = { inHanyang: true, provinceId: 'gyeonggi', province: '경기도', provinceHanja: '경기도', place: '한양 도성', placeHanja: '한양', hubId: null, lawOrg: '좌·우포도청' };
   }
 
   async loadRules(base: string): Promise<void> {
@@ -268,7 +268,7 @@ export class RegionSystem {
       r.province = pi.name;
       r.provinceHanja = pi.hanja;
       r.place = '한양 도성';
-      r.placeHanja = '漢陽';
+      r.placeHanja = '한양';
       r.hubId = null;
       r.rule = undefined;
     } else {
@@ -334,7 +334,7 @@ export class RegionSystem {
     const inChaengmun = !!cm && Math.hypot(cm.x - p.x, cm.z - p.z) < cm.r * 1.5;
     if (inQing && !inChaengmun && !this.wasQing) {
       ctx.wanted.forceCrime('beomwol', p);
-      ctx.hud.notify('범월(犯越) — 국경을 넘었다! 진영 군사들이 쫓는다', 'danger', 4);
+      ctx.hud.notify('범월 — 국경을 넘었다! 진영 군사들이 쫓는다', 'danger', 4);
     }
     this.wasQing = inQing && !inChaengmun;
     // 출륙금지령
@@ -382,7 +382,7 @@ export class RegionSystem {
         break;
       case 'illegal_mining':
       case 'ginseng_poaching':
-        if (first) ctx.hud.hint(z.rule === 'illegal_mining' ? '금광 — 허가 없이 캐면 잠채(潛採)' : '삼채단의 산 — 산삼을 캐면 밀채', 2.2);
+        if (first) ctx.hud.hint(z.rule === 'illegal_mining' ? '금광 — 허가 없이 캐면 잠채' : '삼채단의 산 — 산삼을 캐면 밀채', 2.2);
         break;
     }
   }
@@ -744,7 +744,7 @@ export class RegionSystem {
     ctx.input.exitLock();
     const choice = await ctx.hud.openModal({
       title: `${from.name} 역참`,
-      hanja: '驛',
+      hanja: '역',
       body: `역리: "어디로 가시려오? 파발마로 모셔다 드리리다."  (가진 돈 ${formatMoney(p.money)}${mul < 1 ? ' · 삯 반값' : ''})`,
       options: pick.map(({ s, d }) => {
         const near = this.geo.hubs.find((h) => !h.camp && Math.hypot(h.x - s.x, h.z - s.z) < 2500);
@@ -907,7 +907,7 @@ export class RegionSystem {
         ctx.input.exitLock();
         const ch = await ctx.hud.openModal({
           title: '송상 객주',
-          hanja: '松商',
+          hanja: '송상',
           body: `객주: "돈을 맡기면 어음을 써 드리지요. 개성·평양 어느 객주에서나 찾을 수 있소."  (가진 돈 ${formatMoney(p.money)} · 맡긴 돈 ${formatMoney(this.eoeum)})`,
           options: [
             { id: 'all', label: '가진 돈을 모두 맡기기', disabled: p.money <= 0 },
@@ -964,7 +964,7 @@ export class RegionSystem {
         const price = ctx.disguise.worn === 'yangban' ? 150 : 260;
         const ch = await ctx.hud.openModal({
           title: '사행 역관',
-          hanja: '譯官',
+          hanja: '역관',
           body: `역관: "연행 사행이 압록강을 건너오. 수행원 자리 하나쯤은… 성의만 보이시오." (사행 패는 이레 동안 쓴다)`,
           options: [{ id: 'buy', label: `수행원 패 받기 — ${formatMoney(price)}`, disabled: p.money < price }],
           cancelLabel: '그만두기',
@@ -984,7 +984,7 @@ export class RegionSystem {
         ctx.input.exitLock();
         const ch = await ctx.hud.openModal({
           title: '제주목 관아',
-          hanja: '濟州牧',
+          hanja: '제주목',
           body: '아전: "뭍에 나갈 일이 무엇이오? 공문은 함부로 내주지 않소."',
           options: [
             { id: 'pay', label: `사정을 아뢰고 공문 받기 — ${formatMoney(300)}`, disabled: p.money < 300 },
@@ -1006,7 +1006,7 @@ export class RegionSystem {
         ctx.input.exitLock();
         const ch = await ctx.hud.openModal({
           title: '수적 밀항선',
-          hanja: '密航',
+          hanja: '밀항',
           body: ok ? '수적: "물때가 좋소. 뭍 어디든 대 드리지."' : '수적: "누구냐, 네놈은? 우리 사람이 아니면 못 태운다."',
           options: [
             { id: 'go', label: `뭍으로 밀항 — ${formatMoney(120)}`, disabled: !ok || p.money < 120 },
@@ -1116,6 +1116,12 @@ export class RegionSystem {
     this.hubT = 0;
     this.spawnInfoT = 0;
     this.track();
+  }
+
+  /** 여정 화면을 띄우고 중간에 onArrive (자동 이동의 배·건너뛰기용) */
+  travel(title: string, text: string, dur: number, onArrive: () => void): void {
+    if (this.journey) return;
+    this.startJourney(title, text, dur, onArrive);
   }
 
   private startJourney(title: string, text: string, dur: number, onArrive: () => void): void {

@@ -7,7 +7,7 @@
    "level": 1,
    "minHeat": 10,
    "label": "소란",
-   "hanja": "騷亂",
+   "hanja": "소란",
    "cooldown": 14,
    "searchRadius": 35,
    "maxUnits": 3,
@@ -33,7 +33,7 @@
    "level": 2,
    "minHeat": 30,
    "label": "치안 사범",
-   "hanja": "治安事犯",
+   "hanja": "치안사범",
    "cooldown": 22,
    "searchRadius": 50,
    "maxUnits": 6,
@@ -79,7 +79,7 @@
    "level": 3,
    "minHeat": 60,
    "label": "중범죄",
-   "hanja": "重犯罪",
+   "hanja": "중범죄",
    "cooldown": 32,
    "searchRadius": 65,
    "maxUnits": 10,
@@ -122,7 +122,7 @@
    "level": 4,
    "minHeat": 100,
    "label": "치안 붕괴",
-   "hanja": "治安崩壞",
+   "hanja": "치안붕괴",
    "cooldown": 45,
    "searchRadius": 80,
    "maxUnits": 14,
@@ -161,7 +161,7 @@
    "level": 5,
    "minHeat": 160,
    "label": "국사범",
-   "hanja": "國事犯",
+   "hanja": "국사범",
    "cooldown": 60,
    "searchRadius": 100,
    "maxUnits": 18,
@@ -394,7 +394,7 @@
    "minLevel": 2
   },
   "illegal_mining": {
-   "label": "잠채(潛採)",
+   "label": "잠채",
    "heat": 32,
    "minLevel": 2
   },
@@ -419,7 +419,7 @@
    "minLevel": 3
   },
   "beomwol": {
-   "label": "범월(犯越) — 국경 침범",
+   "label": "범월 — 국경 침범",
    "heat": 200,
    "minLevel": 5
   },
@@ -434,7 +434,7 @@
    "minLevel": 5
   },
   "ranch_horse_theft": {
-   "label": "국마(國馬) 절도",
+   "label": "국마 절도",
    "heat": 32,
    "minLevel": 2
   },

@@ -80,7 +80,7 @@ export class BribeWindow extends M2Window<BribeResult> {
     const p = this.begin();
     this.def = def;
     this.titleEl.textContent = def.title;
-    this.sealEl.textContent = def.hanja ?? '賂';
+    this.sealEl.textContent = def.hanja ?? '뇌';
     this.bodyEl.textContent = def.body;
     this.moneyEl.textContent = '';
     make('span', 'jp-win__money-l', '전대', this.moneyEl);

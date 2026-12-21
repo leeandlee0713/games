@@ -386,7 +386,7 @@ export class WantedSystem {
       if (!this.damoSent && this.level >= hcfg.minLevelForDamo && this.hideT >= hcfg.damoDelay) {
         this.damoSent = true;
         ctx.npcs.sendDamo(this.hideZone);
-        ctx.hud.notify('다모(茶母)가 안채로 들어선다!', 'danger', 3);
+        ctx.hud.notify('다모가 안채로 들어선다!', 'danger', 3);
       }
       if (!this.stormed && d.anchaeStorm && this.hideT >= hcfg.stormDelay) {
         this.stormed = true;

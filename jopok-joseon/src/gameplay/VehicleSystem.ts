@@ -11,7 +11,7 @@ import type { InteractOffer } from './PlayerController';
 export type VehicleKind = 'horse' | 'oxcart' | 'boat' | 'gama';
 
 const ASSET: Record<VehicleKind, string> = { horse: 'veh_horse', oxcart: 'veh_oxcart', boat: 'veh_boat', gama: 'veh_gama_carried' };
-const NAME: Record<VehicleKind, [string, string]> = { horse: ['말', '馬'], oxcart: ['달구지', '牛車'], boat: ['나룻배', '渡船'], gama: ['사인교 가마', '轎'] };
+const NAME: Record<VehicleKind, [string, string]> = { horse: ['말', '마'], oxcart: ['달구지', '우차'], boat: ['나룻배', '도선'], gama: ['사인교 가마', '교'] };
 const RIDER: Record<VehicleKind, RigLocomotion> = { horse: 'mounted', oxcart: 'drive', boat: 'row', gama: 'sit' };
 const THEFT: Record<VehicleKind, string> = { horse: 'horse_theft', oxcart: 'cart_theft', boat: 'boat_theft', gama: 'gama_assault' };
 /** 강물 흐름 (서쪽, m/s) */
@@ -399,7 +399,7 @@ export class VehicleSystem {
     const dests = ctx.data.map.m2.gamaDestinations;
     const choice = await ctx.hud.openModal({
       title: '사인교 가마',
-      hanja: '轎',
+      hanja: '교',
       body: `가마꾼: "나으리, 어디로 모실깝쇼?" (삯 ${fee}푼 · F로 언제든 내린다)`,
       options: dests.map((d, i) => ({ id: String(i), label: d.name, detail: `약 ${Math.round(Math.hypot(d.x - v.pos.x, d.z - v.pos.z))}m` })),
       cancelLabel: '그만두기',
