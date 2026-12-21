@@ -17,6 +17,9 @@ export const groups = (member: number, filter: number): number => ((member & 0xf
 
 export const WORLD_SOLID = G.STATIC | G.PROP | G.GATE;
 
+/** 레이 필터에 더하면 지형(높이맵)은 건너뜀 — 비탈을 벽으로 보지 않게 (어떤 충돌체도 이 비트에 속하지 않음) */
+export const NO_TERRAIN = 0x8000;
+
 export interface RayHit {
   toi: number;
   point: THREE.Vector3;
@@ -156,6 +159,8 @@ export class PhysicsWorld {
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
       groups(0xffff, filterMask),
       exclude ?? undefined,
+      undefined,
+      filterMask & NO_TERRAIN ? this.notTerrain : undefined,
     );
     if (!hit) return null;
     const t = hit.timeOfImpact;
@@ -167,6 +172,8 @@ export class PhysicsWorld {
     };
   }
 
+  private readonly notTerrain = (c: RAPIER.Collider): boolean => { const o = this.owners.get(c.handle); return !(o && o.kind === 'static' && o.tag === 'terrain'); };
+
   /** 가벼운 레이 (거리만) */
   rayDist(origin: THREE.Vector3Like, dir: THREE.Vector3Like, maxDist: number, filterMask: number = WORLD_SOLID, exclude?: RAPIER.Collider | null): number {
     _ray.origin.x = origin.x;
@@ -175,7 +182,7 @@ export class PhysicsWorld {
     _ray.dir.x = dir.x;
     _ray.dir.y = dir.y;
     _ray.dir.z = dir.z;
-    const hit = this.world.castRay(_ray, maxDist, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, groups(0xffff, filterMask), exclude ?? undefined);
+    const hit = this.world.castRay(_ray, maxDist, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, groups(0xffff, filterMask), exclude ?? undefined, undefined, filterMask & NO_TERRAIN ? this.notTerrain : undefined);
     return hit ? hit.timeOfImpact : Infinity;
   }
 

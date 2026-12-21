@@ -12,12 +12,11 @@ const MAX_CELLS = 140;
  * 길찾기 격자에 표시되지 않은 담·집 모퉁이도 돌아갈 수 있게 합니다.
  * 돌려주는 값: 모퉁이 점들 (출발점 제외, 도착점 포함) 또는 null.
  */
-export function planAround(ctx: GameContext, fx: number, fz: number, tx: number, tz: number, clearance = 1): { x: number; z: number }[] | null {
-  const pad = 45;
+export function planAround(ctx: GameContext, fx: number, fz: number, tx: number, tz: number, clearance = 1, pad = 45, maxCells = MAX_CELLS): { x: number; z: number }[] | null {
   let x0 = Math.min(fx, tx) - pad, x1 = Math.max(fx, tx) + pad;
   let z0 = Math.min(fz, tz) - pad, z1 = Math.max(fz, tz) + pad;
   // 너무 넓으면 출발점 쪽으로 잘라냄
-  const span = MAX_CELLS * CELL;
+  const span = maxCells * CELL;
   if (x1 - x0 > span) {
     const c = Math.max(x0 + span / 2, Math.min(x1 - span / 2, fx + Math.sign(tx - fx) * (span / 2 - pad)));
     x0 = c - span / 2;

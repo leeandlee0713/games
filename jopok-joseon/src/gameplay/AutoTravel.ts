@@ -1,7 +1,7 @@
 import type { GameContext } from '../core/GameContext';
 import { angleDiff, dampAngle, formatMoney } from '../core/MathUtil';
 import * as THREE from 'three';
-import { G, WORLD_SOLID } from '../engine/PhysicsWorld';
+import { G, NO_TERRAIN, WORLD_SOLID } from '../engine/PhysicsWorld';
 import { planAround } from './LocalPlanner';
 
 const _dir = new THREE.Vector3();
@@ -401,7 +401,9 @@ export class AutoTravel {
     let ai = t.i;
     while (ai < t.wps.length - 1 && t.wps[ai].detour) ai++;
     const anchor = t.wps[ai];
-    const ad = Math.hypot(anchor.x - p.x, anchor.z - p.z);
+    // 우회로를 따라가는 중이면 남은 우회로 길이로 잼 (우회로는 처음엔 큰길 점에서 멀어지기도 함)
+    let ad = Math.hypot(t.wps[t.i].x - p.x, t.wps[t.i].z - p.z);
+    for (let k = t.i; k < ai; k++) ad += Math.hypot(t.wps[k + 1].x - t.wps[k].x, t.wps[k + 1].z - t.wps[k].z);
     // 우회 모퉁이를 끼워 넣으면 인덱스만 밀리니 좌표로 같은 점인지 봄
     const aKey = Math.round(anchor.x) * 100003 + Math.round(anchor.z);
     if (aKey !== t.anchorI) {
@@ -554,20 +556,35 @@ export class AutoTravel {
     const from = nav.walkable(p.x, p.z) ? { x: p.x, z: p.z } : nav.nearestWalkable(p.x, p.z, 6);
     const to = nav.walkable(w.x, w.z) ? { x: w.x, z: w.z } : nav.nearestWalkable(w.x, w.z, 10);
     if (!from || !to) return false;
-    const path = nav.findPath(from.x, from.z, to.x, to.z, { maxExpand: 80000 });
     const pts: Wp[] = [];
+    // 지방 고을 집·담은 길찾기 격자에 없으므로 실제 충돌체로 먼저 찾아 봄
+    if (this.ctx.region) {
+      const cl = this.ctx.vehicles.active ? 1.0 : 0.4;
+      const local = planAround(this.ctx, p.x, p.z, w.x, w.z, cl) ?? planAround(this.ctx, p.x, p.z, w.x, w.z, cl, 90, 230);
+      if (local && local.length >= 2) {
+        for (const q of local.slice(0, -1)) pts.push({ x: q.x, z: q.z, kind: 'walk', tight: true, detour: true });
+        t.wps.splice(t.i, 0, ...pts);
+        t.detourI = t.i;
+        t.anchorI = -1;
+        return true;
+      }
+    }
+    const path = nav.findPath(from.x, from.z, to.x, to.z, { maxExpand: 80000 });
     if (path && path.length >= 6) {
       // 길찾기 격자가 실제로 돌아가는 길을 줌
       for (let k = 2; k + 1 < path.length; k += 2) pts.push({ x: path[k], z: path[k + 1], kind: 'walk', tight: true, detour: true });
     } else {
       // 격자에 없는 담·집이 막고 있음 → 실제 충돌체로 그 자리 길찾기
       const riding = !!this.ctx.vehicles.active;
-      const local = planAround(this.ctx, p.x, p.z, w.x, w.z, riding ? 1.0 : 0.4);
+      const cl = riding ? 1.0 : 0.4;
+      // 집 한 구역을 크게 돌아야 하면 처음 상자 밖으로 나가므로 넓혀서 한 번 더
+      const local = planAround(this.ctx, p.x, p.z, w.x, w.z, cl) ?? planAround(this.ctx, p.x, p.z, w.x, w.z, cl, 90, 230);
       if (!local || local.length < 2) return false;
       for (const q of local.slice(0, -1)) pts.push({ x: q.x, z: q.z, kind: 'walk', tight: true, detour: true });
     }
     t.wps.splice(t.i, 0, ...pts);
     t.detourI = t.i;
+    t.anchorI = -1; // 남은 거리를 우회로 기준으로 다시 잼
     return true;
   }
 
@@ -580,7 +597,8 @@ export class AutoTravel {
     for (const side of [-1, 0, 1])
       for (const h of heights) {
         _org.set(pos.x + lx * side * halfW, pos.y + h, pos.z + lz * side * halfW);
-        m = Math.min(m, this.ctx.physics.rayDist(_org, _dir, m, mask));
+        // 비탈길(지형)은 벽이 아님
+        m = Math.min(m, this.ctx.physics.rayDist(_org, _dir, m, mask | NO_TERRAIN));
       }
     return m;
   }

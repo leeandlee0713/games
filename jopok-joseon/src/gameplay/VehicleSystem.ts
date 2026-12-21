@@ -7,7 +7,7 @@ import { rng } from '../core/Random';
 import type { NPC } from '../ai/NPC';
 import { CitizenAI } from '../ai/CitizenAI';
 import type { InteractOffer } from './PlayerController';
-import { G, WORLD_SOLID } from '../engine/PhysicsWorld';
+import { G, NO_TERRAIN, WORLD_SOLID } from '../engine/PhysicsWorld';
 
 export type VehicleKind = 'horse' | 'oxcart' | 'boat' | 'gama';
 
@@ -569,7 +569,8 @@ export class VehicleSystem {
       _fwd.set(fx * dir, 0, fz * dir);
       let hit = false;
       // 달리는 말은 가벼운 물건(독·자루·좌판)을 부수고 지나감
-      const mask = v.kind === 'horse' && Math.abs(v.speed) > 0.3 ? G.STATIC | G.GATE : WORLD_SOLID;
+      // 땅 위 탈것은 지형(비탈)을 벽으로 치지 않음 — 비탈은 아래 경사로 따로 봄
+      const mask = (v.kind === 'horse' && Math.abs(v.speed) > 0.3 ? G.STATIC | G.GATE : WORLD_SOLID) | (v.kind === 'boat' ? 0 : NO_TERRAIN);
       for (const side of [-1, 0, 1]) {
         const rx = -Math.cos(v.yaw) * side * v.halfW * 0.8, rz = Math.sin(v.yaw) * side * v.halfW * 0.8;
         _o.set(v.pos.x + rx, v.pos.y + (v.kind === 'boat' ? 0.5 : 0.9), v.pos.z + rz);
@@ -585,7 +586,9 @@ export class VehicleSystem {
       } else {
         if (ctx.terrain.waterAt(nx, nz) !== null && ctx.terrain.heightAt(nx, nz) < (ctx.terrain.waterAt(nx, nz) ?? 0) - 0.6) hit = true;
         const gy = ctx.world.surfaceY(nx, nz, v.pos.y + 1.2);
-        if (gy - v.pos.y > 0.7) hit = true; // 계단·담 턱
+        const tg = ctx.terrain.heightAt(nx, nz);
+        if (gy - Math.max(v.pos.y, tg) > 0.7) hit = true; // 계단·담 턱 (땅보다 솟은 것)
+        else if (tg - v.pos.y > look * 0.9) hit = true; // 너무 가파른 비탈
       }
       if (hit) {
         if (Math.abs(v.speed) > 5 && this.bumpT <= 0) {

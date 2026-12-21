@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { KoreaGeo, HubDef, HubFeature } from './KoreaGeo';
 import { BRK, type Placer } from './Placer';
 import { G, type PhysicsWorld } from '../../engine/PhysicsWorld';
+import { localToWorld } from '../../core/MathUtil';
 
 export interface HubAct {
   kind: string;
@@ -54,6 +55,20 @@ export interface HubRuntime {
 }
 
 const num = (v: unknown, d: number): number => (typeof v === 'number' ? v : d);
+
+/** 큰길(역로) 노면 반폭 + 말·수레가 지날 갓길 */
+const ROAD_CLEAR = 3.4 + 1.6;
+
+/** 너비 w·깊이 d 의 바닥이 큰길에 걸치는지 (바닥을 3m 간격으로 찍어 봄) */
+export function onRoad(geo: KoreaGeo, x: number, z: number, yaw: number, w: number, d: number): boolean {
+  const nx = Math.max(1, Math.ceil(w / 3)), nz = Math.max(1, Math.ceil(d / 3));
+  for (let i = 0; i <= nx; i++)
+    for (let j = 0; j <= nz; j++) {
+      const [wx, wz] = localToWorld(-w / 2 + (w * i) / nx, -d / 2 + (d * j) / nz, x, z, yaw);
+      if (geo.nearestRoad(wx, wz, ROAD_CLEAR)) return true;
+    }
+  return false;
+}
 let streetMat: THREE.MeshStandardMaterial | null = null;
 let pierMat: THREE.MeshStandardMaterial | null = null;
 
@@ -125,21 +140,47 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
           S: [w / 2, d / 2, -w / 2, d / 2],
           W: [-w / 2, d / 2, -w / 2, -d / 2],
         };
+        const gw = 18;
         for (const side of ['N', 'E', 'S', 'W']) {
           const [x0, z0, x1, z1] = corners[side];
           const [wx0, wz0] = W(x0, z0), [wx1, wz1] = W(x1, z1);
-          if (gates.some((g) => g.side === side)) {
-            const mx = (wx0 + wx1) / 2, mz = (wz0 + wz1) / 2;
-            const L = Math.hypot(wx1 - wx0, wz1 - wz0);
-            const ux = (wx1 - wx0) / L, uz = (wz1 - wz0) / L;
-            const gw = 18;
-            p.wallLine(wall, wx0, wz0, mx - (ux * gw) / 2, mz - (uz * gw) / 2, h, 14);
-            p.wallLine(wall, mx + (ux * gw) / 2, mz + (uz * gw) / 2, wx1, wz1, h, 14);
-            const yaw = Math.atan2(-uz, ux);
-            p.place('bldg_eupseong_gate', mx, mz, yaw, { w: gw, d: 8 });
-            rt.gates.push({ x: mx, z: mz });
-            taken.push({ x: mx, z: mz, r: 12 });
-          } else p.wallLine(wall, wx0, wz0, wx1, wz1, h, 14);
+          const L = Math.hypot(wx1 - wx0, wz1 - wz0);
+          const ux = (wx1 - wx0) / L, uz = (wz1 - wz0) / L;
+          // 터진 구간: 정해 둔 문(가운데) + 큰길이 성벽에 닿는 구간 전부
+          const open: [number, number][] = gates.some((g) => g.side === side) ? [[L / 2 - gw / 2, L / 2 + gw / 2]] : [];
+          let run = -1;
+          for (let t = 0; t <= L + 0.01; t += 2) {
+            const hit = !!geo.nearestRoad(wx0 + ux * t, wz0 + uz * t, ROAD_CLEAR + 1);
+            if (hit && run < 0) run = t;
+            if ((!hit || t + 2 > L) && run >= 0) {
+              const end = hit ? t : t - 2;
+              const mid = (run + end) / 2, half = Math.max(gw / 2, (end - run) / 2 + 2);
+              open.push([Math.max(0, mid - half), Math.min(L, mid + half)]);
+              run = -1;
+            }
+          }
+          open.sort((a, b) => a[0] - b[0]);
+          const merged: [number, number][] = [];
+          for (const o of open) {
+            const last = merged[merged.length - 1];
+            if (last && o[0] <= last[1] + 4) last[1] = Math.max(last[1], o[1]);
+            else merged.push([o[0], o[1]]);
+          }
+          let from = 0;
+          for (const [o0, o1] of merged) {
+            if (o0 - from > 1) p.wallLine(wall, wx0 + ux * from, wz0 + uz * from, wx0 + ux * o0, wz0 + uz * o0, h, 14);
+            // 문루는 터진 구간 가운데에 (길면 양끝은 무너진 성벽처럼 그냥 트임)
+            const c = (o0 + o1) / 2;
+            const gx = wx0 + ux * c, gz = wz0 + uz * c;
+            // 큰길이 지나는 터는 문루 없이 성벽만 틈 (문루 기둥 사이가 좁아 말·수레가 걸림)
+            const rh = geo.nearestRoad(gx, gz, ROAD_CLEAR + gw / 2);
+            const roadHere = !!rh && !(rh.d < 1.2 && Math.abs(rh.dx * ux + rh.dz * uz) < 0.2);
+            if (o1 - o0 <= gw + 0.5 && !roadHere) p.place('bldg_eupseong_gate', gx, gz, Math.atan2(-uz, ux), { w: gw, d: 8 });
+            rt.gates.push({ x: gx, z: gz });
+            taken.push({ x: gx, z: gz, r: 12 });
+            from = o1;
+          }
+          if (L - from > 1) p.wallLine(wall, wx0 + ux * from, wz0 + uz * from, wx1, wz1, h, 14);
         }
         break;
       }
@@ -179,6 +220,8 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
           break;
         }
         if (!dry(x, z) && !(f.a as string).startsWith('prop_')) break;
+        // 큰길을 막는 건물은 짓지 않음 (말·수레·자동 이동이 지나야 함)
+        if ((f.a as string).startsWith('bldg_') && onRoad(geo, x, z, yaw, 10, 8)) break;
         p.place(f.a as string, x, z, yaw, (f.p as Record<string, unknown>) ?? {});
         break;
       }
@@ -205,6 +248,7 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
               const x = ax + ux * t + nx * off * side, z = az + uz * t + nz * off * side;
               if (!free(x, z, 6) || !dry(x, z) || Math.hypot(x - hub.x, z - hub.z) > hub.r * 1.05) continue;
               const yaw = Math.atan2(-nx * side, -nz * side);
+              if (onRoad(geo, x, z, yaw, spacing - 1.2, dep)) continue;
               p.place(id, x, z, yaw, { w: spacing - 1.2, d: dep });
               taken.push({ x, z, r: 6 });
             }
@@ -217,7 +261,7 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
         const [sx, sz] = f.step as [number, number];
         for (let x = ax; x <= bx; x += sx) for (let z = az; z <= bz; z += sz) {
           const [wx, wz] = W(x, z);
-          if (dry(wx, wz)) p.place(f.a as string, wx, wz, num(f.rot, 0));
+          if (dry(wx, wz) && !onRoad(geo, wx, wz, num(f.rot, 0), 4, 4)) p.place(f.a as string, wx, wz, num(f.rot, 0));
         }
         break;
       }
@@ -309,7 +353,7 @@ function streetLife(
   const range = (a: number, b: number): number => a + (b - a) * rnd();
   const dry = (x: number, z: number): boolean => geo.waterAt(x, z) === null && geo.heightAt(x, z) > 0.4;
   const clear = (x: number, z: number, r: number): boolean =>
-    !landmarks.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r) && !rt.gates.some((g) => Math.hypot(g.x - x, g.z - z) < 12 + r);
+    !landmarks.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r) && !rt.gates.some((g) => Math.hypot(g.x - x, g.z - z) < 12 + r) && !geo.nearestRoad(x, z, ROAD_CLEAR + r * 0.5);
   const jeju = hub.zone === 'jeju';
   const kinds = jeju
     ? ['jar', 'jar', 'hay', 'sacks', 'jangdok', 'wood', 'baskets', 'bush']
