@@ -41,7 +41,19 @@ function meshOf(geo: THREE.BufferGeometry, mat: THREE.Material, name: string): T
 
 // ───────────────────────── 말 ─────────────────────────
 
+/** 말 치수: s = 몸 배율, kL = 다리 길이 배율, dy = 몸통 내림 (다리 위 끝이 몸에 붙도록) */
+interface HorseDims {
+  s: number;
+  kL: number;
+  dy: number;
+  maxSpeed: number;
+}
+const HORSE_DIMS: HorseDims = { s: 1, kL: 1, dy: 0, maxSpeed: 13 };
+/** 제주 조랑말: 몸 0.86배, 다리 0.78배 (짧고 굵은 다리), 기갑 ≈ 1.17 m */
+const PONY_DIMS: HorseDims = { s: 0.86, kL: 0.78, dy: 1.02 * 0.78 - 1.02 * 0.86, maxSpeed: 10 };
+
 interface HorseGeo {
+  dims: HorseDims;
   body: THREE.BufferGeometry;
   neck: THREE.BufferGeometry;
   tail: THREE.BufferGeometry;
@@ -56,7 +68,8 @@ const HORSE_Z = 0.86;
 const UPPER_LEN = 0.47;
 const LOWER_LEN = 0.55;
 
-function buildHorseGeo(colors: Record<string, string>): HorseGeo {
+function buildHorseGeo(colors: Record<string, string>, dims: HorseDims = HORSE_DIMS): HorseGeo {
+  const pony = dims !== HORSE_DIMS;
   const body = colors.body ?? '#5a3f2b';
   const mane = colors.mane ?? '#1d1612';
   const saddle = colors.saddle ?? '#7a2a24';
@@ -101,9 +114,15 @@ function buildHorseGeo(colors: Record<string, string>): HorseGeo {
   n.box(0.2, 0.03, 0.03, T(0, 0.6, 0.36, 0.3, 0, 0), { color: saddle, noise: 0 });
   n.box(0.012, 0.012, 0.6, T(0, 0.38, 0.1, 0.5, 0, 0), { color: '#3a2a1a', noise: 0 });
 
+  if (pony) {
+    // 조랑말: 덥수룩한 갈기 (목 양옆으로 늘어짐) + 앞머리털
+    for (const sx of [-1, 1]) n.box(0.05, 0.55, 0.16, T(sx * 0.05, 0.28, 0.04, neckAng, 0, sx * 0.25), { color: mane, noise: 0.1 });
+    n.box(0.12, 0.12, 0.06, T(0, 0.64, 0.42, 0.9, 0, 0), { color: mane, noise: 0.1 });
+  }
+
   // 꼬리 (피벗: 엉덩이 뒤, y 1.32, z -0.92)
   const t = new MeshBuilder({ seed: 23 });
-  t.cylinder(0.05, 0.09, 0.7, 6, T(0, -0.33, -0.08, -0.25, 0, 0), { color: mane, noise: 0.08 });
+  t.cylinder(0.05, pony ? 0.13 : 0.09, pony ? 0.8 : 0.7, 6, T(0, pony ? -0.38 : -0.33, -0.08, -0.25, 0, 0), { color: mane, noise: 0.08 });
 
   // 다리 (피벗 아래로 -Y): 위(넓적다리/팔뚝), 아래(정강이+발굽)
   const legUpper = (front: boolean): THREE.BufferGeometry => {
@@ -120,10 +139,15 @@ function buildHorseGeo(colors: Record<string, string>): HorseGeo {
     return geoOf(m);
   };
   // 전체 길이 ≈ 2.2 m 로 앞뒤 축소
-  const zs = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.scale(1, 1, HORSE_Z);
+  const { s, kL, dy } = dims;
+  const zs = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.scale(1, 1, HORSE_Z).scale(s, s, s).translate(0, dy, 0);
+  // 몸 부분 피벗 기준 지오메트리(목·꼬리)는 피벗 위치를 따로 옮기므로 배율만
+  const ps = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.scale(1, 1, HORSE_Z).scale(s, s, s);
+  const ls = (g: THREE.BufferGeometry): THREE.BufferGeometry => (pony ? g.scale(s * 1.12, kL, s * 1.12) : g);
   return {
-    body: zs(geoOf(b)), neck: zs(geoOf(n)), tail: zs(geoOf(t)),
-    upperF: legUpper(true), lowerF: legLower(true), upperH: legUpper(false), lowerH: legLower(false),
+    dims,
+    body: zs(geoOf(b)), neck: ps(geoOf(n)), tail: ps(geoOf(t)),
+    upperF: ls(legUpper(true)), lowerF: ls(legLower(true)), upperH: ls(legUpper(false)), lowerH: ls(legLower(false)),
   };
 }
 
@@ -146,7 +170,11 @@ class HorseRig implements MountRig {
   private time = Math.random() * 10;
   private gallopW = 0;
 
+  private readonly kL: number;
+
   constructor(geo: HorseGeo, assetId: string) {
+    const { s, kL, dy, maxSpeed } = geo.dims;
+    this.kL = kL;
     this.root = new THREE.Group();
     this.root.name = assetId;
     this.body = new THREE.Group();
@@ -155,12 +183,12 @@ class HorseRig implements MountRig {
     this.body.add(meshOf(geo.body, MAT.character, 'torso'));
     this.neck = new THREE.Group();
     this.neck.name = 'neck';
-    this.neck.position.set(0, 1.35, 0.62 * HORSE_Z);
+    this.neck.position.set(0, 1.35 * s + dy, 0.62 * HORSE_Z * s);
     this.neck.add(meshOf(geo.neck, MAT.character, 'head'));
     this.body.add(this.neck);
     this.tail = new THREE.Group();
     this.tail.name = 'tail';
-    this.tail.position.set(0, 1.32, -0.92 * HORSE_Z);
+    this.tail.position.set(0, 1.32 * s + dy, -0.92 * HORSE_Z * s);
     this.tail.add(meshOf(geo.tail, MAT.character, 'tail'));
     this.body.add(this.tail);
     // 다리: LF, RF, LH, RH — 평보 4박 (LH 0, LF .25, RH .5, RF .75), 횡습보 (RH 0, LH .1, RF .5, LF .6)
@@ -172,10 +200,10 @@ class HorseRig implements MountRig {
     ];
     for (const [x, z, front, wo, go] of defs) {
       const upper = new THREE.Group();
-      upper.position.set(x, LEG_TOP_Y, z * HORSE_Z);
+      upper.position.set(x * s, LEG_TOP_Y * kL, z * HORSE_Z * s);
       upper.add(meshOf(front ? geo.upperF : geo.upperH, MAT.character, 'legUpper'));
       const lower = new THREE.Group();
-      lower.position.set(0, -UPPER_LEN, front ? 0 : -0.03);
+      lower.position.set(0, -UPPER_LEN * kL, front ? 0 : -0.03 * s);
       lower.add(meshOf(front ? geo.lowerF : geo.lowerH, MAT.character, 'legLower'));
       upper.add(lower);
       this.body.add(upper);
@@ -183,15 +211,19 @@ class HorseRig implements MountRig {
     }
     this.saddle = new THREE.Object3D();
     this.saddle.name = 'saddle';
-    this.saddle.position.set(0, 1.47, 0.0);
+    this.saddle.position.set(0, 1.47 * s + dy, 0.0);
     this.body.add(this.saddle);
+    const r3 = (v: number): number => Math.round(v * 1000) / 1000;
+    const cHalf: [number, number, number] = [r3(0.32 * s), r3(0.45 * s), r3(0.95 * s)];
+    const cCenter: [number, number, number] = [0, r3(1.1 * s + dy), r3(0.05 * s)];
     this.root.userData = {
       assetId, source: 'procedural',
-      colliders: [{ center: [0, 1.1, 0.05], half: [0.32, 0.45, 0.95], tag: 'solid' }] as ColliderSpec[],
-      length: 2.3, width: 0.7, height: 1.75,
-      colliderHalf: [0.32, 0.45, 0.95], colliderCenter: [0, 1.1, 0.05],
-      footprint: [0.7, 2.3],
-      maxSpeed: 13,
+      colliders: [{ center: cCenter, half: cHalf, tag: 'solid' }] as ColliderSpec[],
+      length: r3(2.3 * s), width: r3(0.7 * s), height: r3(1.75 * s + dy),
+      colliderHalf: cHalf, colliderCenter: cCenter,
+      footprint: [r3(0.7 * s), r3(2.3 * s)],
+      saddleHeight: r3(1.47 * s + dy),
+      maxSpeed,
       riderLocomotion: 'mounted',
     };
   }
@@ -203,7 +235,7 @@ class HorseRig implements MountRig {
     const gTarget = sstep(2.6, 3.4, sp);
     this.gallopW += (gTarget - this.gallopW) * (1 - Math.exp(-6 * d));
     const g = this.gallopW;
-    const stride = 1.6 * (1 - g) + 3.0 * g;
+    const stride = (1.6 * (1 - g) + 3.0 * g) * this.kL;
     this.phase = (this.phase + (sp * d) / stride) % 1000;
     const moving = clamp(sp / 1.2, 0, 1);
     const amp = (0.38 * (1 - g) + 0.7 * g) * moving;
@@ -591,7 +623,22 @@ class OxCartRig implements MountRig {
 
 // ───────────────────────── 나룻배 ─────────────────────────
 
+interface BoatCfg {
+  /** 노 젓는 자리 (발바닥) */
+  saddle: V3;
+  length: number;
+  width: number;
+  draft: number;
+  height: number;
+  colliderHalf: V3;
+  colliderCenter: V3;
+  maxSpeed: number;
+  /** 물결 흔들림 배율 (큰 배일수록 작게) */
+  sway: number;
+}
+
 interface BoatGeo {
+  cfg: BoatCfg;
   hull: THREE.BufferGeometry;
   oar: THREE.BufferGeometry;
 }
@@ -660,7 +707,156 @@ function buildBoatGeo(colors: Record<string, string>): BoatGeo {
   // 노깃 (물에 잠기는 넓은 날)
   o.box(0.035, 0.12, 1.0, T(0, 0, -1.4), { color: shadeHex(wood, 1.05), noise: 0.03 });
   o.box(0.03, 0.22, 1.2, T(0, 0, -2.5), { color: shadeHex(wood, 0.95), noise: 0.03 });
-  return { hull: geoOf(mb), oar: geoOf(o) };
+  return {
+    cfg: { saddle: BOAT_SADDLE, length: 7.0, width: 2.0, draft: BOAT_DRAFT, height: 0.62 + BOAT_DRAFT, colliderHalf: [1.0, 0.45, 3.5], colliderCenter: [0, 0.2, 0], maxSpeed: 3.2, sway: 1 },
+    hull: geoOf(mb), oar: geoOf(o),
+  };
+}
+
+/** 노 (로컬 +Z = 노좆 → 손잡이, 원점 = 노좆). bladeLen = 노좆 뒤로 뻗는 길이 */
+function buildOarGeo(wood: string, woodD: string, bladeLen: number, seed: number): THREE.BufferGeometry {
+  const o = new MeshBuilder({ seed });
+  const tot = bladeLen + 0.95;
+  o.cylinder(0.035, 0.035, tot, 6, T(0, 0, 0.95 - tot / 2, Math.PI / 2, 0, 0), { color: shadeHex(wood, 1.15), noise: 0.03 });
+  o.box(0.26, 0.04, 0.04, T(0, 0, 0.85), { color: woodD, noise: 0 });
+  o.box(0.05, 0.05, 0.12, T(0, 0, 0), { color: '#3e4044', noise: 0 });
+  o.box(0.035, 0.12, bladeLen * 0.4, T(0, 0, -bladeLen * 0.4), { color: shadeHex(wood, 1.05), noise: 0.03 });
+  o.box(0.03, 0.22, bladeLen * 0.45, T(0, 0, -bladeLen * 0.8), { color: shadeHex(wood, 0.95), noise: 0.03 });
+  return geoOf(o);
+}
+
+/** 노좆 받침 기둥 (saddle + ROW_PIVOT, 바닥 y0 에서) */
+function oarPost(mb: MeshBuilder, saddle: V3, y0: number, color: string): void {
+  const px = saddle[0] + ROW_PIVOT[0], py = saddle[1] + ROW_PIVOT[1], pz = saddle[2] + ROW_PIVOT[2];
+  mb.box(0.14, py - y0, 0.14, T(px, (py + y0) / 2, pz), { color, noise: 0.03 });
+  mb.cylinder(0.018, 0.018, 0.1, 5, T(px, py + 0.04, pz), { color: '#3e4044', noise: 0 });
+}
+
+const TEU_SADDLE: V3 = [-0.35, 0.14, -1.55];
+
+/** 테우: 제주 통나무 뗏목 (구상나무 통나무 8개 + 가로 멍에 3 + 이물 들림), 선미 노 하나 */
+function buildTeuGeo(colors: Record<string, string>): BoatGeo {
+  const wood = colors.wood ?? '#8a6a48';
+  const woodD = pal('woodDark', '#4a321d');
+  const mb = new MeshBuilder({ seed: 71 });
+  const n = 8;
+  const rr = 0.115;
+  const W = n * rr * 2;
+  for (let i = 0; i < n; i++) {
+    const x = -W / 2 + rr + i * rr * 2;
+    const len = 5.0 - Math.abs(i - (n - 1) / 2) * 0.12;
+    const c = shadeHex(wood, 0.88 + ((i * 37) % 7) * 0.035);
+    // 뒤 ¾ 은 수평, 이물 쪽 ¼ 은 살짝 들림
+    const flat = len * 0.72;
+    mb.cylinder(rr * 0.95, rr, flat, 7, T(x, 0.02, -len / 2 + flat / 2, Math.PI / 2, 0, 0), { color: c, noise: 0.06 });
+    const up = len - flat;
+    mb.cylinder(rr * 0.85, rr * 0.95, up + 0.04, 7, T(x, 0.02 + Math.sin(0.22) * up / 2, -len / 2 + flat + Math.cos(0.22) * up / 2 - 0.02, Math.PI / 2 - 0.22, 0, 0), { color: c, noise: 0.06 });
+    mb.cylinder(rr * 0.85, rr * 0.85, 0.02, 7, T(x, 0.02, -len / 2, Math.PI / 2, 0, 0), { color: shadeHex(c, 1.25), noise: 0 });
+  }
+  // 멍에 (가로대) + 나무못
+  for (const z of [-1.6, -0.2, 1.1]) mb.box(W + 0.16, 0.08, 0.12, T(0, rr + 0.04, z), { color: woodD, noise: 0.04 });
+  // 짐 놓는 상자리 (가운데 판)
+  mb.box(0.9, 0.05, 0.9, T(0.15, rr + 0.1, 0.45), { color: shadeHex(wood, 1.15), noise: 0.05 });
+  // 그물 뭉치·밧줄 사리
+  mb.sphere(0.25, 6, 3, T(0.3, rr + 0.25, 0.4, 0, 0, 0, 1.2, 0.6, 1), { color: '#8a7a58', noise: 0.12 });
+  mb.torus(0.15, 0.03, 3, 9, T(-0.45, rr + 0.04, 1.3, Math.PI / 2, 0, 0), { color: '#a08a5c', noise: 0.04 });
+  oarPost(mb, TEU_SADDLE, rr - 0.02, woodD);
+  return {
+    cfg: { saddle: TEU_SADDLE, length: 5.0, width: Math.round((W + 0.16) * 100) / 100, draft: 0.1, height: 0.5, colliderHalf: [0.98, 0.2, 2.5], colliderCenter: [0, 0.02, 0], maxSpeed: 2.6, sway: 1.25 },
+    hull: geoOf(mb),
+    oar: buildOarGeo(wood, woodD, 2.6, 72),
+  };
+}
+
+const JOUN_DECK = 1.35;
+const JOUN_SADDLE: V3 = [-0.35, JOUN_DECK, -7.3];
+
+/** 조운선: 평저 세곡선 (길이 ≈ 18 m, 돛대 둘 + 대 엮은 돛, 갑판에 볏섬, 선미 키·노) */
+function buildJounGeo(colors: Record<string, string>): BoatGeo {
+  const wood = colors.wood ?? shadeHex(pal('wood', '#6b4a2b'), 1.02);
+  const woodD = pal('woodDark', '#4a321d');
+  const sailC = colors.sail ?? '#bfa878';
+  const mb = new MeshBuilder({ seed: 81 });
+  const yb = -0.85;
+  const L0 = -8.6, L1 = 8.0;
+  const xb = 1.9, xt = 2.65;
+  const yt = JOUN_DECK + 0.45;
+  const quad = (a: V3, b: V3, c: V3, d: V3, color: string): void => {
+    mb.tris([...a, ...b, ...c, ...a, ...c, ...d], new THREE.Matrix4(), { color, noise: 0.05 });
+    mb.tris([...a, ...c, ...b, ...a, ...d, ...c], new THREE.Matrix4(), { color: shadeHex(color, 0.8), noise: 0.05 });
+  };
+  // 평평한 바닥 + 옆판 (선수·선미로 좁아지고 들림)
+  quad([-xb, yb, L0], [xb, yb, L0], [xb, yb, L1], [-xb, yb, L1], shadeHex(wood, 0.75));
+  for (const sx of [-1, 1]) {
+    const b0: V3 = [sx * xb, yb, L0], b1: V3 = [sx * xb, yb, L1];
+    const t0: V3 = [sx * 2.1, yt + 0.35, -9.0], t1: V3 = [sx * xt, yt, -6.0], t2: V3 = [sx * xt, yt, 5.5], t3: V3 = [sx * 1.9, yt + 0.55, 9.0];
+    quad(b0, b1, t2, t1, wood);
+    mb.tris([...b0, ...t1, ...t0], new THREE.Matrix4(), { color: wood, noise: 0.05 });
+    mb.tris([...b0, ...t0, ...t1], new THREE.Matrix4(), { color: shadeHex(wood, 0.8), noise: 0.05 });
+    mb.tris([...b1, ...t3, ...t2], new THREE.Matrix4(), { color: wood, noise: 0.05 });
+    mb.tris([...b1, ...t2, ...t3], new THREE.Matrix4(), { color: shadeHex(wood, 0.8), noise: 0.05 });
+    beamZ(mb, t0, t1, 0.16, woodD);
+    beamZ(mb, t1, t2, 0.16, woodD);
+    beamZ(mb, t2, t3, 0.16, woodD);
+    for (const yy of [0.0, 0.7]) beamZ(mb, [sx * (xb + (xt - xb) * ((yy - yb) / (yt - yb))) * 1.005, yy, -5.6], [sx * (xb + (xt - xb) * ((yy - yb) / (yt - yb))) * 1.005, yy, 5.2], 0.05, shadeHex(wood, 0.68));
+  }
+  // 선수·선미 판
+  quad([-xb, yb, L0], [xb, yb, L0], [2.1, yt + 0.35, -9.0], [-2.1, yt + 0.35, -9.0], shadeHex(wood, 0.9));
+  quad([-xb, yb, L1], [xb, yb, L1], [1.9, yt + 0.55, 9.0], [-1.9, yt + 0.55, 9.0], shadeHex(wood, 0.9));
+  beamZ(mb, [-2.1, yt + 0.35, -9.0], [2.1, yt + 0.35, -9.0], 0.18, woodD);
+  beamZ(mb, [-1.9, yt + 0.55, 9.0], [1.9, yt + 0.55, 9.0], 0.18, woodD);
+  // 갑판 (윗면 y = JOUN_DECK) — 가룡목 머리가 뱃전 밖으로 나옴
+  mb.box(2 * xt - 0.1, 0.1, 16.2, T(0, JOUN_DECK - 0.05, -0.4), { color: shadeHex(wood, 1.12), noise: 0.05 });
+  for (const z of [-5.5, -2.5, 0.5, 3.5, 6.2]) mb.box(2 * xt + 0.5, 0.14, 0.18, T(0, JOUN_DECK - 0.2, z), { color: woodD, noise: 0.04 });
+  // 돛대 둘 + 대나무 살을 댄 돛 (활대 위·아래)
+  const masts: [number, number, number][] = [[3.4, 12.0, 4.2], [-1.6, 10.0, 3.6]];
+  for (const [mz, mh, sw] of masts) {
+    mb.cylinder(0.12, 0.2, mh, 7, T(0, JOUN_DECK + mh / 2, mz), { color: woodD, noise: 0.04 });
+    mb.box(0.5, 0.5, 0.5, T(0, JOUN_DECK + 0.25, mz), { color: woodD, noise: 0.03 });
+    const s0 = JOUN_DECK + 2.0, s1 = JOUN_DECK + mh - 0.6;
+    const sz = mz - 0.25;
+    // 돛 천 (앞뒤 두 면) — 살짝 뒤로 처짐
+    const nb = 7;
+    for (let k = 0; k < nb; k++) {
+      const y0 = s0 + ((s1 - s0) * k) / nb, y1 = s0 + ((s1 - s0) * (k + 1)) / nb;
+      const w0 = sw * (1 - 0.12 * (k / nb)), w1 = sw * (1 - 0.12 * ((k + 1) / nb));
+      const c = k % 2 ? sailC : shadeHex(sailC, 0.93);
+      const bulge = 0.18;
+      mb.tris([-w0 / 2, y0, sz - bulge, w0 / 2, y0, sz - bulge, w1 / 2, y1, sz - bulge, -w0 / 2, y0, sz - bulge, w1 / 2, y1, sz - bulge, -w1 / 2, y1, sz - bulge], new THREE.Matrix4(), { color: c, noise: 0.04 });
+      mb.tris([-w0 / 2, y0, sz - bulge, w1 / 2, y1, sz - bulge, w0 / 2, y0, sz - bulge, -w0 / 2, y0, sz - bulge, -w1 / 2, y1, sz - bulge, w1 / 2, y1, sz - bulge], new THREE.Matrix4(), { color: shadeHex(c, 0.85), noise: 0.04 });
+      mb.box(w0 + 0.2, 0.06, 0.06, T(0, y0, sz - bulge - 0.04), { color: '#6e5a3a', noise: 0 });
+    }
+    mb.box(sw * 0.9 + 0.3, 0.1, 0.1, T(0, s1, sz - 0.22), { color: woodD, noise: 0 });
+    // 돛줄
+    mb.box(0.02, mh - 1.0, 0.02, T(0, JOUN_DECK + (mh - 1.0) / 2 + 0.5, mz + 0.35, -0.02, 0, 0), { color: '#5a4a32', noise: 0 });
+  }
+  // 볏섬 (가마니) — 두 돛대 사이와 앞쪽에 층층이
+  const sack = '#c9b07a';
+  for (const [z0, nz] of [[-0.9, 6], [4.4, 3]] as [number, number][]) {
+    for (let iz = 0; iz < nz; iz++) {
+      for (let ix = 0; ix < 5; ix++) {
+        for (let iy = 0; iy < 2 - (ix === 0 || ix === 4 ? 1 : 0); iy++) {
+          const x = -1.8 + ix * 0.9, z = z0 + iz * 0.55, y = JOUN_DECK + 0.25 + iy * 0.44;
+          mb.cylinder(0.25, 0.25, 0.85, 7, T(x, y, z, 0, 0, Math.PI / 2, 1, 1, 0.9), { color: shadeHex(sack, 0.9 + ((ix + iz + iy) % 3) * 0.06), noise: 0.1 });
+        }
+      }
+    }
+  }
+  // 선미 키 (큰 키판 + 키자루), 선미 갑판 짚자리, 이물 닻줄 감개
+  mb.box(0.12, 2.6, 1.3, T(0, 0.2, -9.35), { color: woodD, noise: 0.04 });
+  mb.box(0.12, 0.12, 2.4, T(0, JOUN_DECK + 0.9, -8.2, 0.15, 0, 0), { color: woodD, noise: 0.03 });
+  mb.box(2.4, 0.03, 1.4, T(0, JOUN_DECK + 0.01, -6.6), { color: pal('thatch', '#c2a160'), noise: 0.08 });
+  mb.cylinder(0.18, 0.18, 1.6, 8, T(0, JOUN_DECK + 0.5, 7.6, 0, 0, Math.PI / 2), { color: woodD, noise: 0.03 });
+  mb.torus(0.32, 0.06, 3, 10, T(0.9, JOUN_DECK + 0.07, 7.0, Math.PI / 2, 0, 0), { color: '#a08a5c', noise: 0.04 });
+  // 세곡 깃발 장대 (선미)
+  mb.cylinder(0.04, 0.05, 3.2, 5, T(1.9, JOUN_DECK + 1.6, -8.3), { color: woodD, noise: 0 });
+  mb.box(0.02, 0.8, 0.6, T(1.9, JOUN_DECK + 2.8, -8.62), { color: '#c9a227', noise: 0.03 });
+  oarPost(mb, JOUN_SADDLE, JOUN_DECK, woodD);
+  return {
+    cfg: { saddle: JOUN_SADDLE, length: 18.0, width: 5.4, draft: 0.85, height: JOUN_DECK + 12.0 + 0.85, colliderHalf: [2.65, 1.3, 9.0], colliderCenter: [0, 0.45, 0], maxSpeed: 4.5, sway: 0.45 },
+    hull: geoOf(mb),
+    oar: buildOarGeo(wood, woodD, 4.6, 82),
+  };
 }
 
 /**
@@ -676,22 +872,26 @@ class BoatRig implements MountRig {
   private phase = 0;
   private amp = 0.3;
   private time = Math.random() * 10;
+  private readonly cfg: BoatCfg;
 
   constructor(geo: BoatGeo, assetId: string) {
     this.root = new THREE.Group();
     this.root.name = assetId;
     this.hull = pivot(this.root, 'hull', 0, 0, 0, geo.hull);
-    this.saddle = pivot(this.hull, 'saddle', BOAT_SADDLE[0], BOAT_SADDLE[1], BOAT_SADDLE[2]);
-    this.pivotPos.set(BOAT_SADDLE[0] + ROW_PIVOT[0], BOAT_SADDLE[1] + ROW_PIVOT[1], BOAT_SADDLE[2] + ROW_PIVOT[2]);
+    const c = geo.cfg;
+    this.cfg = c;
+    const sd = c.saddle;
+    this.saddle = pivot(this.hull, 'saddle', sd[0], sd[1], sd[2]);
+    this.pivotPos.set(sd[0] + ROW_PIVOT[0], sd[1] + ROW_PIVOT[1], sd[2] + ROW_PIVOT[2]);
     this.oar = pivot(this.hull, 'oar', this.pivotPos.x, this.pivotPos.y, this.pivotPos.z, geo.oar);
     this.root.userData = {
       assetId, source: 'procedural',
-      length: 7.0, width: 2.0, draft: BOAT_DRAFT, height: 0.62 + BOAT_DRAFT,
-      colliderHalf: [1.0, 0.45, 3.5], colliderCenter: [0, 0.2, 0],
-      colliders: [{ center: [0, 0.2, 0], half: [1.0, 0.45, 3.5], tag: 'solid' }] as ColliderSpec[],
-      footprint: [2.0, 7.0],
-      deckHeight: BOAT_SADDLE[1],
-      maxSpeed: 3.2,
+      length: c.length, width: c.width, draft: c.draft, height: c.height,
+      colliderHalf: [...c.colliderHalf], colliderCenter: [...c.colliderCenter],
+      colliders: [{ center: [...c.colliderCenter], half: [...c.colliderHalf], tag: 'solid' }] as ColliderSpec[],
+      footprint: [c.width, c.length],
+      deckHeight: sd[1],
+      maxSpeed: c.maxSpeed,
       riderLocomotion: 'row',
     };
     this.placeOar(0, 0.3);
@@ -722,19 +922,21 @@ class BoatRig implements MountRig {
     // 선체: 물결 흔들림 + 노 젓는 반동 + 속도에 따른 이물 들림
     const t = this.time;
     const sn = Math.sin(this.phase);
-    const v = clamp(Math.abs(speed) / 3.2, 0, 1);
-    this.hull.position.y = Math.sin(t * 1.1) * 0.022 + Math.sin(t * 2.3 + 1) * 0.008;
-    this.hull.rotation.z = Math.sin(t * 0.8) * 0.018 + sn * 0.012 * this.amp;
-    this.hull.rotation.x = Math.sin(t * 0.63 + 2) * 0.008 - 0.012 * v;
-    this.hull.rotation.y = Math.sin(this.phase + 0.5) * 0.006 * this.amp;
+    const v = clamp(Math.abs(speed) / this.cfg.maxSpeed, 0, 1);
+    const k = this.cfg.sway;
+    this.hull.position.y = (Math.sin(t * 1.1) * 0.022 + Math.sin(t * 2.3 + 1) * 0.008) * k;
+    this.hull.rotation.z = (Math.sin(t * 0.8) * 0.018 + sn * 0.012 * this.amp) * k;
+    this.hull.rotation.x = (Math.sin(t * 0.63 + 2) * 0.008 - 0.012 * v) * k;
+    this.hull.rotation.y = Math.sin(this.phase + 0.5) * 0.006 * this.amp * k;
   }
 
   /** 노 방향 = 노좆 → 손잡이(rowHandle), 노깃 비틀기(roll) = cos(phase) */
   private placeOar(phase: number, amp: number): void {
     rowHandle(phase, amp, _vh);
-    _vh.x += BOAT_SADDLE[0];
-    _vh.y += BOAT_SADDLE[1];
-    _vh.z += BOAT_SADDLE[2];
+    const sd = this.cfg.saddle;
+    _vh.x += sd[0];
+    _vh.y += sd[1];
+    _vh.z += sd[2];
     _vd.copy(_vh).sub(this.pivotPos).normalize();
     _qv.setFromUnitVectors(Z_AXIS, _vd);
     _qr.setFromAxisAngle(Z_AXIS, Math.cos(phase) * 0.55 * amp);
@@ -881,7 +1083,8 @@ export class VehicleFactory {
       case 'boat_ferry': {
         let g = this.boatGeo.get(entry.assetId);
         if (!g) {
-          g = buildBoatGeo(colors);
+          const hull = String(entry.procedural.hull ?? 'ferry');
+          g = hull === 'teu' ? buildTeuGeo(colors) : hull === 'joun' ? buildJounGeo(colors) : buildBoatGeo(colors);
           this.boatGeo.set(entry.assetId, g);
         }
         return new BoatRig(g, entry.assetId);
@@ -897,7 +1100,7 @@ export class VehicleFactory {
       default: {
         let geo = this.horseGeo.get(entry.assetId);
         if (!geo) {
-          geo = buildHorseGeo(colors);
+          geo = buildHorseGeo(colors, entry.procedural.pony === true ? PONY_DIMS : HORSE_DIMS);
           this.horseGeo.set(entry.assetId, geo);
         }
         return new HorseRig(geo, entry.assetId);
@@ -921,9 +1124,12 @@ export class VehicleFactory {
   }
 
   dispose(): void {
-    for (const g of this.horseGeo.values()) for (const k of Object.keys(g) as (keyof HorseGeo)[]) g[k].dispose();
+    for (const g of this.horseGeo.values()) for (const k of Object.keys(g) as (keyof HorseGeo)[]) if (k !== 'dims') g[k].dispose();
     for (const g of this.oxGeo.values()) for (const k of Object.keys(g) as (keyof OxGeo)[]) g[k].dispose();
-    for (const g of this.boatGeo.values()) for (const k of Object.keys(g) as (keyof BoatGeo)[]) g[k].dispose();
+    for (const g of this.boatGeo.values()) {
+      g.hull.dispose();
+      g.oar.dispose();
+    }
     this.gamaGeo?.dispose();
     this.gamaGeo = null;
     for (const t of this.statics.values()) {

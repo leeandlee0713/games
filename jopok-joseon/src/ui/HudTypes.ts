@@ -8,7 +8,9 @@ export type BlipKind =
   // M2
   | 'market' | 'shop' | 'clothes' | 'fence' | 'gambling' | 'vehicle' | 'ferry' | 'gama' | 'clothesline' | 'jail'
   // M3: 세력 거점(색은 HudBlip.color) · 은신처 · 돌발 사건 · 아군 조직원
-  | 'stronghold' | 'hideout' | 'event' | 'ally';
+  | 'stronghold' | 'hideout' | 'event' | 'ally'
+  // M4: 역참 · 객주(어음) · 관아(지방) · 광산 · 교역장(책문·왜관) · 국경 파수 · 약령시 · 밀항선 · 산채
+  | 'station' | 'gaekju' | 'gwana' | 'mine' | 'trade' | 'border' | 'herb' | 'smuggler' | 'camp';
 
 export interface HudBlip {
   x: number;
@@ -117,6 +119,11 @@ export interface HudSnapshot {
   season: { id: Season; name: string; hanja: string; text: string };
   turfHere: HudTurfHere | null;
   event: HudEvent | null;
+  // ── M4
+  /** 지금 있는 고장 (한양 상세 구역 밖이면 inHanyang=false → 팔도 지도 모드) */
+  region: HudRegion;
+  /** 역마·나룻배로 길을 가는 중 (페이드 화면 문구), 아니면 null */
+  journey: { title: string; text: string; progress01: number } | null;
   // ── 기타
   weather: Weather;
   timeScale: number;
@@ -189,6 +196,10 @@ export interface StatusInfo {
   factions: { id: string; name: string; hanja: string; color: string; rep: number; standing: string; turfs: number; perk: string }[];
   /** M3: 플레이어가 차지한 거점과 쌓인 상납금 */
   holdings: { name: string; tribute: number; note: string }[];
+  /** M4: 송상 객주에 맡긴 어음 (푼) */
+  eoeum: number;
+  /** M4: 다녀간 팔도 거점 */
+  visited: { name: string; hanja: string; province: string }[];
 }
 
 export interface ModalOption {
@@ -355,6 +366,13 @@ export interface DebugActions {
   getWanted(): number;
   setWanted(level: number): void;
   getWeather(): Weather;
+  // M4
+  hubList(): { id: string; name: string; province: string }[];
+  teleportHub(id: string): void;
+  stationList(): { id: string; name: string; road: string }[];
+  teleportStation(id: string): void;
+  /** 지형 청크·NPC 등 스트리밍 현황 한 줄 */
+  streamInfo(): string;
   // M3
   getSeason(): Season;
   setSeason(s: Season): void;
@@ -462,4 +480,55 @@ export interface IHud {
   // ── M3
   /** 세력 구역 목록 (주인이 바뀔 때마다 다시 호출) */
   setTurfs(turfs: HudTurf[]): void;
+  // ── M4
+  /** 팔도 지도 자료 (부팅 때 한 번) */
+  setNationalMap(data: NationalMapData): void;
+}
+
+// ───────────────────────── M4: 팔도 ─────────────────────────
+
+export interface HudRegion {
+  /** 한양 상세 구역(±500m) 안인가 */
+  inHanyang: boolean;
+  provinceId: string;
+  /** '경상도' */
+  province: string;
+  /** '慶尙道' */
+  provinceHanja: string;
+  /** '대구부 약령시' / '동래대로 문경새재' / '지리산 기슭' */
+  place: string;
+  placeHanja?: string;
+  /** 거점 안이면 거점 id */
+  hubId: string | null;
+  /** 이 고장 특수 법령 한 줄 (예: '출륙금지령 — 도항 공문 없이 뭍으로 나가면 국사범') */
+  rule?: string;
+  /** 지금 수배되면 나오는 관원 ('고을 관아 사령·나졸') */
+  lawOrg: string;
+}
+
+/** 팔도 지도: 모든 좌표는 월드 미터 (x=동, z=남). 점열은 [x0,z0,x1,z1,...] 평탄 배열 */
+export interface NationalMapData {
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** 한양 상세 구역 [x0,z0,x1,z1] */
+  hanyangRect: [number, number, number, number];
+  /** 해안선 다각형 (본토·섬). 닫힌 고리 */
+  coast: { name?: string; pts: number[] }[];
+  /** 높이 음영용 저해상 고도 격자 (행 우선, z 방향 rows, 단위 m) */
+  relief: { cols: number; rows: number; cell: number; minX: number; minZ: number; h: Int16Array };
+  rivers: { name: string; hanja?: string; pts: number[]; width: number }[];
+  /** 백두대간·정맥 산줄기 (대동여지도식 톱니 산 표시) */
+  ranges: { name: string; hanja?: string; pts: number[] }[];
+  peaks: { name: string; hanja?: string; x: number; z: number; h: number }[];
+  /** 6대로 */
+  roads: { id: string; name: string; hanja: string; pts: number[] }[];
+  provinces: { id: string; name: string; hanja: string; labelX: number; labelZ: number; color: string }[];
+  /** 도 경계 (점선) */
+  provinceBorders: number[][];
+  /** 국경 (압록강·두만강) */
+  border: number[];
+  hubs: { id: string; name: string; hanja: string; x: number; z: number; r: number; provinceId: string; desc: string }[];
+  /** 고을(읍치) 이름 표시 */
+  towns: { name: string; hanja?: string; x: number; z: number; rank: 1 | 2 | 3 }[];
+  stations: { id: string; name: string; x: number; z: number; road: string }[];
+  ferries: { id: string; name: string; x: number; z: number }[];
 }

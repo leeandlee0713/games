@@ -107,6 +107,40 @@ const SCAPE_SVG = `<svg class="jp-title__scape" viewBox="0 0 1600 600" preserveA
 <path d="M0 575 C200 560 400 590 640 575 C880 560 1100 590 1600 570" stroke="#25405c" stroke-opacity=".35" stroke-width="3" fill="none"/>
 </svg>`;
 
+/** 여정 화면 붓길 (3차 베지어 조절점, viewBox 500×80) */
+const JP = [24, 46, 170, 8, 320, 74, 476, 34] as const;
+function bezier(t: number): [number, number] {
+  const u = 1 - t;
+  const a = u * u * u;
+  const b = 3 * u * u * t;
+  const c = 3 * u * t * t;
+  const d = t * t * t;
+  return [a * JP[0] + b * JP[2] + c * JP[4] + d * JP[6], a * JP[1] + b * JP[3] + c * JP[5] + d * JP[7]];
+}
+
+/** 길이 비율(0~1) → 베지어 위의 점 (붓 획 dash 진행과 말 표식이 같은 자리에 오도록 호 길이로 맞춤) */
+const ARC: number[] = (() => {
+  const n = 96;
+  const acc = [0];
+  let [px, py] = bezier(0);
+  for (let i = 1; i <= n; i++) {
+    const [x, y] = bezier(i / n);
+    acc.push(acc[i - 1] + Math.hypot(x - px, y - py));
+    px = x;
+    py = y;
+  }
+  return acc.map((v) => v / acc[n]);
+})();
+function pointAtFrac(f: number): [number, number] {
+  const n = ARC.length - 1;
+  let i = 1;
+  while (i < n && ARC[i] < f) i++;
+  const a = ARC[i - 1];
+  const b = ARC[i];
+  const t = (i - 1 + (b > a ? (f - a) / (b - a) : 0)) / n;
+  return bezier(Math.max(0, Math.min(1, t)));
+}
+
 export class Screens {
   private readonly root: HTMLElement;
   // 첫 화면
@@ -134,6 +168,16 @@ export class Screens {
   private readonly big: HTMLDivElement;
   private bigTimer = 0;
   private bigOutTimer = 0;
+  // M4: 여정 화면
+  private readonly journey: HTMLDivElement;
+  private readonly jTitle: HTMLDivElement;
+  private readonly jText: HTMLDivElement;
+  private readonly jPath: SVGPathElement;
+  private readonly jMark: SVGGElement;
+  private readonly jPct: HTMLDivElement;
+  private journeyOn = false;
+  private jSig = '';
+  private jProg = -1;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -172,7 +216,53 @@ export class Screens {
 
     this.big = make('div', 'jp-big');
 
-    root.append(this.big, this.pause, this.title, this.loading);
+    // M4: 여정 (역마·나룻배) — 페이드 위, 큰 전환 화면 아래
+    this.journey = make('div', 'jp-journey');
+    const jc = make('div', 'jp-journey__card jp-paper');
+    const jh = make('div', 'jp-journey__head');
+    jh.append(make('span', 'jp-seal jp-journey__seal', '行旅'));
+    this.jTitle = make('div', 'jp-journey__title');
+    jh.appendChild(this.jTitle);
+    this.jText = make('div', 'jp-journey__text');
+    const NS = 'http://www.w3.org/2000/svg';
+    const sv = document.createElementNS(NS, 'svg');
+    sv.setAttribute('class', 'jp-journey__road');
+    sv.setAttribute('viewBox', '0 0 500 80');
+    sv.setAttribute('preserveAspectRatio', 'none');
+    const d = `M${JP[0]} ${JP[1]} C${JP[2]} ${JP[3]} ${JP[4]} ${JP[5]} ${JP[6]} ${JP[7]}`;
+    const jTrack = document.createElementNS(NS, 'path');
+    jTrack.setAttribute('d', d);
+    jTrack.setAttribute('class', 'jp-journey__track');
+    this.jPath = document.createElementNS(NS, 'path');
+    this.jPath.setAttribute('d', d);
+    this.jPath.setAttribute('class', 'jp-journey__ink');
+    this.jPath.setAttribute('pathLength', '100');
+    this.jPath.setAttribute('filter', 'url(#jp-rough)');
+    this.jMark = document.createElementNS(NS, 'g');
+    this.jMark.setAttribute('class', 'jp-journey__mark');
+    const mc = document.createElementNS(NS, 'circle');
+    mc.setAttribute('r', '9');
+    const mt = document.createElementNS(NS, 'text');
+    mt.setAttribute('text-anchor', 'middle');
+    mt.setAttribute('dominant-baseline', 'central');
+    mt.textContent = '馬';
+    this.jMark.append(mc, mt);
+    const ends: [number, number, string][] = [[JP[0], JP[1], '發'], [JP[6], JP[7], '着']];
+    for (const [x, y, ch] of ends) {
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', String(x));
+      t.setAttribute('y', String(y + 24));
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('class', 'jp-journey__end');
+      t.textContent = ch;
+      sv.appendChild(t);
+    }
+    sv.append(jTrack, this.jPath, this.jMark);
+    this.jPct = make('div', 'jp-journey__pct');
+    jc.append(jh, this.jText, sv, this.jPct);
+    this.journey.appendChild(jc);
+
+    root.append(this.journey, this.big, this.pause, this.title, this.loading);
   }
 
   // ─────────────────────────── 첫 화면 ───────────────────────────
@@ -375,6 +465,39 @@ export class Screens {
         big.replaceChildren();
       }, 650);
     }, ms);
+  }
+
+  // ─────────────────────────── M4: 여정 ───────────────────────────
+
+  /** 매 프레임: null 이면 닫힘. 값이 바뀔 때만 DOM 을 건드림 */
+  setJourney(j: { title: string; text: string; progress01: number } | null): void {
+    const on = !!j;
+    if (on !== this.journeyOn) {
+      this.journeyOn = on;
+      this.journey.classList.toggle('is-on', on);
+      if (!on) {
+        this.jSig = '';
+        this.jProg = -1;
+      }
+    }
+    if (!j) return;
+    const sig = `${j.title}\u0001${j.text}`;
+    if (sig !== this.jSig) {
+      this.jSig = sig;
+      this.jTitle.textContent = j.title;
+      this.jText.textContent = j.text;
+    }
+    const p = Math.round(Math.max(0, Math.min(1, j.progress01)) * 1000) / 1000;
+    if (p === this.jProg) return;
+    this.jProg = p;
+    this.jPath.style.strokeDashoffset = String(100 - p * 100);
+    const [mx, my] = pointAtFrac(p);
+    this.jMark.setAttribute('transform', `translate(${mx.toFixed(1)} ${my.toFixed(1)})`);
+    this.jPct.textContent = p >= 1 ? '다다랐다' : `길의 ${Math.min(9, Math.floor(p * 10))}할을 왔다`;
+  }
+
+  get journeyOpen(): boolean {
+    return this.journeyOn;
   }
 
   /** 루트 (HUDManager 가 참조) */

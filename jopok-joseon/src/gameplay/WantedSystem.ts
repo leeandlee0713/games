@@ -89,7 +89,7 @@ export class WantedSystem {
       this.spawnT = Math.min(this.spawnT, 1.2);
       const d = this.def!;
       if (this.ctx.now - this.lastLevelNotice > 0.5) {
-        this.ctx.hud.notify(`${'★'.repeat(lv)} ${d.label} — ${d.organizations.hanyang}`, lv >= 4 ? 'danger' : 'warn', 4);
+        this.ctx.hud.notify(`${'★'.repeat(lv)} ${d.label} — ${this.ctx.region && !this.ctx.region.inHanyang ? this.ctx.region.lawOrgFor(lv) : d.organizations.hanyang}`, lv >= 4 ? 'danger' : 'warn', 4);
         this.lastLevelNotice = this.ctx.now;
       }
       if (lv >= 3 && prev < 3) this.ctx.audio.gong(this.ctx.world.bellPos);
@@ -134,13 +134,21 @@ export class WantedSystem {
     if (lawWitness) ctx.npcs.alertLaw(lawWitness);
   }
 
+  /** M4: 목격자 없이도 곧바로 걸리는 국사범 (범월·출륙·관문 검문) */
+  forceCrime(type: string, pos: THREE.Vector3): void {
+    if (!this.ctx.data.wanted.crimes[type]) return;
+    this.pending.push({ type, pos: pos.clone(), at: this.ctx.now + 0.2, witnessId: -2 });
+  }
+
   private commit(r: PendingReport): void {
     const ctx = this.ctx;
     const def = ctx.data.wanted.crimes[r.type];
     if (!def) return;
-    const witness = ctx.actors.get(r.witnessId);
+    const forced = r.witnessId === -2;
+    const witness = forced ? null : ctx.actors.get(r.witnessId);
     // 신고 전에 목격자가 쓰러지면 무효 (관헌 목격은 즉시라 해당 없음)
-    if (!witness || witness.dead || (witness.faction !== 'law' && witness.isDowned(ctx.now))) return;
+    if (!forced && (!witness || witness.dead || (witness.faction !== 'law' && witness.isDowned(ctx.now)))) return;
+    const wFaction = forced ? 'law' : witness!.faction;
     this.crimes[r.type] = (this.crimes[r.type] ?? 0) + 1;
     const maxHeat = ctx.data.wanted.maxHeat;
     this.heat = Math.min(maxHeat, this.heat + def.heat);
@@ -154,13 +162,13 @@ export class WantedSystem {
       this.heat = Math.max(this.heat, ctx.data.wanted.levels[lv - 1].minHeat);
     }
     lv = Math.max(lv, this.level);
-    if (lv > 0) ctx.disguise.crimeSeen(witness.faction === 'law');
+    if (lv > 0) ctx.disguise.crimeSeen(wFaction === 'law');
     if (def.heat > 0) ctx.bus.emit('crime', { type: r.type, label: def.label, x: r.pos.x, y: r.pos.y, z: r.pos.z, witnessed: true, heat: def.heat });
     if (lv === 0) {
       if (def.heat > 0) ctx.hud.hint(`${def.label} — 사람들이 수군거린다`, 2);
       return;
     }
-    if (witness.faction !== 'law' && this.state !== 'pursuit') {
+    if (wFaction !== 'law' && witness && this.state !== 'pursuit') {
       ctx.bus.emit('bark', { actorId: witness.id, text: '포졸 나리! 저놈이오!', duration: 2.4 });
       this.lkp.copy(r.pos);
       this.unseenT = Math.max(this.unseenT, 3.1);
@@ -381,7 +389,7 @@ export class WantedSystem {
       if (ctx.npcs.chaseCount() < d.maxUnits) {
         const pool = ctx.time.night01 > 0.6 && d.nightUnits?.length ? d.nightUnits : d.units;
         const type = this.pickUnit(pool);
-        if (type) ctx.npcs.spawnLaw(type, this.lkp, 'chase');
+        if (type) ctx.npcs.spawnLaw(ctx.region ? ctx.region.remapLaw(type) : type, this.lkp, 'chase');
       }
     }
     ctx.world.setBarricades(d.barricades);

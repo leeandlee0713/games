@@ -13,7 +13,7 @@ import type { GameEventInstance } from './DynamicEventSystem';
 export type TurfOwner = GangId | 'player';
 const PLAYER_COLOR = '#c8a03c';
 const PLAYER_FLAG = '暴';
-const GANGS: GangId[] = ['geomgye', 'byeolgam', 'mapo', 'busang'];
+const GANGS: GangId[] = ['geomgye', 'byeolgam', 'mapo', 'busang', 'myeonghwajeok', 'sujeok', 'chaengmun', 'deokdae', 'samchae'];
 
 interface TurfState {
   def: TurfDef;
@@ -41,14 +41,14 @@ export interface FactionSave {
 }
 
 export function isGang(f: string): f is GangId {
-  return f === 'geomgye' || f === 'byeolgam' || f === 'mapo' || f === 'busang';
+  return (GANGS as string[]).includes(f);
 }
 
 /**
  * 세력 평판 (−100~+100), 구역 쟁탈, 매복·지원, 은신처, 상납금 (M3)
  */
 export class FactionSystem {
-  rep: Record<GangId, number> = { geomgye: 0, byeolgam: 0, mapo: 0, busang: 0 };
+  rep: Record<GangId, number> = { geomgye: 0, byeolgam: 0, mapo: 0, busang: 0, myeonghwajeok: 0, sujeok: 0, chaengmun: 0, deokdae: 0, samchae: 0 };
   readonly defs = new Map<GangId, GangDef>();
   turfs: TurfState[] = [];
   /** 순찰·매복·지원으로 부른 조직원 */

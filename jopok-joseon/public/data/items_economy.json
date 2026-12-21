@@ -1,490 +1,561 @@
 {
-  "version": 1,
-  "currency": {
-    "name": "상평통보",
-    "hanja": "常平通寶",
-    "units": [
-      {
-        "id": "pun",
-        "name": "푼",
-        "value": 1
-      },
-      {
-        "id": "jeon",
-        "name": "전",
-        "value": 10
-      },
-      {
-        "id": "nyang",
-        "name": "냥",
-        "value": 100
-      }
-    ],
-    "note": "엽전 한 닢이 1푼. 10푼 = 1전, 10전 = 1냥(100푼). 게임 내부는 모두 푼 단위 정수로 계산한다."
-  },
-  "startMoney": 150,
-  "food": {
-    "gukbap": {
-      "name": "장국밥 한 그릇",
-      "price": 5,
-      "hp": 45,
-      "description": "뜨끈한 장국에 밥을 말아 낸다. 혈기를 크게 회복한다."
-    },
-    "takju": {
-      "name": "탁주 한 사발",
-      "price": 3,
-      "stamina": 100,
-      "drunk": 0.35,
-      "description": "막걸리. 호흡이 돌아오지만 과음하면 눈앞이 흔들린다."
-    },
-    "bindaetteok": {
-      "name": "빈대떡 한 장",
-      "price": 2,
-      "hp": 15,
-      "description": "녹두를 갈아 부친 전. 출출할 때 요기가 된다."
-    }
-  },
-  "services": {
-    "jangjuk": {
-      "name": "장죽 한 대 피우며 쉬기",
-      "price": 1,
-      "hours": 2,
-      "description": "평상에 앉아 담뱃대를 물고 한 시진을 보낸다. 수배 중에는 쉴 수 없다."
-    }
-  },
-  "fines": {
-    "curfew": 20
-  },
-  "medical": {
-    "hyeminseoFee": 300,
-    "feeRatioCap": 0.5
-  },
-  "ammoPrices": {
-    "stone": 0,
-    "bow": 3,
-    "jochong": 12
-  },
-  "referencePrices": [
-    {
-      "id": "gukbap",
-      "name": "주막 국밥",
-      "price": [
-        3,
-        5
-      ]
-    },
-    {
-      "id": "jipsin",
-      "name": "짚신 한 켤레",
-      "price": 10
-    },
-    {
-      "id": "gat",
-      "name": "갓",
-      "price": [
-        50,
-        100
-      ]
-    },
-    {
-      "id": "dopo",
-      "name": "도포 한 벌",
-      "price": [
-        80,
-        150
-      ]
-    },
-    {
-      "id": "paraengi",
-      "name": "패랭이",
-      "price": 8
-    },
-    {
-      "id": "hwando",
-      "name": "환도",
-      "price": [
-        300,
-        500
-      ]
-    },
-    {
-      "id": "gakgung",
-      "name": "각궁",
-      "price": [
-        400,
-        700
-      ]
-    },
-    {
-      "id": "jochong",
-      "name": "조총",
-      "price": [
-        1500,
-        2500
-      ],
-      "note": "민간 거래 금지 — 암시장에서만"
-    },
-    {
-      "id": "yeokma",
-      "name": "역마",
-      "price": [
-        1500,
-        3000
-      ]
-    },
-    {
-      "id": "rice_sack",
-      "name": "쌀 한 섬",
-      "price": [
-        400,
-        700
-      ],
-      "note": "춘궁기와 흉년에 크게 오른다"
-    },
-    {
-      "id": "hopae_forged",
-      "name": "위조 호패",
-      "price": [
-        200,
-        400
-      ],
-      "note": "암시장 품목"
-    }
+ "version": 1,
+ "currency": {
+  "name": "상평통보",
+  "hanja": "常平通寶",
+  "units": [
+   {
+    "id": "pun",
+    "name": "푼",
+    "value": 1
+   },
+   {
+    "id": "jeon",
+    "name": "전",
+    "value": 10
+   },
+   {
+    "id": "nyang",
+    "name": "냥",
+    "value": 100
+   }
   ],
-  "contraband": [
-    {
-      "id": "stolen_silk",
-      "name": "장물 비단",
-      "basePrice": 220,
-      "heatIfSeen": 5,
-      "note": "육의전 구역에서 팔면 시전 상인이 신고한다(금난전권 갈등)."
-    },
-    {
-      "id": "smuggled_ginseng",
-      "name": "밀삼(密蔘)",
-      "basePrice": 600,
-      "heatIfSeen": 12,
-      "note": "관동·관북 삼채단에게서 흘러나온 인삼."
-    },
-    {
-      "id": "silver_ingot",
-      "name": "은괴",
-      "basePrice": 900,
-      "heatIfSeen": 15,
-      "note": "책문 밀무역의 결제 수단."
-    },
-    {
-      "id": "gunpowder",
-      "name": "화약",
-      "basePrice": 300,
-      "heatIfSeen": 20,
-      "note": "군기시 밖으로 나돌면 중죄."
-    }
-  ],
-  "outfits": {
-    "yangban": {
-      "name": "양반 복색",
-      "short": "양반",
-      "hanja": "兩班",
-      "asset": "chr_disguise_yangban",
-      "price": 260,
-      "description": "흑립에 도포. 포졸이 함부로 대하지 못하고, 통금 검문도 너그럽다. 다만 양반이 뛰거나 담을 넘으면 의심을 산다.",
-      "lookMult": 0.55,
-      "curfewWaveChance": 0.55,
-      "bribeMult": 0.7,
-      "suspicious": {
-        "sprint": 0.5,
-        "climb": 1.4,
-        "roof": 0.9,
-        "weapon": 0.8,
-        "fight": 2.0,
-        "crouch": 0.35
-      }
-    },
-    "bobusang": {
-      "name": "보부상 차림",
-      "short": "보부상",
-      "hanja": "褓負商",
-      "asset": "chr_disguise_bobusang",
-      "price": 60,
-      "description": "패랭이에 지게. 장터와 난전 사이에선 아무도 눈여겨보지 않는다.",
-      "lookMult": 0.75,
-      "marketBlend": 0.25,
-      "curfewWaveChance": 0.1,
-      "bribeMult": 1.0,
-      "suspicious": {
-        "sprint": 0.05,
-        "climb": 0.9,
-        "roof": 0.8,
-        "weapon": 0.7,
-        "fight": 1.6,
-        "crouch": 0.3
-      }
-    },
-    "wanderer": {
-      "name": "방랑객 삿갓",
-      "short": "방랑객",
-      "hanja": "笠客",
-      "asset": "chr_disguise_wanderer",
-      "price": 40,
-      "description": "큰 삿갓이 얼굴을 가린다. 얼굴을 알아보기 어렵지만 밤에는 오히려 수상하게 여긴다.",
-      "lookMult": 0.45,
-      "nightLookMult": 1.35,
-      "curfewWaveChance": 0.0,
-      "bribeMult": 1.1,
-      "suspicious": {
-        "sprint": 0.2,
-        "climb": 0.8,
-        "roof": 0.7,
-        "weapon": 0.6,
-        "fight": 1.5,
-        "crouch": 0.25
-      }
-    },
-    "pojol": {
-      "name": "포졸 복색",
-      "short": "포졸",
-      "hanja": "捕卒",
-      "asset": "chr_disguise_pojol",
-      "price": 480,
-      "description": "전립에 남색 전복, 붉은 전대. 통금에도 다닐 수 있고 관아에도 드나든다. 순라가 군호(암호)를 물으면 대답해야 한다.",
-      "lookMult": 0.5,
-      "curfewExempt": true,
-      "gwanaAccess": true,
-      "bribeMult": 1.0,
-      "blackMarket": true,
-      "suspicious": {
-        "sprint": 0.05,
-        "climb": 0.9,
-        "roof": 1.0,
-        "weapon": 0.0,
-        "fight": 2.2,
-        "crouch": 0.5
-      }
-    },
-    "byeolgam": {
-      "name": "별감 철릭",
-      "short": "별감",
-      "hanja": "別監",
-      "asset": "chr_disguise_byeolgam",
-      "price": 360,
-      "description": "초립에 붉은 철릭. 궁궐 뒷배를 믿고 거들먹거리는 별감 차림이라 왈자와 검계가 시비를 걸지 않고 포졸도 눈치를 본다.",
-      "lookMult": 0.6,
-      "curfewWaveChance": 0.35,
-      "gangFriendly": true,
-      "bribeMult": 0.8,
-      "blackMarket": true,
-      "suspicious": {
-        "sprint": 0.2,
-        "climb": 1.0,
-        "roof": 0.9,
-        "weapon": 0.3,
-        "fight": 0.9,
-        "crouch": 0.4
-      }
-    }
+  "note": "엽전 한 닢이 1푼. 10푼 = 1전, 10전 = 1냥(100푼). 게임 내부는 모두 푼 단위 정수로 계산한다."
+ },
+ "startMoney": 150,
+ "food": {
+  "gukbap": {
+   "name": "장국밥 한 그릇",
+   "price": 5,
+   "hp": 45,
+   "description": "뜨끈한 장국에 밥을 말아 낸다. 혈기를 크게 회복한다."
   },
-  "outfitFromNpc": {
-    "yangban": "yangban",
-    "bobusang": "bobusang",
-    "pojol": "pojol",
-    "watchman": "pojol",
-    "sunra": "pojol",
-    "byeolgam": "byeolgam"
+  "takju": {
+   "name": "탁주 한 사발",
+   "price": 3,
+   "stamina": 100,
+   "drunk": 0.35,
+   "description": "막걸리. 호흡이 돌아오지만 과음하면 눈앞이 흔들린다."
   },
-  "items": {
-    "hopae_forged": {
-      "name": "위조 호패",
-      "price": 320,
-      "contraband": true,
-      "description": "암시장에서 산 가짜 호패. 검문 때 내밀면 무사통과할지도 모른다. 들키면 죄가 무거워진다."
-    },
-    "gunho_note": {
-      "name": "오늘 밤 군호 쪽지",
-      "price": 80,
-      "contraband": true,
-      "description": "순라군의 밤 암호가 적힌 쪽지. 포졸 차림으로 다닐 때 요긴하다. 그날 밤에만 쓸모 있다."
-    },
-    "cheongsimhwan": {
-      "name": "청심환",
-      "price": 90,
-      "heal": 60,
-      "description": "[H] 한 알 먹으면 혈기가 크게 돈다."
-    },
-    "stolen_silk": {
-      "name": "장물 비단",
-      "price": 220,
-      "contraband": true,
-      "description": "어디서 났는지 묻지 마시오."
-    },
-    "stolen_rice": {
-      "name": "장물 쌀가마",
-      "price": 450,
-      "contraband": true,
-      "description": "달구지로 실어 나른 쌀 한 섬."
-    },
-    "smuggled_ginseng": {
-      "name": "밀삼(密蔘)",
-      "price": 600,
-      "contraband": true,
-      "description": "관동에서 흘러나온 인삼."
-    },
-    "silver_ingot": {
-      "name": "은괴",
-      "price": 900,
-      "contraband": true,
-      "description": "책문 밀무역의 결제 수단."
-    },
-    "brass_bowl": {
-      "name": "장물 유기",
-      "price": 120,
-      "contraband": true,
-      "description": "놋그릇 한 벌."
-    }
-  },
-  "shops": [
-    {
-      "id": "uijeon",
-      "type": "clothes",
-      "name": "운종가 의전",
-      "hanja": "衣廛",
-      "x": -340,
-      "z": -259.5,
-      "sign": "衣",
-      "greet": "어서 오시오. 갓이며 도포며 패랭이며, 철 따라 다 갖췄소.",
-      "stock": [
-        "outfit:yangban",
-        "outfit:bobusang",
-        "outfit:wanderer"
-      ],
-      "open": [
-        6,
-        19
-      ]
-    },
-    {
-      "id": "daejangan",
-      "type": "smithy",
-      "name": "운종가 대장간",
-      "hanja": "冶匠",
-      "x": 262,
-      "z": -259.5,
-      "sign": "鍛",
-      "greet": "쇠 다루는 데는 이 동네서 내가 제일이오. 칼은… 아는 사람한테만 팔지.",
-      "stock": [
-        "weapon:club:40",
-        "weapon:iron_flail:120",
-        "weapon:bisu:160",
-        "weapon:hwando:420",
-        "weapon:bow:520",
-        "ammo:bow:10:30"
-      ],
-      "open": [
-        6,
-        19
-      ]
-    },
-    {
-      "id": "yakbang",
-      "type": "pharmacy",
-      "name": "광통교 약방",
-      "hanja": "藥房",
-      "x": -96,
-      "z": -186,
-      "sign": "藥",
-      "greet": "어디가 편찮으시오? 청심환이면 웬만한 건 다 낫소.",
-      "stock": [
-        "item:cheongsimhwan"
-      ],
-      "open": [
-        6,
-        21
-      ]
-    },
-    {
-      "id": "jangmul",
-      "type": "fence",
-      "name": "피맛골 장물아비",
-      "hanja": "贓物",
-      "x": -150,
-      "z": -272.75,
-      "sign": "當",
-      "greet": "쉿… 물건이 있으면 내놓고, 필요한 게 있으면 말만 하시오. 값은 묻지도 따지지도 말고.",
-      "stock": [
-        "item:hopae_forged",
-        "item:gunho_note",
-        "outfit:pojol",
-        "outfit:byeolgam",
-        "ammo:jochong:5:80",
-        "weapon:jochong:1900"
-      ],
-      "buys": true,
-      "buyRatio": 0.55,
-      "open": [
-        0,
-        24
-      ]
-    },
-    {
-      "id": "mapo_gaekju",
-      "type": "fence",
-      "name": "마포 객주 뒷방",
-      "hanja": "客主",
-      "x": -352,
-      "z": 380,
-      "sign": "客",
-      "greet": "경강 바닥에서 안 도는 물건은 없소. 쌀이든 인삼이든 실어만 오시오.",
-      "stock": [
-        "item:hopae_forged"
-      ],
-      "buys": true,
-      "buyRatio": 0.65,
-      "open": [
-        0,
-        24
-      ]
-    }
-  ],
-  "fence": {
-    "marketDayBonus": 0.15,
-    "note": "장물아비에게 파는 것은 안전하지만 값이 낮다. 5일장 날에는 물건이 잘 돌아 값을 더 쳐준다."
-  },
-  "gambling": [
-    {
-      "id": "tujeon_chilpae",
-      "game": "tujeon",
-      "name": "칠패 주막 투전판",
-      "opponent": "투전꾼 박 서방",
-      "x": -140,
-      "z": 329,
-      "minBet": 5,
-      "maxBet": 200,
-      "houseEdge": -0.05
-    },
-    {
-      "id": "tujeon_supyo",
-      "game": "tujeon",
-      "name": "수표교 주막 투전판",
-      "opponent": "왈자 최가",
-      "x": 210,
-      "z": -180,
-      "minBet": 10,
-      "maxBet": 400,
-      "houseEdge": -0.08
-    },
-    {
-      "id": "yut_mapo",
-      "game": "yut",
-      "name": "마포 나루 윷판",
-      "opponent": "뱃사공 김 영감",
-      "x": -322,
-      "z": 404,
-      "minBet": 5,
-      "maxBet": 150,
-      "houseEdge": 0
-    }
-  ],
-  "vehicleHire": {
-    "gama": 60
+  "bindaetteok": {
+   "name": "빈대떡 한 장",
+   "price": 2,
+   "hp": 15,
+   "description": "녹두를 갈아 부친 전. 출출할 때 요기가 된다."
   }
+ },
+ "services": {
+  "jangjuk": {
+   "name": "장죽 한 대 피우며 쉬기",
+   "price": 1,
+   "hours": 2,
+   "description": "평상에 앉아 담뱃대를 물고 한 시진을 보낸다. 수배 중에는 쉴 수 없다."
+  }
+ },
+ "fines": {
+  "curfew": 20
+ },
+ "medical": {
+  "hyeminseoFee": 300,
+  "feeRatioCap": 0.5
+ },
+ "ammoPrices": {
+  "stone": 0,
+  "bow": 3,
+  "jochong": 12
+ },
+ "referencePrices": [
+  {
+   "id": "gukbap",
+   "name": "주막 국밥",
+   "price": [
+    3,
+    5
+   ]
+  },
+  {
+   "id": "jipsin",
+   "name": "짚신 한 켤레",
+   "price": 10
+  },
+  {
+   "id": "gat",
+   "name": "갓",
+   "price": [
+    50,
+    100
+   ]
+  },
+  {
+   "id": "dopo",
+   "name": "도포 한 벌",
+   "price": [
+    80,
+    150
+   ]
+  },
+  {
+   "id": "paraengi",
+   "name": "패랭이",
+   "price": 8
+  },
+  {
+   "id": "hwando",
+   "name": "환도",
+   "price": [
+    300,
+    500
+   ]
+  },
+  {
+   "id": "gakgung",
+   "name": "각궁",
+   "price": [
+    400,
+    700
+   ]
+  },
+  {
+   "id": "jochong",
+   "name": "조총",
+   "price": [
+    1500,
+    2500
+   ],
+   "note": "민간 거래 금지 — 암시장에서만"
+  },
+  {
+   "id": "yeokma",
+   "name": "역마",
+   "price": [
+    1500,
+    3000
+   ]
+  },
+  {
+   "id": "rice_sack",
+   "name": "쌀 한 섬",
+   "price": [
+    400,
+    700
+   ],
+   "note": "춘궁기와 흉년에 크게 오른다"
+  },
+  {
+   "id": "hopae_forged",
+   "name": "위조 호패",
+   "price": [
+    200,
+    400
+   ],
+   "note": "암시장 품목"
+  }
+ ],
+ "contraband": [
+  {
+   "id": "stolen_silk",
+   "name": "장물 비단",
+   "basePrice": 220,
+   "heatIfSeen": 5,
+   "note": "육의전 구역에서 팔면 시전 상인이 신고한다(금난전권 갈등)."
+  },
+  {
+   "id": "smuggled_ginseng",
+   "name": "밀삼(密蔘)",
+   "basePrice": 600,
+   "heatIfSeen": 12,
+   "note": "관동·관북 삼채단에게서 흘러나온 인삼."
+  },
+  {
+   "id": "silver_ingot",
+   "name": "은괴",
+   "basePrice": 900,
+   "heatIfSeen": 15,
+   "note": "책문 밀무역의 결제 수단."
+  },
+  {
+   "id": "gunpowder",
+   "name": "화약",
+   "basePrice": 300,
+   "heatIfSeen": 20,
+   "note": "군기시 밖으로 나돌면 중죄."
+  }
+ ],
+ "outfits": {
+  "yangban": {
+   "name": "양반 복색",
+   "short": "양반",
+   "hanja": "兩班",
+   "asset": "chr_disguise_yangban",
+   "price": 260,
+   "description": "흑립에 도포. 포졸이 함부로 대하지 못하고, 통금 검문도 너그럽다. 다만 양반이 뛰거나 담을 넘으면 의심을 산다.",
+   "lookMult": 0.55,
+   "curfewWaveChance": 0.55,
+   "bribeMult": 0.7,
+   "suspicious": {
+    "sprint": 0.5,
+    "climb": 1.4,
+    "roof": 0.9,
+    "weapon": 0.8,
+    "fight": 2.0,
+    "crouch": 0.35
+   }
+  },
+  "bobusang": {
+   "name": "보부상 차림",
+   "short": "보부상",
+   "hanja": "褓負商",
+   "asset": "chr_disguise_bobusang",
+   "price": 60,
+   "description": "패랭이에 지게. 장터와 난전 사이에선 아무도 눈여겨보지 않는다.",
+   "lookMult": 0.75,
+   "marketBlend": 0.25,
+   "curfewWaveChance": 0.1,
+   "bribeMult": 1.0,
+   "suspicious": {
+    "sprint": 0.05,
+    "climb": 0.9,
+    "roof": 0.8,
+    "weapon": 0.7,
+    "fight": 1.6,
+    "crouch": 0.3
+   }
+  },
+  "wanderer": {
+   "name": "방랑객 삿갓",
+   "short": "방랑객",
+   "hanja": "笠客",
+   "asset": "chr_disguise_wanderer",
+   "price": 40,
+   "description": "큰 삿갓이 얼굴을 가린다. 얼굴을 알아보기 어렵지만 밤에는 오히려 수상하게 여긴다.",
+   "lookMult": 0.45,
+   "nightLookMult": 1.35,
+   "curfewWaveChance": 0.0,
+   "bribeMult": 1.1,
+   "suspicious": {
+    "sprint": 0.2,
+    "climb": 0.8,
+    "roof": 0.7,
+    "weapon": 0.6,
+    "fight": 1.5,
+    "crouch": 0.25
+   }
+  },
+  "pojol": {
+   "name": "포졸 복색",
+   "short": "포졸",
+   "hanja": "捕卒",
+   "asset": "chr_disguise_pojol",
+   "price": 480,
+   "description": "전립에 남색 전복, 붉은 전대. 통금에도 다닐 수 있고 관아에도 드나든다. 순라가 군호(암호)를 물으면 대답해야 한다.",
+   "lookMult": 0.5,
+   "curfewExempt": true,
+   "gwanaAccess": true,
+   "bribeMult": 1.0,
+   "blackMarket": true,
+   "suspicious": {
+    "sprint": 0.05,
+    "climb": 0.9,
+    "roof": 1.0,
+    "weapon": 0.0,
+    "fight": 2.2,
+    "crouch": 0.5
+   }
+  },
+  "byeolgam": {
+   "name": "별감 철릭",
+   "short": "별감",
+   "hanja": "別監",
+   "asset": "chr_disguise_byeolgam",
+   "price": 360,
+   "description": "초립에 붉은 철릭. 궁궐 뒷배를 믿고 거들먹거리는 별감 차림이라 왈자와 검계가 시비를 걸지 않고 포졸도 눈치를 본다.",
+   "lookMult": 0.6,
+   "curfewWaveChance": 0.35,
+   "gangFriendly": true,
+   "bribeMult": 0.8,
+   "blackMarket": true,
+   "suspicious": {
+    "sprint": 0.2,
+    "climb": 1.0,
+    "roof": 0.9,
+    "weapon": 0.3,
+    "fight": 0.9,
+    "crouch": 0.4
+   }
+  }
+ },
+ "outfitFromNpc": {
+  "yangban": "yangban",
+  "bobusang": "bobusang",
+  "pojol": "pojol",
+  "watchman": "pojol",
+  "sunra": "pojol",
+  "byeolgam": "byeolgam"
+ },
+ "items": {
+  "hopae_forged": {
+   "name": "위조 호패",
+   "price": 320,
+   "contraband": true,
+   "description": "암시장에서 산 가짜 호패. 검문 때 내밀면 무사통과할지도 모른다. 들키면 죄가 무거워진다."
+  },
+  "gunho_note": {
+   "name": "오늘 밤 군호 쪽지",
+   "price": 80,
+   "contraband": true,
+   "description": "순라군의 밤 암호가 적힌 쪽지. 포졸 차림으로 다닐 때 요긴하다. 그날 밤에만 쓸모 있다."
+  },
+  "cheongsimhwan": {
+   "name": "청심환",
+   "price": 90,
+   "heal": 60,
+   "description": "[H] 한 알 먹으면 혈기가 크게 돈다."
+  },
+  "stolen_silk": {
+   "name": "장물 비단",
+   "price": 220,
+   "contraband": true,
+   "description": "어디서 났는지 묻지 마시오."
+  },
+  "stolen_rice": {
+   "name": "장물 쌀가마",
+   "price": 450,
+   "contraband": true,
+   "description": "달구지로 실어 나른 쌀 한 섬."
+  },
+  "smuggled_ginseng": {
+   "name": "밀삼(密蔘)",
+   "price": 600,
+   "contraband": true,
+   "description": "관동에서 흘러나온 인삼."
+  },
+  "silver_ingot": {
+   "name": "은괴",
+   "price": 900,
+   "contraband": true,
+   "description": "책문 밀무역의 결제 수단."
+  },
+  "brass_bowl": {
+   "name": "장물 유기",
+   "price": 120,
+   "contraband": true,
+   "description": "놋그릇 한 벌."
+  },
+  "hongsam": {
+   "name": "홍삼",
+   "price": 380,
+   "description": "개성 홍삼. 책문·왜관에서 값이 곱절로 뛴다."
+  },
+  "eoeum": {
+   "name": "송상 어음",
+   "price": 0,
+   "description": "객주에 맡긴 돈의 증표."
+  },
+  "gold_ore": {
+   "name": "금 광석",
+   "price": 260,
+   "contraband": true,
+   "description": "수안 갱도에서 몰래 캔 금."
+  },
+  "silver_ore": {
+   "name": "은 광석",
+   "price": 180,
+   "contraband": true,
+   "description": "몰래 캔 은 광석."
+  },
+  "wild_ginseng": {
+   "name": "산삼",
+   "price": 900,
+   "contraband": true,
+   "description": "오대산 깊은 골짜기의 산삼. 관동 약재 객주가 비싸게 산다."
+  },
+  "qing_silk": {
+   "name": "청 비단",
+   "price": 300,
+   "description": "책문에서 들여온 비단. 한양·대구에서 잘 팔린다."
+  },
+  "waegeom": {
+   "name": "왜검",
+   "price": 700,
+   "contraband": true,
+   "description": "왜관에서 몰래 사들인 칼."
+  },
+  "copper": {
+   "name": "왜 구리",
+   "price": 240,
+   "contraband": true,
+   "description": "대마도 상인이 내놓는 구리."
+  },
+  "herbs": {
+   "name": "약재 꾸러미",
+   "price": 120,
+   "description": "대구 약령시 약재. 철 따라 값이 출렁인다."
+  },
+  "sahaeng_pass": {
+   "name": "사행 수행 패",
+   "price": 0,
+   "description": "연행 사행 수행원 증표. 책문 출입이 허락된다."
+  },
+  "dohang_permit": {
+   "name": "도항 공문",
+   "price": 0,
+   "description": "제주목이 내준 뭍 나들이 허가."
+  },
+  "dohang_forged": {
+   "name": "위조 도항 공문",
+   "price": 420,
+   "contraband": true,
+   "description": "가짜 도항 공문. 수군에게 걸릴 수 있다."
+  },
+  "mapae": {
+   "name": "마패",
+   "price": 0,
+   "description": "역참 말을 싸게 쓸 수 있는 패."
+  }
+ },
+ "shops": [
+  {
+   "id": "uijeon",
+   "type": "clothes",
+   "name": "운종가 의전",
+   "hanja": "衣廛",
+   "x": -340,
+   "z": -259.5,
+   "sign": "衣",
+   "greet": "어서 오시오. 갓이며 도포며 패랭이며, 철 따라 다 갖췄소.",
+   "stock": [
+    "outfit:yangban",
+    "outfit:bobusang",
+    "outfit:wanderer"
+   ],
+   "open": [
+    6,
+    19
+   ]
+  },
+  {
+   "id": "daejangan",
+   "type": "smithy",
+   "name": "운종가 대장간",
+   "hanja": "冶匠",
+   "x": 262,
+   "z": -259.5,
+   "sign": "鍛",
+   "greet": "쇠 다루는 데는 이 동네서 내가 제일이오. 칼은… 아는 사람한테만 팔지.",
+   "stock": [
+    "weapon:club:40",
+    "weapon:iron_flail:120",
+    "weapon:bisu:160",
+    "weapon:hwando:420",
+    "weapon:bow:520",
+    "ammo:bow:10:30"
+   ],
+   "open": [
+    6,
+    19
+   ]
+  },
+  {
+   "id": "yakbang",
+   "type": "pharmacy",
+   "name": "광통교 약방",
+   "hanja": "藥房",
+   "x": -96,
+   "z": -186,
+   "sign": "藥",
+   "greet": "어디가 편찮으시오? 청심환이면 웬만한 건 다 낫소.",
+   "stock": [
+    "item:cheongsimhwan"
+   ],
+   "open": [
+    6,
+    21
+   ]
+  },
+  {
+   "id": "jangmul",
+   "type": "fence",
+   "name": "피맛골 장물아비",
+   "hanja": "贓物",
+   "x": -150,
+   "z": -272.75,
+   "sign": "當",
+   "greet": "쉿… 물건이 있으면 내놓고, 필요한 게 있으면 말만 하시오. 값은 묻지도 따지지도 말고.",
+   "stock": [
+    "item:hopae_forged",
+    "item:gunho_note",
+    "outfit:pojol",
+    "outfit:byeolgam",
+    "ammo:jochong:5:80",
+    "weapon:jochong:1900"
+   ],
+   "buys": true,
+   "buyRatio": 0.55,
+   "open": [
+    0,
+    24
+   ]
+  },
+  {
+   "id": "mapo_gaekju",
+   "type": "fence",
+   "name": "마포 객주 뒷방",
+   "hanja": "客主",
+   "x": -352,
+   "z": 380,
+   "sign": "客",
+   "greet": "경강 바닥에서 안 도는 물건은 없소. 쌀이든 인삼이든 실어만 오시오.",
+   "stock": [
+    "item:hopae_forged"
+   ],
+   "buys": true,
+   "buyRatio": 0.65,
+   "open": [
+    0,
+    24
+   ]
+  }
+ ],
+ "fence": {
+  "marketDayBonus": 0.15,
+  "note": "장물아비에게 파는 것은 안전하지만 값이 낮다. 5일장 날에는 물건이 잘 돌아 값을 더 쳐준다."
+ },
+ "gambling": [
+  {
+   "id": "tujeon_chilpae",
+   "game": "tujeon",
+   "name": "칠패 주막 투전판",
+   "opponent": "투전꾼 박 서방",
+   "x": -140,
+   "z": 329,
+   "minBet": 5,
+   "maxBet": 200,
+   "houseEdge": -0.05
+  },
+  {
+   "id": "tujeon_supyo",
+   "game": "tujeon",
+   "name": "수표교 주막 투전판",
+   "opponent": "왈자 최가",
+   "x": 210,
+   "z": -180,
+   "minBet": 10,
+   "maxBet": 400,
+   "houseEdge": -0.08
+  },
+  {
+   "id": "yut_mapo",
+   "game": "yut",
+   "name": "마포 나루 윷판",
+   "opponent": "뱃사공 김 영감",
+   "x": -322,
+   "z": 404,
+   "minBet": 5,
+   "maxBet": 150,
+   "houseEdge": 0
+  }
+ ],
+ "vehicleHire": {
+  "gama": 60
+ }
 }

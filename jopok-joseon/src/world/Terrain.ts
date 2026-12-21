@@ -31,6 +31,21 @@ export class Terrain {
   private riverColor = new THREE.Color();
   private iceColor = new THREE.Color('#dfe9ef');
   private waterT = 0;
+  /** M4: 상세 구역 밖 (팔도 지형) */
+  outer: {
+    heightAt(x: number, z: number): number;
+    waterAt(x: number, z: number): number | null;
+    onIce(x: number, z: number): boolean;
+    floorAt(x: number, z: number): number;
+    roadSurfaceAt(x: number, z: number): 'dirt' | 'stone' | 'none';
+  } | null = null;
+  /** 높이장 정점 순서 (팔도 청크가 같은 순서를 씀) */
+  hfTransposed = false;
+
+  /** 상세 구역 안인가 */
+  inside(x: number, z: number): boolean {
+    return x > -this.half && x < this.half && z > -this.half && z < this.half;
+  }
 
   constructor(private map: HanyangMapData) {
     this.def = map.terrain;
@@ -77,8 +92,14 @@ export class Terrain {
     return h;
   }
 
-  /** 격자 쌍선형 보간 높이 (물리 지형과 일치) */
+  /** 격자 쌍선형 보간 높이 (물리 지형과 일치). 상세 구역 밖은 팔도 지형 */
   heightAt(x: number, z: number): number {
+    if (this.outer && !this.inside(x, z)) return this.outer.heightAt(x, z);
+    return this.gridHeight(x, z);
+  }
+
+  /** 상세 구역 격자 높이 (가장자리로 고정) */
+  gridHeight(x: number, z: number): number {
     const N = this.n + 1;
     const fx = clamp((x + this.half) / this.cell, 0, this.n - 0.0001);
     const fz = clamp((z + this.half) / this.cell, 0, this.n - 0.0001);
@@ -93,6 +114,7 @@ export class Terrain {
 
   /** 수면 높이 (물이 아니면 null) */
   waterAt(x: number, z: number): number | null {
+    if (this.outer && !this.inside(x, z)) return this.outer.waterAt(x, z);
     if (Math.abs(z - this.streamZ) < this.streamInner) return this.streamWaterY;
     if (z > this.def.river.bankZ && this.heightAt(x, z) < this.riverWaterY) return this.frozen ? null : this.riverWaterY;
     return null;
@@ -100,11 +122,13 @@ export class Terrain {
 
   /** 얼음 위인가 */
   onIce(x: number, z: number): boolean {
+    if (this.outer && !this.inside(x, z)) return this.outer.onIce(x, z);
     return this.frozen && z > this.def.river.bankZ && this.heightAt(x, z) < this.riverWaterY;
   }
 
   /** 걸을 수 있는 바닥 높이 (얼음 포함) */
   floorAt(x: number, z: number): number {
+    if (this.outer && !this.inside(x, z)) return this.outer.floorAt(x, z);
     const h = this.heightAt(x, z);
     if (this.frozen && z > this.def.river.bankZ && h < this.riverWaterY) return this.riverWaterY;
     return h;
@@ -133,9 +157,9 @@ export class Terrain {
       }
     }
     if (f) {
-      const z0 = this.def.river.bankZ + 0.5, z1 = this.half + 120;
+      const z0 = this.def.river.bankZ + 0.5, z1 = this.half;
       const bottom = -this.def.river.maxDepth - 4;
-      this.iceCollider = physics.addBox({ x: 0, y: (this.riverWaterY + bottom) / 2, z: (z0 + z1) / 2 }, { x: this.def.size / 2 + 200, y: (this.riverWaterY - bottom) / 2, z: (z1 - z0) / 2 }, undefined, undefined, 'ice');
+      this.iceCollider = physics.addBox({ x: 0, y: (this.riverWaterY + bottom) / 2, z: (z0 + z1) / 2 }, { x: this.def.size / 2, y: (this.riverWaterY - bottom) / 2, z: (z1 - z0) / 2 }, undefined, undefined, 'ice');
     } else if (this.iceCollider) {
       physics.removeCollider(this.iceCollider);
       this.iceCollider = null;
@@ -304,8 +328,8 @@ export class Terrain {
     stream.receiveShadow = true;
     stream.name = 'stream_water';
     const riverDepthZ = this.def.river.bankZ + 2;
-    const riverLen = this.half + 120 - riverDepthZ;
-    const river = new THREE.Mesh(new THREE.PlaneGeometry(this.def.size + 400, riverLen, 120, 20), mkMat(pal('river', '#587d86'), 0.9));
+    const riverLen = this.half - riverDepthZ;
+    const river = new THREE.Mesh(new THREE.PlaneGeometry(this.def.size, riverLen, 120, 20), mkMat(pal('river', '#587d86'), 0.9));
     river.rotation.x = -Math.PI / 2;
     river.position.set(0, this.riverWaterY, riverDepthZ + riverLen / 2);
     river.receiveShadow = true;
@@ -368,7 +392,10 @@ export class Terrain {
         physics.removeCollider(c);
         c = tryBuild(false);
         physics.world.updateSceneQueries();
-      } else console.info(`[Terrain] heightfield 전치 사용 (오차 ${err.toFixed(2)} → ${err2.toFixed(2)})`);
+      } else {
+        this.hfTransposed = true;
+        console.info(`[Terrain] heightfield 전치 사용 (오차 ${err.toFixed(2)} → ${err2.toFixed(2)})`);
+      }
     }
   }
 
@@ -379,6 +406,7 @@ export class Terrain {
 
   /** 도로 위인지 (노면 소리용) */
   roadSurfaceAt(x: number, z: number): 'dirt' | 'stone' | 'none' {
+    if (this.outer && !this.inside(x, z)) return this.outer.roadSurfaceAt(x, z);
     for (const r of this.map.roads) {
       for (let i = 0; i < r.points.length - 1; i++) {
         const [ax, az] = r.points[i], [bx, bz] = r.points[i + 1];

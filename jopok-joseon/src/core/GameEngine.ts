@@ -1,3 +1,5 @@
+import { loadKorea } from '../world/korea/KoreaGeo';
+import { RegionSystem } from '../gameplay/RegionSystem';
 import * as THREE from 'three';
 import { EventBus } from './EventBus';
 import { Input } from './Input';
@@ -123,6 +125,15 @@ export class GameEngine {
     ctx.factions = new FactionSystem(ctx);
     ctx.events = new DynamicEventSystem(ctx);
     ctx.seasons = new SeasonSystem(ctx);
+    hud.setLoading(0.9, '팔도 산천을 펼치는 중');
+    try {
+      const korea = await loadKorea(import.meta.env.BASE_URL || './');
+      ctx.region = new RegionSystem(ctx, korea);
+      await ctx.region.loadRules(import.meta.env.BASE_URL || './');
+    } catch (err) {
+      console.warn('팔도 지리 자료를 읽지 못했다 — 한양만 연다', err);
+      ctx.region = undefined;
+    }
     ctx.player.init();
     ctx.npcs.init();
     ctx.disguise.init();
@@ -133,16 +144,19 @@ export class GameEngine {
     ctx.seasons.init();
     ctx.factions.init();
     ctx.events.init();
+    ctx.region?.init();
     camera.yaw = ctx.player.actor.yaw;
     world.setMarketOpen(time.marketOpen);
     world.setGate(!time.curfew);
 
     this.wireEvents();
     hud.mount(this.uiRoot, data.map);
+    if (ctx.region) hud.setNationalMap(ctx.region.nationalMap());
     hud.attachDebug(this.debugActions());
     hud.onMapClick = (x, z, shift) => {
       if (shift || ctx.god) {
-        ctx.player.teleport(x, z);
+        if (ctx.region) ctx.region.teleport(x, z);
+        else ctx.player.teleport(x, z);
         hud.hint(`순간 이동 (${x.toFixed(0)}, ${z.toFixed(0)})`, 1.4);
       }
     };
@@ -291,11 +305,23 @@ export class GameEngine {
     ctx.seasons.update(dt);
     ctx.factions.update(dt);
     ctx.events.update(dt);
+    ctx.region?.update(dt);
     ctx.physics.step(dt);
     ctx.world.update(dt, ctx.player.actor.pos, ctx.time.night01, ctx.now);
     ctx.fx.update(dt);
     this.updateCamera(realDt);
     const cam = ctx.renderer.camera;
+    if (ctx.region) {
+      const k = ctx.region.outsideK;
+      this.sky.fogScale = 1 - 0.55 * k;
+      this.sky.skyScale = 1 + 1.2 * k;
+      const far = 900 + 1300 * k;
+      if (Math.abs(cam.far - far) > 5) {
+        cam.far = far;
+        cam.updateProjectionMatrix();
+      }
+      ctx.region.chunks.tick(ctx.now);
+    }
     this.sky.update(dt, cam.position, ctx.player.actor.pos);
     ctx.terrain.update(dt, cam.position.x, cam.position.z);
     // 소리
@@ -426,6 +452,7 @@ export class GameEngine {
       blips.push({ x: o.x, z: o.z, kind: 'jail' });
     }
     ctx.factions.blips(blips);
+    ctx.region?.blips(blips);
     ctx.events.blips(blips);
     {
       const turfs = ctx.factions.hudTurfs();
@@ -447,7 +474,7 @@ export class GameEngine {
       staminaMax: p.staminaMax,
       identity: (ctx.disguise.def ? `${ctx.disguise.def.short} 행세` : '무명 왈패') + (ctx.god ? ' (무적)' : ''),
       suspicion: ctx.disguise.def ? ctx.disguise.suspicion : Math.min(1, w.heat / ctx.data.wanted.maxHeat + (w.curfewStopActive ? 0.3 : 0)),
-      zoneName: ctx.zones.nameAt(a.pos.x, a.pos.z),
+      zoneName: ctx.region && !ctx.region.inHanyang ? ctx.region.hudRegion().place : ctx.zones.nameAt(a.pos.x, a.pos.z),
       sijinHanja: s.hanja,
       sijinName: s.name,
       sijinLabel: s.label,
@@ -495,6 +522,8 @@ export class GameEngine {
       season: ctx.seasons.hud(),
       turfHere: ctx.factions.turfHere(),
       event: ctx.events.hud(),
+      region: ctx.region ? ctx.region.hudRegion() : { inHanyang: true, provinceId: 'gyeonggi', province: '경기도', provinceHanja: '京畿道', place: '한양 도성', hubId: null, lawOrg: '좌·우포도청' },
+      journey: ctx.region?.journeyHud() ?? null,
     };
     ctx.hud.update(snapshot, dt);
     // 말풍선
@@ -524,6 +553,8 @@ export class GameEngine {
       bullets: p.ammo['jochong'] ?? 0,
       crimes,
       outfits: ctx.economy.statusOutfits(),
+      eoeum: ctx.region?.eoeum ?? 0,
+      visited: ctx.region?.visitedList() ?? [],
       items: ctx.economy.statusItems(),
       stats: [
         { label: '가진 돈', value: formatMoney(p.money) },
@@ -560,6 +591,7 @@ export class GameEngine {
       crimes: ctx.wanted.serialize(),
       m2: { economy: ctx.economy.serialize(), disguise: ctx.disguise.serialize(), prison: ctx.prison.serialize() },
       m3: { factions: ctx.factions.serialize() },
+      m4: ctx.region?.serialize(),
     };
     try {
       await ctx.save.save(slot, data);
@@ -589,6 +621,8 @@ export class GameEngine {
     ctx.prison.restore(d.m2?.prison);
     ctx.disguise.restore(d.m2?.disguise);
     ctx.factions.restore(d.m3?.factions);
+    ctx.region?.restore(d.m4);
+    ctx.region?.afterLoad();
     ctx.npcs.resetAmbient();
     ctx.world.setGate(!ctx.time.curfew);
     ctx.world.setMarketOpen(ctx.time.marketOpen);
@@ -682,6 +716,11 @@ export class GameEngine {
           assetInfo: `${as.mode} · GLB ${as.glbLoaded}/${as.glbDeclared} · 대체 ${as.fallbacks}`,
         };
       },
+      hubList: () => ctx.region?.hubList() ?? [],
+      teleportHub: (id) => ctx.region?.teleportHub(id),
+      stationList: () => ctx.region?.stationList() ?? [],
+      teleportStation: (id) => ctx.region?.teleportStation(id),
+      streamInfo: () => ctx.region?.streamInfo() ?? '팔도 자료 없음',
       toggleFiveDayMarket: () => ctx.market.toggleForced(),
       isFiveDayMarketOpen: () => ctx.market.open,
       giveAllOutfits: () => {

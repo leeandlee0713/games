@@ -46,6 +46,9 @@ void main() {
 
 /** 하늘 돔·해와 달·별·구름, 시간대별 조명/안개, 비·폭우·번개, 눈 */
 export class SkySystem {
+  /** M4: 한양 밖에서는 안개를 옅게, 하늘 구를 크게 */
+  fogScale = 1;
+  skyScale = 1;
   private sky: THREE.Mesh;
   private mat: THREE.ShaderMaterial;
   readonly sunDir = new THREE.Vector3(0.3, 0.8, 0.2);
@@ -202,6 +205,7 @@ export class SkySystem {
     u.uTime.value = this.t;
     u.uCloud.value = cloud;
     this.sky.position.copy(camPos);
+    this.sky.scale.setScalar(this.skyScale);
 
     // 조명
     const sunUp = smoothstep(-0.05, 0.25, elev);
@@ -233,7 +237,7 @@ export class SkySystem {
       .lerp(this.cFogStorm, storm * (1 - night) * 0.7)
       .lerp(night > 0.5 ? this.cFogSnowNight : this.cFogSnow, snowAmt * 0.6)
       .lerp(this.tmpC.setRGB(0.8, 0.83, 0.95), flash * 0.6);
-    fog.density = lerp(0.0028, 0.0042, night) + tw.rain01 * 0.006 + storm * 0.006 + snowAmt * 0.0045 + tw.fog01 * 0.016;
+    fog.density = (lerp(0.0028, 0.0042, night) + tw.rain01 * 0.006 + storm * 0.006 + snowAmt * 0.0045 + tw.fog01 * 0.016) * this.fogScale;
 
     setNightGlow(night);
 

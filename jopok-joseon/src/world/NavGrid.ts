@@ -16,16 +16,31 @@ export const NF = {
  * 1m 격자 내비게이션 (1000×1000). 장애물은 겹침 횟수로 관리해 파괴물 제거 시 되돌릴 수 있습니다.
  * A*: 타입 배열 + 스탬프(초기화 생략) + 이진 힙, 8방향 octile, 모서리 끼어들기 금지, 문자열 당기기 평활화.
  */
+interface NavLayer {
+  minX: number;
+  minZ: number;
+  block: Uint8Array;
+  flags: Uint8Array;
+  cost: Uint8Array;
+  wide: Uint8Array;
+  wideDirty: boolean;
+  active: boolean;
+}
+
 export class NavGrid {
   readonly W: number;
-  readonly minX: number;
-  readonly minZ: number;
-  readonly block: Uint8Array;
-  readonly flags: Uint8Array;
+  minX: number;
+  minZ: number;
+  block: Uint8Array;
+  flags: Uint8Array;
   /** 셀 비용 ×10 (10 = 기본) */
-  readonly cost: Uint8Array;
+  cost: Uint8Array;
   private wide: Uint8Array;
   private wideDirty = true;
+  /** M4: 층 0 = 한양 상세 구역, 층 1 = 플레이어 둘레 들판 창 (같은 크기, 원점만 옮김) */
+  private layers: NavLayer[] = [];
+  private cur = 0;
+  private locked = false;
   private g: Float32Array;
   private parent: Int32Array;
   private stamp: Uint32Array;
@@ -51,6 +66,52 @@ export class NavGrid {
     this.closed = new Uint32Array(n);
     this.heap = new Int32Array(262144);
     this.heapF = new Float32Array(262144);
+    this.layers.push({ minX, minZ, block: this.block, flags: this.flags, cost: this.cost, wide: this.wide, wideDirty: true, active: true });
+  }
+
+  /** 들판 층 만들기 (한 번) */
+  enableField(): void {
+    if (this.layers.length > 1) return;
+    const n = this.W * this.W;
+    this.layers.push({ minX: 1e7, minZ: 1e7, block: new Uint8Array(n), flags: new Uint8Array(n), cost: new Uint8Array(n).fill(13), wide: new Uint8Array(n), wideDirty: true, active: false });
+  }
+  /** 들판 층 원점 옮기고 비우기 */
+  relocateField(minX: number, minZ: number): void {
+    this.enableField();
+    const L = this.layers[1];
+    this.useLayer(1);
+    L.minX = this.minX = minX;
+    L.minZ = this.minZ = minZ;
+    L.block.fill(0);
+    L.flags.fill(0);
+    L.cost.fill(13);
+    L.wideDirty = this.wideDirty = true;
+    L.active = true;
+  }
+  get fieldOrigin(): { x: number; z: number; active: boolean } {
+    const L = this.layers[1];
+    return L ? { x: L.minX, z: L.minZ, active: L.active } : { x: 0, z: 0, active: false };
+  }
+  private useLayer(k: number): void {
+    if (k === this.cur) return;
+    const o = this.layers[this.cur];
+    o.wideDirty = this.wideDirty;
+    const L = this.layers[k];
+    this.cur = k;
+    this.minX = L.minX;
+    this.minZ = L.minZ;
+    this.block = L.block;
+    this.flags = L.flags;
+    this.cost = L.cost;
+    this.wide = L.wide;
+    this.wideDirty = L.wideDirty;
+  }
+  /** 좌표에 맞는 층을 고름 (한양 상세 구역 안 = 층 0) */
+  private sel(x: number, z: number): void {
+    if (this.locked || this.layers.length < 2) return;
+    const L0 = this.layers[0];
+    const inH = x >= L0.minX && x < L0.minX + this.W && z >= L0.minZ && z < L0.minZ + this.W;
+    this.useLayer(inH ? 0 : 1);
   }
 
   idx(x: number, z: number): number {
@@ -66,6 +127,7 @@ export class NavGrid {
   }
 
   walkable(x: number, z: number, wide = false): boolean {
+    this.sel(x, z);
     const i = this.idx(x, z);
     if (i < 0) return false;
     if (wide) {
@@ -76,12 +138,14 @@ export class NavGrid {
   }
 
   flagAt(x: number, z: number): number {
+    this.sel(x, z);
     const i = this.idx(x, z);
     return i < 0 ? 0 : this.flags[i];
   }
 
   /** 회전 사각형 래스터화. delta=+1 막기, -1 해제 */
   markOBB(cx: number, cz: number, hw: number, hd: number, rot: number, inflate: number, delta: 1 | -1): void {
+    this.sel(cx, cz);
     const c = Math.cos(rot), s = Math.sin(rot);
     const ew = hw + inflate, ed = hd + inflate;
     const rx = Math.abs(c) * ew + Math.abs(s) * ed;
@@ -108,6 +172,7 @@ export class NavGrid {
   }
 
   setFlagOBB(cx: number, cz: number, hw: number, hd: number, rot: number, flag: number): void {
+    this.sel(cx, cz);
     const c = Math.cos(rot), s = Math.sin(rot);
     const rx = Math.abs(c) * hw + Math.abs(s) * hd;
     const rz = Math.abs(s) * hw + Math.abs(c) * hd;
@@ -123,6 +188,7 @@ export class NavGrid {
 
   /** 선분 주변 셀 비용 설정 (도로=싸게) */
   costLine(ax: number, az: number, bx: number, bz: number, width: number, cost: number, flag = 0): void {
+    this.sel(ax, az);
     const len = Math.hypot(bx - ax, bz - az);
     const steps = Math.ceil(len);
     const px = -(bz - az) / len, pz = (bx - ax) / len;
@@ -219,6 +285,17 @@ export class NavGrid {
    * 확장 한도 초과 시 목표에 가장 가까웠던 지점까지의 부분 경로.
    */
   findPath(sx: number, sz: number, tx: number, tz: number, opts: { wide?: boolean; maxExpand?: number; avoidFlags?: number } = {}): number[] | null {
+    this.sel(sx, sz);
+    if (this.layers.length > 1 && this.cur === 1 && !this.layers[1].active) return null;
+    this.locked = true;
+    try {
+      return this.findPathIn(sx, sz, tx, tz, opts);
+    } finally {
+      this.locked = false;
+    }
+  }
+
+  private findPathIn(sx: number, sz: number, tx: number, tz: number, opts: { wide?: boolean; maxExpand?: number; avoidFlags?: number }): number[] | null {
     const wide = !!opts.wide;
     if (wide) this.ensureWide();
     const blk = wide ? this.wide : this.block;
@@ -324,6 +401,7 @@ export class NavGrid {
 
   /** 디버그 표시용: 주변 막힘 셀 목록 */
   sampleBlocked(x: number, z: number, r: number): number[] {
+    this.sel(x, z);
     const out: number[] = [];
     const x0 = Math.floor(clamp(x - r, this.minX, this.minX + this.W - 1)), x1 = Math.floor(clamp(x + r, this.minX, this.minX + this.W - 1));
     const z0 = Math.floor(clamp(z - r, this.minZ, this.minZ + this.W - 1)), z1 = Math.floor(clamp(z + r, this.minZ, this.minZ + this.W - 1));

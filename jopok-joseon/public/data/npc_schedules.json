@@ -1279,6 +1279,1059 @@
     "hwando",
     "iron_flail"
    ]
+  },
+  "saryeong": {
+   "asset": "npc_saryeong",
+   "label": "관아 사령",
+   "faction": "law",
+   "role": "police",
+   "female": false,
+   "social": "sangmin",
+   "hp": 105,
+   "walk": 1.35,
+   "run": 5.5,
+   "brave": 1,
+   "weapon": "club",
+   "armor": 0.0,
+   "sight": 34,
+   "money": [
+    5,
+    40
+   ],
+   "drops": [
+    {
+     "item": "club",
+     "chance": 0.35
+    }
+   ],
+   "barks": "law",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    1.0,
+    1.7
+   ],
+   "canEnterAnchae": false,
+   "tier": 2,
+   "impostor": "imp_saryeong",
+   "regional": true,
+   "weaponPool": [
+    "club",
+    "club",
+    "pyeongon"
+   ]
+  },
+  "najol": {
+   "asset": "npc_najol",
+   "label": "나졸",
+   "faction": "law",
+   "role": "police",
+   "female": false,
+   "social": "sangmin",
+   "hp": 100,
+   "walk": 1.35,
+   "run": 5.5,
+   "brave": 1,
+   "weapon": "club",
+   "armor": 0.0,
+   "sight": 34,
+   "money": [
+    5,
+    40
+   ],
+   "drops": [
+    {
+     "item": "club",
+     "chance": 0.35
+    }
+   ],
+   "barks": "law",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    1.0,
+    1.7
+   ],
+   "canEnterAnchae": false,
+   "tier": 2,
+   "impostor": "imp_najol",
+   "regional": true,
+   "weaponPool": [
+    "club",
+    "spear"
+   ]
+  },
+  "topo_gungwan": {
+   "asset": "npc_topo_gungwan",
+   "label": "토포영 군관",
+   "faction": "law",
+   "role": "officer",
+   "female": false,
+   "social": "sangmin",
+   "hp": 150,
+   "walk": 1.35,
+   "run": 5.5,
+   "brave": 1,
+   "weapon": "hwando",
+   "armor": 0.0,
+   "sight": 38,
+   "money": [
+    5,
+    40
+   ],
+   "drops": [
+    {
+     "item": "hwando",
+     "chance": 0.35
+    }
+   ],
+   "barks": "law",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    1.0,
+    1.7
+   ],
+   "canEnterAnchae": false,
+   "tier": 3,
+   "impostor": "imp_topo_gungwan",
+   "regional": true,
+   "weaponPool": [
+    "hwando",
+    "hwando",
+    "bow"
+   ]
+  },
+  "topo_pojol": {
+   "asset": "npc_topo_pojol",
+   "label": "토포 포졸",
+   "faction": "law",
+   "role": "police",
+   "female": false,
+   "social": "sangmin",
+   "hp": 130,
+   "walk": 1.35,
+   "run": 5.5,
+   "brave": 1,
+   "weapon": "spear",
+   "armor": 0.0,
+   "sight": 34,
+   "money": [
+    5,
+    40
+   ],
+   "drops": [
+    {
+     "item": "spear",
+     "chance": 0.35
+    }
+   ],
+   "barks": "law",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    1.0,
+    1.7
+   ],
+   "canEnterAnchae": false,
+   "tier": 3,
+   "impostor": "imp_topo_pojol",
+   "regional": true,
+   "weaponPool": [
+    "spear",
+    "spear",
+    "club",
+    "bow"
+   ]
+  },
+  "sokogun": {
+   "asset": "npc_sokogun",
+   "label": "속오군",
+   "faction": "law",
+   "role": "soldier",
+   "female": false,
+   "social": "sangmin",
+   "hp": 155,
+   "walk": 1.35,
+   "run": 5.5,
+   "brave": 1,
+   "weapon": "spear",
+   "armor": 0.25,
+   "sight": 40,
+   "money": [
+    5,
+    40
+   ],
+   "drops": [
+    {
+     "item": "spear",
+     "chance": 0.35
+    }
+   ],
+   "barks": "army",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    1.0,
+    1.7
+   ],
+   "canEnterAnchae": false,
+   "tier": 4,
+   "impostor": "imp_sokogun",
+   "regional": true,
+   "weaponPool": [
+    "spear",
+    "spear",
+    "hwando",
+    "bow",
+    "jochong"
+   ],
+   "army": true
+  },
+  "sugun": {
+   "asset": "npc_sugun",
+   "label": "수군",
+   "faction": "law",
+   "role": "soldier",
+   "female": false,
+   "social": "sangmin",
+   "hp": 150,
+   "walk": 1.35,
+   "run": 5.5,
+   "brave": 1,
+   "weapon": "spear",
+   "armor": 0.2,
+   "sight": 40,
+   "money": [
+    5,
+    40
+   ],
+   "drops": [
+    {
+     "item": "spear",
+     "chance": 0.35
+    }
+   ],
+   "barks": "army",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    1.0,
+    1.7
+   ],
+   "canEnterAnchae": false,
+   "tier": 4,
+   "impostor": "imp_sugun",
+   "regional": true,
+   "weaponPool": [
+    "spear",
+    "hwando",
+    "bow",
+    "jochong"
+   ],
+   "army": true
+  },
+  "gamyeong_guard": {
+   "asset": "npc_gamyeong_guard",
+   "label": "감영 군졸",
+   "faction": "law",
+   "role": "guard",
+   "female": false,
+   "social": "sangmin",
+   "hp": 140,
+   "walk": 1.35,
+   "run": 5.5,
+   "brave": 1,
+   "weapon": "spear",
+   "armor": 0.15,
+   "sight": 34,
+   "money": [
+    5,
+    40
+   ],
+   "drops": [
+    {
+     "item": "spear",
+     "chance": 0.35
+    }
+   ],
+   "barks": "law",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    1.0,
+    1.7
+   ],
+   "canEnterAnchae": false,
+   "tier": 3,
+   "impostor": "imp_gamyeong_guard",
+   "regional": true,
+   "weaponPool": [
+    "spear",
+    "hwando"
+   ]
+  },
+  "myeonghwajeok": {
+   "asset": "npc_myeonghwajeok",
+   "label": "명화적",
+   "faction": "myeonghwajeok",
+   "role": "gang",
+   "female": false,
+   "social": "cheonmin",
+   "hp": 120,
+   "walk": 1.25,
+   "run": 5.6,
+   "brave": 0.9,
+   "weapon": "club",
+   "armor": 0,
+   "sight": 30,
+   "money": [
+    15,
+    90
+   ],
+   "drops": [
+    {
+     "item": "club",
+     "chance": 0.3
+    }
+   ],
+   "barks": "myeonghwajeok",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    0.9,
+    1.5
+   ],
+   "canEnterAnchae": false,
+   "tier": 1,
+   "impostor": "imp_myeonghwajeok",
+   "weaponPool": [
+    "club",
+    "hwando",
+    "spear",
+    "hwando"
+   ],
+   "regional": true
+  },
+  "boss_myeonghwajeok": {
+   "asset": "npc_boss_myeonghwajeok",
+   "label": "명화적 두령",
+   "faction": "myeonghwajeok",
+   "role": "gang",
+   "female": false,
+   "social": "cheonmin",
+   "hp": 360,
+   "walk": 1.25,
+   "run": 5.6,
+   "brave": 1,
+   "weapon": "hwando",
+   "armor": 0.2,
+   "sight": 30,
+   "money": [
+    120,
+    280
+   ],
+   "drops": [
+    {
+     "item": "hwando",
+     "chance": 0.9
+    }
+   ],
+   "barks": "myeonghwajeok",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    0.9,
+    1.5
+   ],
+   "canEnterAnchae": false,
+   "tier": 3,
+   "impostor": "imp_boss_myeonghwajeok",
+   "weaponPool": [
+    "hwando"
+   ],
+   "regional": true
+  },
+  "sujeok": {
+   "asset": "npc_sujeok",
+   "label": "서남해 수적",
+   "faction": "sujeok",
+   "role": "gang",
+   "female": false,
+   "social": "cheonmin",
+   "hp": 120,
+   "walk": 1.25,
+   "run": 5.6,
+   "brave": 0.9,
+   "weapon": "club",
+   "armor": 0,
+   "sight": 30,
+   "money": [
+    15,
+    90
+   ],
+   "drops": [
+    {
+     "item": "club",
+     "chance": 0.3
+    }
+   ],
+   "barks": "sujeok",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    0.9,
+    1.5
+   ],
+   "canEnterAnchae": false,
+   "tier": 1,
+   "impostor": "imp_sujeok",
+   "weaponPool": [
+    "club",
+    "hwando",
+    "bisu",
+    "spear"
+   ],
+   "regional": true
+  },
+  "boss_sujeok": {
+   "asset": "npc_boss_sujeok",
+   "label": "수적 우두머리",
+   "faction": "sujeok",
+   "role": "gang",
+   "female": false,
+   "social": "cheonmin",
+   "hp": 360,
+   "walk": 1.25,
+   "run": 5.6,
+   "brave": 1,
+   "weapon": "hwando",
+   "armor": 0.2,
+   "sight": 30,
+   "money": [
+    120,
+    280
+   ],
+   "drops": [
+    {
+     "item": "hwando",
+     "chance": 0.9
+    }
+   ],
+   "barks": "sujeok",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    0.9,
+    1.5
+   ],
+   "canEnterAnchae": false,
+   "tier": 3,
+   "impostor": "imp_boss_sujeok",
+   "weaponPool": [
+    "hwando"
+   ],
+   "regional": true
+  },
+  "chaengmun_guard": {
+   "asset": "npc_chaengmun_guard",
+   "label": "책문 밀무역패",
+   "faction": "chaengmun",
+   "role": "gang",
+   "female": false,
+   "social": "cheonmin",
+   "hp": 120,
+   "walk": 1.25,
+   "run": 5.6,
+   "brave": 0.9,
+   "weapon": "hwando",
+   "armor": 0,
+   "sight": 30,
+   "money": [
+    15,
+    90
+   ],
+   "drops": [
+    {
+     "item": "hwando",
+     "chance": 0.3
+    }
+   ],
+   "barks": "chaengmun",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    0.9,
+    1.5
+   ],
+   "canEnterAnchae": false,
+   "tier": 1,
+   "impostor": "imp_chaengmun_guard",
+   "weaponPool": [
+    "hwando",
+    "bisu",
+    "club"
+   ],
+   "regional": true
+  },
+  "boss_chaengmun": {
+   "asset": "npc_boss_chaengmun",
+   "label": "책문 밀상 두목",
+   "faction": "chaengmun",
+   "role": "gang",
+   "female": false,
+   "social": "cheonmin",
+   "hp": 360,
+   "walk": 1.25,
+   "run": 5.6,
+   "brave": 1,
+   "weapon": "bisu",
+   "armor": 0.2,
+   "sight": 30,
+   "money": [
+    120,
+    280
+   ],
+   "drops": [
+    {
+     "item": "bisu",
+     "chance": 0.9
+    }
+   ],
+   "barks": "chaengmun",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    0.9,
+    1.5
+   ],
+   "canEnterAnchae": false,
+   "tier": 3,
+   "impostor": "imp_boss_chaengmun",
+   "weaponPool": [
+    "bisu"
+   ],
+   "regional": true
+  },
+  "deokdae": {
+   "asset": "npc_deokdae",
+   "label": "덕대패",
+   "faction": "deokdae",
+   "role": "gang",
+   "female": false,
+   "social": "cheonmin",
+   "hp": 120,
+   "walk": 1.25,
+   "run": 5.6,
+   "brave": 0.9,
+   "weapon": "club",
+   "armor": 0,
+   "sight": 30,
+   "money": [
+    15,
+    90
+   ],
+   "drops": [
+    {
+     "item": "club",
+     "chance": 0.3
+    }
+   ],
+   "barks": "deokdae",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    0.9,
+    1.5
+   ],
+   "canEnterAnchae": false,
+   "tier": 1,
+   "impostor": "imp_deokdae",
+   "weaponPool": [
+    "club",
+    "iron_flail",
+    "club"
+   ],
+   "regional": true
+  },
+  "boss_deokdae": {
+   "asset": "npc_boss_deokdae",
+   "label": "덕대 물주",
+   "faction": "deokdae",
+   "role": "gang",
+   "female": false,
+   "social": "cheonmin",
+   "hp": 360,
+   "walk": 1.25,
+   "run": 5.6,
+   "brave": 1,
+   "weapon": "iron_flail",
+   "armor": 0.2,
+   "sight": 30,
+   "money": [
+    120,
+    280
+   ],
+   "drops": [
+    {
+     "item": "iron_flail",
+     "chance": 0.9
+    }
+   ],
+   "barks": "deokdae",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    0.9,
+    1.5
+   ],
+   "canEnterAnchae": false,
+   "tier": 3,
+   "impostor": "imp_boss_deokdae",
+   "weaponPool": [
+    "iron_flail"
+   ],
+   "regional": true
+  },
+  "samchae": {
+   "asset": "npc_samchae",
+   "label": "삼채 무장단",
+   "faction": "samchae",
+   "role": "gang",
+   "female": false,
+   "social": "cheonmin",
+   "hp": 120,
+   "walk": 1.25,
+   "run": 5.6,
+   "brave": 0.9,
+   "weapon": "club",
+   "armor": 0,
+   "sight": 30,
+   "money": [
+    15,
+    90
+   ],
+   "drops": [
+    {
+     "item": "club",
+     "chance": 0.3
+    }
+   ],
+   "barks": "samchae",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    0.9,
+    1.5
+   ],
+   "canEnterAnchae": false,
+   "tier": 1,
+   "impostor": "imp_samchae",
+   "weaponPool": [
+    "club",
+    "bow",
+    "hwando"
+   ],
+   "regional": true
+  },
+  "boss_samchae": {
+   "asset": "npc_boss_samchae",
+   "label": "삼채단 대장",
+   "faction": "samchae",
+   "role": "gang",
+   "female": false,
+   "social": "cheonmin",
+   "hp": 360,
+   "walk": 1.25,
+   "run": 5.6,
+   "brave": 1,
+   "weapon": "bow",
+   "armor": 0.2,
+   "sight": 30,
+   "money": [
+    120,
+    280
+   ],
+   "drops": [
+    {
+     "item": "bow",
+     "chance": 0.9
+    }
+   ],
+   "barks": "samchae",
+   "blockChance": 0.3,
+   "attackCooldown": [
+    0.9,
+    1.5
+   ],
+   "canEnterAnchae": false,
+   "tier": 3,
+   "impostor": "imp_boss_samchae",
+   "weaponPool": [
+    "bow"
+   ],
+   "regional": true
+  },
+  "songsang": {
+   "asset": "npc_songsang",
+   "label": "송상(개성 상인)",
+   "faction": "citizen",
+   "role": "merchant",
+   "female": false,
+   "social": "jungin",
+   "hp": 80,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.15,
+   "weapon": "fist",
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    40,
+    160
+   ],
+   "barks": "merchant",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": false,
+   "tier": 0,
+   "impostor": "imp_songsang",
+   "regional": true
+  },
+  "mansang": {
+   "asset": "npc_mansang",
+   "label": "만상(의주 상인)",
+   "faction": "citizen",
+   "role": "merchant",
+   "female": false,
+   "social": "jungin",
+   "hp": 80,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.2,
+   "weapon": "fist",
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    40,
+    160
+   ],
+   "barks": "merchant",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": false,
+   "tier": 0,
+   "impostor": "imp_mansang",
+   "regional": true
+  },
+  "qing_merchant": {
+   "asset": "npc_qing_merchant",
+   "label": "청나라 상인",
+   "faction": "citizen",
+   "role": "merchant",
+   "female": false,
+   "social": "sangmin",
+   "hp": 80,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.2,
+   "weapon": "fist",
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    60,
+    220
+   ],
+   "barks": "qing",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": false,
+   "tier": 0,
+   "impostor": "imp_qing_merchant",
+   "regional": true
+  },
+  "wae_merchant": {
+   "asset": "npc_wae_merchant",
+   "label": "왜관 대마도 상인",
+   "faction": "citizen",
+   "role": "merchant",
+   "female": false,
+   "social": "sangmin",
+   "hp": 80,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.25,
+   "weapon": "fist",
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    60,
+    220
+   ],
+   "barks": "wae",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": false,
+   "tier": 0,
+   "impostor": "imp_wae_merchant",
+   "regional": true
+  },
+  "yakjae": {
+   "asset": "npc_yakjae",
+   "label": "약재상",
+   "faction": "citizen",
+   "role": "merchant",
+   "female": false,
+   "social": "jungin",
+   "hp": 80,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.1,
+   "weapon": "fist",
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    30,
+    120
+   ],
+   "barks": "merchant",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": false,
+   "tier": 0,
+   "impostor": "imp_yakjae",
+   "regional": true
+  },
+  "farmer_m": {
+   "asset": "npc_farmer_m",
+   "label": "농부",
+   "faction": "citizen",
+   "role": "citizen",
+   "female": false,
+   "social": "sangmin",
+   "hp": 80,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.35,
+   "weapon": "fist",
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    3,
+    30
+   ],
+   "barks": "farmer",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": false,
+   "tier": 0,
+   "impostor": "imp_farmer_m",
+   "regional": true
+  },
+  "farmer_f": {
+   "asset": "npc_farmer_f",
+   "label": "농사짓는 아낙",
+   "faction": "citizen",
+   "role": "citizen",
+   "female": true,
+   "social": "sangmin",
+   "hp": 60,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.05,
+   "weapon": null,
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    3,
+    30
+   ],
+   "barks": "woman",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": true,
+   "tier": 0,
+   "impostor": "imp_farmer_f",
+   "regional": true
+  },
+  "fisher": {
+   "asset": "npc_fisher",
+   "label": "어부",
+   "faction": "citizen",
+   "role": "citizen",
+   "female": false,
+   "social": "sangmin",
+   "hp": 80,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.4,
+   "weapon": "fist",
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    3,
+    30
+   ],
+   "barks": "farmer",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": false,
+   "tier": 0,
+   "impostor": "imp_fisher",
+   "regional": true
+  },
+  "simmani": {
+   "asset": "npc_simmani",
+   "label": "심마니",
+   "faction": "citizen",
+   "role": "citizen",
+   "female": false,
+   "social": "sangmin",
+   "hp": 80,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.5,
+   "weapon": "fist",
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    10,
+    80
+   ],
+   "barks": "simmani",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": false,
+   "tier": 0,
+   "impostor": "imp_simmani",
+   "regional": true
+  },
+  "hwajeonmin": {
+   "asset": "npc_hwajeonmin",
+   "label": "화전민",
+   "faction": "citizen",
+   "role": "citizen",
+   "female": false,
+   "social": "cheonmin",
+   "hp": 80,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.45,
+   "weapon": "fist",
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    1,
+    10
+   ],
+   "barks": "farmer",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": false,
+   "tier": 0,
+   "impostor": "imp_hwajeonmin",
+   "regional": true
+  },
+  "jeju_m": {
+   "asset": "npc_jeju_m",
+   "label": "제주 사내",
+   "faction": "citizen",
+   "role": "citizen",
+   "female": false,
+   "social": "sangmin",
+   "hp": 80,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.4,
+   "weapon": "fist",
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    3,
+    30
+   ],
+   "barks": "jeju",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": false,
+   "tier": 0,
+   "impostor": "imp_jeju_m",
+   "regional": true
+  },
+  "jeju_f": {
+   "asset": "npc_jeju_f",
+   "label": "제주 아낙",
+   "faction": "citizen",
+   "role": "citizen",
+   "female": true,
+   "social": "sangmin",
+   "hp": 65,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.1,
+   "weapon": null,
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    3,
+    30
+   ],
+   "barks": "jeju",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": true,
+   "tier": 0,
+   "impostor": "imp_jeju_f",
+   "regional": true
+  },
+  "haenyeo": {
+   "asset": "npc_haenyeo",
+   "label": "해녀",
+   "faction": "citizen",
+   "role": "citizen",
+   "female": true,
+   "social": "sangmin",
+   "hp": 75,
+   "walk": 1.25,
+   "run": 4.6,
+   "brave": 0.4,
+   "weapon": null,
+   "armor": 0,
+   "sight": 28,
+   "money": [
+    3,
+    30
+   ],
+   "barks": "jeju",
+   "blockChance": 0.1,
+   "attackCooldown": [
+    1.1,
+    1.9
+   ],
+   "canEnterAnchae": true,
+   "tier": 0,
+   "impostor": "imp_haenyeo",
+   "regional": true
   }
  },
  "phases": {
@@ -1608,6 +2661,64 @@
    "깃발이 바뀌었다!",
    "두목이 쓰러졌다…",
    "이 구역은 이제 끝이다"
+  ],
+  "farmer": [
+   "올해 농사는 그럭저럭이오",
+   "논에 물 대러 가야 하는데",
+   "장날이 언제더라",
+   "원님 행차에 길을 비켜라 하더군"
+  ],
+  "simmani": [
+   "심봤다… 는 아직이오",
+   "산은 산신령 것이지",
+   "삼 자리는 자식한테도 안 가르쳐 주오"
+  ],
+  "jeju": [
+   "어디서 옵데가?",
+   "뭍엣 사름이우꽈?",
+   "바당이 오늘은 순허우다",
+   "출륙은 안 되는 거 알지예?"
+  ],
+  "qing": [
+   "비단 좋소, 싸게 주겠소",
+   "은이 있소?",
+   "사행 따라온 사람이오?"
+  ],
+  "wae": [
+   "구리 있소? 은 있소?",
+   "설문 밖으론 못 나가오",
+   "밤에 다시 오시오"
+  ],
+  "myeonghwajeok": [
+   "횃불을 들어라!",
+   "가진 것 다 내놔라",
+   "산채에 함부로 들어오다니"
+  ],
+  "sujeok": [
+   "바다는 우리 것이다",
+   "조운선이 언제 지나가지?",
+   "물고기 밥이 되고 싶으냐"
+  ],
+  "chaengmun": [
+   "책문 장사는 우리 허락을 받아야지",
+   "사행 쪽 사람이오?",
+   "국경을 넘으면 목이 날아가오"
+  ],
+  "deokdae": [
+   "금맥은 덕대 것이다",
+   "잠채꾼이냐?",
+   "갱도 근처에서 얼쩡거리지 마라"
+  ],
+  "samchae": [
+   "이 산 삼은 우리 몫이다",
+   "관원 끄나풀이냐?",
+   "돌아가라, 다치기 전에"
+  ],
+  "regional_law": [
+   "관아에서 나왔다, 멈춰라!",
+   "원님 분부다!",
+   "토포영이다, 꼼짝 마라!",
+   "읍내를 소란케 한 놈이 네놈이냐"
   ]
  },
  "lod": {

@@ -56,8 +56,14 @@ export class Vehicle {
   visible = true;
   bob = rng.next() * 10;
 
-  constructor(private ctx: GameContext, readonly kind: VehicleKind, x: number, z: number, yaw: number, label?: string) {
-    this.rig = ctx.assets.createMount(ASSET[kind]);
+  /** M4: 훔치면 걸리는 죄 (지정 시) */
+  crime: string | null = null;
+  /** M4: 지역 탈것 (조랑말·떼배·조운선) 에셋 */
+  readonly asset: string;
+
+  constructor(private ctx: GameContext, readonly kind: VehicleKind, x: number, z: number, yaw: number, label?: string, asset?: string) {
+    this.asset = asset && ctx.assets.entry(asset) ? asset : ASSET[kind];
+    this.rig = ctx.assets.createMount(this.asset);
     const ud = this.rig.root.userData as { maxSpeed?: number; length?: number; width?: number; cargoSlots?: unknown[] };
     this.maxSpeed = ud.maxSpeed ?? (kind === 'horse' ? 13 : kind === 'oxcart' ? 3.6 : kind === 'boat' ? 3.2 : 2.4);
     this.halfL = (ud.length ?? (kind === 'horse' ? 2.4 : kind === 'oxcart' ? 5.3 : kind === 'boat' ? 6 : 3)) / 2;
@@ -179,8 +185,8 @@ export class VehicleSystem {
     v.dispose();
   }
 
-  add(kind: VehicleKind, x: number, z: number, yaw: number, label?: string): Vehicle {
-    const v = new Vehicle(this.ctx, kind, x, z, yaw, label);
+  add(kind: VehicleKind, x: number, z: number, yaw: number, label?: string, asset?: string): Vehicle {
+    const v = new Vehicle(this.ctx, kind, x, z, yaw, label, asset);
     this.list.push(v);
     return v;
   }
@@ -263,7 +269,7 @@ export class VehicleSystem {
       ctx.wanted.reportCrime(THEFT[v.kind], a.pos.clone(), { victim: d });
       d.brain.onHurt?.(a);
     } else if (!v.owned && !quiet) {
-      ctx.wanted.reportCrime(v.law ? 'horse_theft' : THEFT[v.kind], a.pos.clone());
+      ctx.wanted.reportCrime(v.crime ?? (v.law ? 'horse_theft' : THEFT[v.kind]), a.pos.clone());
     }
     v.owned = true;
     v.idleT = 0;

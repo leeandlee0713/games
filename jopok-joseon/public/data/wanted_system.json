@@ -392,6 +392,56 @@
    "label": "옥수 빼돌리기",
    "heat": 35,
    "minLevel": 2
+  },
+  "illegal_mining": {
+   "label": "잠채(潛採)",
+   "heat": 32,
+   "minLevel": 2
+  },
+  "ginseng_poaching": {
+   "label": "산삼 밀채",
+   "heat": 32,
+   "minLevel": 2
+  },
+  "waegwan_trespass": {
+   "label": "왜관 무단 출입(잠상)",
+   "heat": 70,
+   "minLevel": 3
+  },
+  "wae_smuggling": {
+   "label": "왜관 밀무역",
+   "heat": 80,
+   "minLevel": 3
+  },
+  "chaengmun_smuggling": {
+   "label": "책문 밀무역",
+   "heat": 70,
+   "minLevel": 3
+  },
+  "beomwol": {
+   "label": "범월(犯越) — 국경 침범",
+   "heat": 200,
+   "minLevel": 5
+  },
+  "chullyuk": {
+   "label": "출륙금지령 위반",
+   "heat": 200,
+   "minLevel": 5
+  },
+  "joun_seizure": {
+   "label": "조운선 탈취",
+   "heat": 200,
+   "minLevel": 5
+  },
+  "ranch_horse_theft": {
+   "label": "국마(國馬) 절도",
+   "heat": 32,
+   "minLevel": 2
+  },
+  "permit_forgery": {
+   "label": "공문 위조",
+   "heat": 70,
+   "minLevel": 3
   }
  },
  "witness": {
@@ -481,5 +531,33 @@
   "lureBeatDamage": 15,
   "lureMashTime": 3.2,
   "lureMashStep": 0.09
+ },
+ "regional": {
+  "note": "한양 밖에서는 포도청 대신 지방 관헌이 출동한다. 단계별 병종 치환표.",
+  "remap": {
+   "watchman": "saryeong",
+   "sunra": "najol",
+   "pojol": "najol",
+   "pogyo": "saryeong",
+   "damo": "saryeong",
+   "pogyo_elite": "topo_gungwan",
+   "pojol_spear": "topo_pojol",
+   "pojol_archer": "topo_pojol",
+   "plainclothes": "topo_pojol",
+   "salsu": "sokogun",
+   "posu": "sokogun",
+   "sasu": "sokogun",
+   "mabyeong": "sokogun",
+   "najang": "topo_gungwan",
+   "cannon": "sokogun"
+  },
+  "coastal": "sugun",
+  "orgLabel": [
+   "면·리 장정",
+   "관아 사령·나졸",
+   "토포영 군관·포졸",
+   "감영·병영 속오군",
+   "팔도 합동 토벌대·수군"
+  ]
  }
 }

@@ -365,9 +365,69 @@ function shell(): THREE.Group {
   return g;
 }
 
+/** 왜검: 환도보다 길고 휜 외날, 끈을 마름모로 감은 자루 + 둥근 코등이 (칼집 없음) */
+function waegeom(): THREE.Group {
+  const g = new THREE.Group();
+  const w = new MeshBuilder({ seed: 18 });
+  const m = new MeshBuilder({ seed: 18 });
+  // 자루 (상어가죽 흰 바탕 + 검은 끈 마름모 감기)
+  w.cylinder(0.017, 0.018, 0.25, 6, T(0, 0.135, 0, 0, 0, 0, 1, 1, 1.3), { color: '#e4dccb', noise: 0.02 });
+  for (let i = 0; i < 6; i++) {
+    const y = 0.03 + i * 0.04;
+    w.box(0.04, 0.01, 0.05, T(0, y, 0, 0, 0.75, 0.35), { color: '#1a1714', noise: 0 });
+    w.box(0.04, 0.01, 0.05, T(0, y + 0.02, 0, 0, -0.75, -0.35), { color: '#1a1714', noise: 0 });
+  }
+  m.cylinder(0.02, 0.018, 0.022, 6, T(0, 0.011, 0, 0, 0, 0, 1, 1, 1.25), { color: '#2e2c2a', noise: 0 });
+  // 둥근 코등이 (쓰바) + 하바키
+  m.cylinder(0.042, 0.042, 0.007, 12, T(0, 0.264, 0, 0, 0, 0, 1, 1, 1.1), { color: '#2e2c2a', noise: 0 });
+  m.cylinder(0.016, 0.016, 0.025, 6, T(0, 0.28, 0, 0, 0, 0, 0.8, 1, 1.4), { color: BRASS, noise: 0 });
+  curvedBlade(m, 0.292, 0.74, 0.03, 0.007, 0.2, STEEL, 5);
+  addMesh(g, w, MAT.character, 'hilt');
+  addMesh(g, m, MAT.metal, 'blade');
+  return g;
+}
+
+/** 곡괭이: 긴 나무 자루 + 양쪽으로 뻗은 쇠 머리 (한쪽 뾰족, 한쪽 납작) */
+function pickaxe(): THREE.Group {
+  const g = new THREE.Group();
+  const w = new MeshBuilder({ seed: 19 });
+  const m = new MeshBuilder({ seed: 19 });
+  const L = 0.92;
+  w.cylinder(0.019, 0.024, L, 6, T(0, L / 2, 0), { color: WOOD, noise: 0.05 });
+  w.cylinder(0.026, 0.026, 0.04, 6, T(0, 0.02, 0), { color: WOOD_DARK, noise: 0 });
+  m.box(0.05, 0.07, 0.07, T(0, L - 0.02, 0), { color: IRON, noise: 0.03 });
+  // 앞(+Z) 뾰족 날 — 살짝 아래로 휨
+  m.cone(0.028, 0.3, 5, T(0, L - 0.04, 0.18, Math.PI / 2 + 0.18, 0, 0, 1, 1, 0.8), { color: IRON, noise: 0.03 });
+  // 뒤 납작 날
+  m.box(0.07, 0.035, 0.2, T(0, L - 0.05, -0.13, -0.18, 0, 0), { color: IRON, noise: 0.03 });
+  addMesh(g, w, MAT.character, 'wood');
+  addMesh(g, m, MAT.metal, 'metal');
+  return g;
+}
+
+/** 횃불: 나무 막대 + 감은 기름 헝겊 + 불꽃 (MAT.lantern — 밤에 빛남). userData.lightOffset = 불꽃 위치 */
+function torch(): THREE.Group {
+  const g = new THREE.Group();
+  const w = new MeshBuilder({ seed: 20 });
+  const p = new MeshBuilder({ seed: 20 });
+  const L = 0.62;
+  w.cylinder(0.018, 0.022, L, 6, T(0, L / 2 - 0.1, 0), { color: WOOD, noise: 0.06 });
+  // 감은 헝겊 (그을린 색) + 묶은 끈
+  w.cylinder(0.04, 0.034, 0.15, 6, T(0, L - 0.08, 0), { color: '#3a2a1e', noise: 0.12 });
+  w.cylinder(0.042, 0.042, 0.015, 6, T(0, L - 0.14, 0), { color: '#6e5a3e', noise: 0 });
+  // 불꽃 (등불 머티리얼)
+  p.cone(0.055, 0.2, 6, T(0, L + 0.08, 0), { color: '#ff9a2a', noise: 0.08 });
+  p.cone(0.032, 0.17, 5, T(0.01, L + 0.15, 0.005, 0.12, 0, -0.1), { color: '#ffd060', noise: 0.05 });
+  addMesh(g, w, MAT.character, 'wood');
+  addMesh(g, p, MAT.lantern, 'flame');
+  g.userData.lightOffset = [0, L + 0.12, 0];
+  g.userData.fire = true;
+  return g;
+}
+
 const BUILDERS: Record<string, () => THREE.Group> = {
   club, iron_flail: ironFlail, pyeongon, hwando, bisu, spear, dangpa, nangseon, jujang,
-  stone, bow, jochong, lantern, arrow, shell,
+  stone, bow, jochong, lantern, arrow, shell, waegeom, pickaxe, torch,
 };
 
 export function weaponKinds(): string[] {

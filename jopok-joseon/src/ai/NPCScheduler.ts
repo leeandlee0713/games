@@ -173,7 +173,9 @@ export class NPCScheduler {
     if (!def) return null;
     const p = ctx.player.actor.pos;
     let spot: { x: number; z: number } | null = null;
+    if (ctx.region && !ctx.region.inHanyang) spot = ctx.region.lawSpot(near, (x, z) => this.onScreen(_v.set(x, ctx.terrain.heightAt(x, z) + 1, z)), !!def.mounted);
     // 1) 가까운 포청·순라청
+    if (!spot && ctx.region && !ctx.region.inHanyang) return null;
     for (const [sx, sz] of ctx.data.map.spawns.lawStations) {
       const d = Math.hypot(sx - p.x, sz - p.z);
       if (d > 45 && d < 130 && !this.onScreen(_v.set(sx, ctx.terrain.heightAt(sx, sz), sz)) && rng.chance(0.5)) {
@@ -321,11 +323,20 @@ export class NPCScheduler {
   }
 
   private ambientTarget(phase: DayPhase): number {
+    const r = this.ctx.region;
+    if (r && !r.inHanyang) return r.ambientTarget();
     return Math.round(this.ctx.data.npc.population.byPhase[phase] * POP_SCALE * this.ctx.seasons.popMul);
   }
 
   private spawnAmbient(): void {
     const ctx = this.ctx;
+    if (ctx.region && !ctx.region.inHanyang) {
+      const s = ctx.region.ambientSpawn((x, z) => this.onScreen(_v.set(x, ctx.terrain.heightAt(x, z) + 0.5, z)));
+      if (!s) return;
+      const n = this.spawn(s.type, s.x, s.z, 'ambient');
+      if (n && n.brain instanceof CitizenAI) n.brain.pickWander();
+      return;
+    }
     const phase = ctx.time.phase;
     const weights = ctx.data.npc.spawnWeights[phase];
     const type = rng.weighted(weights);

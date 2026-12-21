@@ -18,6 +18,7 @@ const DEFAULTS: Record<string, [number, number]> = {
   gwana: [2.6, 0.6],
   fortress: [6.5, 5],
   embankment: [3.0, 1.2],
+  basalt: [1.3, 0.6],
 };
 
 /** 담장 위 기와 지붕(맞배 모양 이엉) — 골 따라 들쭉날쭉한 기왓골 */
@@ -199,6 +200,35 @@ function wallEmbankment(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: num
   return h;
 }
 
+/** 제주 현무암 돌담(밭담·올레담): 검은 구멍 숭숭한 돌을 성기게 쌓아 틈이 비침. 기와 없이 돌만 */
+function wallBasalt(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: number): number {
+  const S = ctx.std;
+  const rng = ctx.rng;
+  const geo = new THREE.IcosahedronGeometry(1, 0);
+  const cols = ['#35332f', '#2b2a27', '#403d38', '#4a4640'];
+  const nRow = Math.max(2, Math.round(h / 0.36));
+  const rowH = h / nRow;
+  for (let k = 0; k < nRow; k++) {
+    const yc = rowH * (k + 0.5);
+    const top = k === nRow - 1;
+    const sz = rowH * (top ? 0.62 : 0.68);
+    const step = sz * 2.05;
+    const n = Math.max(1, Math.round(L / step));
+    const off = (k % 2) * 0.5;
+    for (let i = 0; i < n; i++) {
+      let x = -L / 2 + (L * (i + 0.5 + off)) / n;
+      if (x > L / 2 - sz * 0.6) x -= L / n * 0.5;
+      const sx = sz * (0.9 + rng.next() * 0.35);
+      const sy = sz * (0.75 + rng.next() * 0.25);
+      const szz = (t / 2) * (0.85 + rng.next() * 0.25);
+      S.add(geo, mul(M, T(x + (rng.next() - 0.5) * 0.06, yc + (rng.next() - 0.5) * 0.05, (rng.next() - 0.5) * 0.05, rng.next() * 3, rng.next() * 3, rng.next() * 3, sx, sy, szz)), { color: shade(cols[Math.floor(rng.next() * cols.length)], 0.9 + rng.next() * 0.2), noise: 0.22 });
+    }
+  }
+  geo.dispose();
+  ctx.col(M, [0, (h - 0.2) / 2, 0], [L / 2, (h + 0.2) / 2, t / 2], null, 'solid');
+  return h;
+}
+
 export function buildWall(entry: AssetManifestEntry, params: AssetParams): THREE.Group {
   const style = String(entry.procedural.style ?? 'stone');
   const def = DEFAULTS[style] ?? DEFAULTS.stone;
@@ -215,6 +245,7 @@ export function buildWall(entry: AssetManifestEntry, params: AssetParams): THREE
     case 'gwana': top = wallGwana(ctx, M, L, h, t); break;
     case 'fortress': top = wallFortress(ctx, M, L, h, t); break;
     case 'embankment': top = wallEmbankment(ctx, M, L, h, t); break;
+    case 'basalt': top = wallBasalt(ctx, M, L, h, t); break;
     case 'stone':
     default: top = wallStone(ctx, M, L, h, t); break;
   }

@@ -73,4 +73,6 @@ export interface GameContext {
   god: boolean;
   /** 이번 판 통계 */
   stats: Record<string, number>;
+  /** M4 팔도 (데이터를 못 읽으면 없음) */
+  region?: import('../gameplay/RegionSystem').RegionSystem;
 }

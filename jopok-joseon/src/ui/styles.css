@@ -5,7 +5,8 @@
      50 소지품(.jp-status)     60 고지도(.jp-map)
      66 M2 창(.jp-win: 상점·뇌물·미니게임·도박)
      70 대화 상자(.jp-modal)   80 개발 패널(.jp-debug)
-     84 페이드(.jp-fade)       86 큰 전환 화면(.jp-big)
+     84 페이드(.jp-fade)       85 여정(.jp-journey)
+     86 큰 전환 화면(.jp-big)
      90 일시정지(.jp-pause)    100 첫 화면(.jp-title)
      110 불러오기(.jp-loading)
    ───────────────────────────────────────────────────────────── */
@@ -4017,4 +4018,508 @@ html {
   10% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); filter: blur(0); }
   78% { opacity: 1; transform: translateX(-50%); }
   100% { opacity: 0; transform: translateX(-50%) translateY(-0.3rem); }
+}
+
+/* ═════════════════════════ M4: 팔도 ═════════════════════════ */
+
+/* 좌상단: 도 · 고장 */
+.jp-region {
+  display: none;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin-top: 0.22rem;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.jp-region.is-on {
+  display: flex;
+}
+.jp-region__prov {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  padding: 0 0.4rem 0.05rem 0.3rem;
+  border-left: 0.18rem solid var(--seal);
+  background: rgba(184, 50, 39, 0.07);
+}
+.jp-region__hj {
+  font-family: var(--f-hanja);
+  font-weight: 700;
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  color: var(--seal-d);
+}
+.jp-region__place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--f-title);
+  font-size: 0.86rem;
+}
+
+/* 수배: 출동 관원 */
+.jp-wanted__org {
+  display: none;
+  margin: 0.05rem 0 0.1rem;
+  text-align: right;
+  font-size: 0.72rem;
+  color: var(--seal-d);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jp-wanted__org.is-on {
+  display: block;
+}
+
+/* 미니맵 낙관: 지방이면 쪽빛 테 */
+.jp-mm.is-regional .jp-mm__seal {
+  box-shadow: inset 0 0 0 0.1rem rgba(244, 236, 216, 0.6), inset 0 0 0 0.2rem var(--seal), 0 0 0 0.12rem var(--indigo);
+}
+
+/* 고장 진입 카드 */
+.jp-rcard {
+  position: absolute;
+  left: 50%;
+  top: 7vh;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.jp-rcard.is-show {
+  animation: jp-rcardin 3.5s ease-out forwards;
+}
+.jp-rcard__seal {
+  display: none;
+  width: 4.2rem;
+  height: 4.2rem;
+  font-size: 1.7rem;
+  writing-mode: vertical-rl;
+  letter-spacing: -0.05em;
+  transform: rotate(-6deg);
+  box-shadow: inset 0 0 0 0.18rem rgba(244, 236, 216, 0.75), inset 0 0 0 0.36rem var(--seal), 0 0.15rem 0.5rem rgba(0, 0, 0, 0.45);
+}
+.jp-rcard__seal.is-long {
+  font-size: 1.15rem;
+}
+.jp-rcard.is-hub .jp-rcard__seal {
+  display: inline-grid;
+  opacity: 0;
+  animation: jp-stamp 0.5s 0.25s cubic-bezier(0.3, 1.6, 0.5, 1) forwards;
+}
+.jp-rcard__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+}
+.jp-rcard__prov {
+  font-family: var(--f-hanja);
+  font-size: 0.9rem;
+  letter-spacing: 0.32em;
+  margin-right: -0.32em;
+  color: var(--hanji);
+  text-shadow: 0 0 0.3rem rgba(10, 8, 6, 0.95);
+}
+.jp-rcard__main {
+  position: relative;
+  padding: 0.05rem 2.6rem 0.25rem;
+  font-family: var(--f-title);
+  font-size: 2.9rem;
+  letter-spacing: 0.14em;
+  color: var(--hanji);
+  text-shadow: 0 0.08rem 0.2rem rgba(10, 8, 6, 0.9), 0 0 0.6rem rgba(10, 8, 6, 0.6);
+  isolation: isolate;
+}
+.jp-rcard__main::before {
+  content: "";
+  position: absolute;
+  inset: 0.2rem -0.8rem 0.05rem;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(20, 16, 12, 0) 0%, rgba(20, 16, 12, 0.88) 13%, rgba(20, 16, 12, 0.9) 87%, rgba(20, 16, 12, 0) 100%);
+  -webkit-mask-image: var(--mask-brush-wide);
+  mask-image: var(--mask-brush-wide);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+.jp-rcard__hanja {
+  display: none;
+  font-family: var(--f-hanja);
+  font-size: 0.95rem;
+  letter-spacing: 0.4em;
+  margin-right: -0.4em;
+  color: rgba(244, 236, 216, 0.9);
+  text-shadow: 0 0 0.3rem rgba(10, 8, 6, 0.95);
+}
+.jp-rcard__hanja.is-on {
+  display: block;
+}
+.jp-rcard__rule {
+  display: none;
+  margin-top: 0.4rem;
+  max-width: 40rem;
+  padding: 0.12rem 0.8rem 0.16rem;
+  font-size: 0.82rem;
+  white-space: normal;
+  text-align: center;
+  color: var(--hanji);
+  background: rgba(139, 34, 25, 0.88);
+  border-radius: 0.12rem;
+  box-shadow: 0 0.1rem 0.35rem rgba(0, 0, 0, 0.45);
+}
+.jp-rcard__rule.is-on {
+  display: block;
+}
+.jp-rcard.is-hub .jp-rcard__main {
+  font-size: 3.7rem;
+}
+.jp-rcard.is-hub .jp-rcard__main::before {
+  background: linear-gradient(90deg, rgba(90, 14, 8, 0) 0%, rgba(96, 16, 10, 0.9) 13%, rgba(104, 18, 10, 0.92) 87%, rgba(90, 14, 8, 0) 100%);
+}
+/* 카드가 떠 있으면 구역 알림은 그 아래로 */
+.jp-hud.has-rcard .jp-turftoast {
+  top: 28vh;
+}
+@keyframes jp-rcardin {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-0.7rem) scale(1.05); filter: blur(3px); }
+  9% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); filter: blur(0); }
+  82% { opacity: 1; transform: translateX(-50%); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-0.35rem); }
+}
+
+/* 고지도: 도성도 / 팔도 전도 탭 */
+.jp-map__tabs {
+  position: absolute;
+  left: 2.6rem;
+  top: 2.1rem;
+  display: none;
+  align-items: center;
+  gap: 0.35rem;
+  z-index: 2;
+}
+.jp-map__tabs.is-on {
+  display: flex;
+}
+.jp-map__tab {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.05rem;
+  padding: 0.3rem 0.8rem 0.32rem;
+  border: 0.1rem solid var(--ink);
+  border-radius: 0.14rem;
+  background: rgba(244, 236, 216, 0.86);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  line-height: 1.1;
+  box-shadow: 0 0.12rem 0.4rem rgba(0, 0, 0, 0.4);
+}
+.jp-map__tab b {
+  font-family: var(--f-hanja);
+  font-weight: 900;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+}
+.jp-map__tab span {
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+}
+.jp-map__tab:hover {
+  background: rgba(244, 236, 216, 1);
+}
+.jp-map__tab.is-on {
+  background: var(--seal);
+  border-color: var(--seal-d);
+  color: var(--hanji);
+}
+.jp-map__tab.is-on span {
+  color: rgba(244, 236, 216, 0.85);
+}
+.jp-map__tabkey {
+  margin-left: 0.2rem;
+  font-size: 0.7rem;
+}
+.jp-map__legend.is-off {
+  display: none;
+}
+.jp-map__legend--nat {
+  grid-template-columns: repeat(3, auto);
+}
+.jp-map__legend--nat .jp-lg canvas {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+/* 고지도: 거점 툴팁 */
+.jp-map__tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  display: none;
+  max-width: 19rem;
+  padding: 0.45rem 0.7rem 0.5rem;
+  border: 0.1rem solid var(--seal);
+  box-shadow: 0 0.2rem 0.7rem rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  font-size: 0.8rem;
+}
+.jp-map__tip.is-on {
+  display: block;
+}
+.jp-map__tip-h {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.2rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px dashed rgba(139, 34, 25, 0.45);
+}
+.jp-map__tip-h b {
+  font-family: var(--f-title);
+  font-weight: 400;
+  font-size: 1.05rem;
+  color: var(--seal-d);
+}
+.jp-map__tip-h span {
+  font-family: var(--f-hanja);
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+.jp-map__tip-d {
+  line-height: 1.45;
+  white-space: normal;
+}
+
+/* 여정 화면 (역마·나룻배) — 페이드(84) 위, 큰 전환 화면(86) 아래 */
+.jp-journey {
+  position: absolute;
+  inset: 0;
+  z-index: 85;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s ease, visibility 0s linear 0.5s;
+}
+.jp-journey.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.5s ease, visibility 0s;
+}
+.jp-journey__card {
+  position: relative;
+  width: min(44rem, 80vw);
+  padding: 1.6rem 2.2rem 1.3rem;
+  box-shadow: 0 0.6rem 2.4rem rgba(0, 0, 0, 0.75);
+  transform: translateY(0.6rem);
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.jp-journey.is-on .jp-journey__card {
+  transform: none;
+}
+.jp-journey__card::before {
+  content: "";
+  position: absolute;
+  inset: 0.35rem;
+  border: 0.12rem solid rgba(31, 28, 24, 0.8);
+  box-shadow: inset 0 0 0 0.22rem rgba(244, 236, 216, 0.6), inset 0 0 0 0.3rem rgba(31, 28, 24, 0.35);
+  pointer-events: none;
+}
+.jp-journey__head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+.jp-journey__seal {
+  width: 2.8rem;
+  height: 2.8rem;
+  font-size: 1rem;
+  writing-mode: vertical-rl;
+  letter-spacing: -0.05em;
+  transform: rotate(-5deg);
+  flex: none;
+}
+.jp-journey__title {
+  font-family: var(--f-title);
+  font-size: 2.1rem;
+  letter-spacing: 0.1em;
+}
+.jp-journey__text {
+  margin: 0.55rem 0 0.4rem 3.7rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.jp-journey__road {
+  display: block;
+  width: 100%;
+  height: 5.2rem;
+  overflow: visible;
+}
+.jp-journey__track {
+  fill: none;
+  stroke: rgba(31, 28, 24, 0.22);
+  stroke-width: 2;
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+}
+.jp-journey__ink {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transition: stroke-dashoffset 0.25s linear;
+}
+.jp-journey__mark circle {
+  fill: var(--seal);
+  stroke: var(--hanji);
+  stroke-width: 2;
+}
+.jp-journey__mark text {
+  fill: var(--hanji);
+  font-family: var(--f-hanja);
+  font-weight: 700;
+  font-size: 11px;
+}
+.jp-journey__end {
+  fill: var(--ink-soft);
+  font-family: var(--f-hanja);
+  font-weight: 700;
+  font-size: 15px;
+}
+.jp-journey__pct {
+  text-align: right;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+/* 소지품: 어음 · 유람 */
+.jp-status__eoeum {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.45rem;
+  padding-top: 0.4rem;
+  border-top: 1px dashed rgba(31, 28, 24, 0.25);
+}
+.jp-status__eoeum-seal {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.72rem;
+  writing-mode: vertical-rl;
+  letter-spacing: -0.05em;
+  flex: none;
+}
+.jp-status__eoeum.is-empty .jp-status__eoeum-seal {
+  filter: grayscale(1) opacity(0.5);
+}
+.jp-status__eoeum-l {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+.jp-status__eoeum-v {
+  font-family: var(--f-title);
+  font-size: 1.15rem;
+}
+.jp-status__eoeum.is-empty .jp-status__eoeum-v {
+  font-family: var(--f-body);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.jp-visit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+}
+.jp-visit__item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.6rem 0.2rem 0.25rem;
+  border: 0.08rem solid rgba(31, 28, 24, 0.35);
+  border-radius: 0.14rem;
+  background: rgba(244, 236, 216, 0.55);
+}
+.jp-visit__seal {
+  width: 1.7rem;
+  height: 1.7rem;
+  font-size: 0.66rem;
+  writing-mode: vertical-rl;
+  letter-spacing: -0.05em;
+  flex: none;
+}
+.jp-visit__name {
+  font-family: var(--f-title);
+  font-size: 0.9rem;
+  line-height: 1.1;
+}
+.jp-visit__prov {
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+}
+
+/* 개발 패널: M4 */
+.jp-debug__row--wrap .jp-btn {
+  font-size: 0.72rem;
+  padding: 0.12rem 0.42rem;
+}
+.jp-debug__stream {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.7rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jp-map__legend--nat {
+  padding: 0.5rem 0.75rem 0.5rem;
+  font-size: 0.68rem;
+  gap: 0.12rem 0.8rem;
+  max-width: 24rem;
+}
+.jp-map__legend--nat h4 {
+  font-size: 0.82rem;
+  margin-bottom: 0.1rem;
+}
+.jp-map__legend--nat .jp-lg canvas {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.jp-lg-icons {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.45rem;
+  margin-top: 0.2rem;
+  padding-top: 0.25rem;
+  border-top: 1px dashed rgba(31, 28, 24, 0.35);
+}
+.jp-lg-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.12rem;
+}
+.jp-lg-icon canvas {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.jp-lg-icon i {
+  font-style: normal;
+  font-size: 0.62rem;
+  color: var(--ink-soft);
 }

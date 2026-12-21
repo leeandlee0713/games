@@ -1,5 +1,6 @@
 import type { HanyangMapData, Vec2T, BlockDef, LandmarkType } from '../core/types';
-import type { BlipKind, HudBlip, HudSnapshot, HudTurf } from './HudTypes';
+import type { BlipKind, HudBlip, HudRegion, HudSnapshot, HudTurf, NationalMapData } from './HudTypes';
+import { NationalMap, NAT_SEA, RI_M, drawNatGlyph, type Affine, type NatGlyph, type WorldRect } from './NationalMap';
 
 /**
  * 고지도(古地圖) 풍 미니맵과 전체 지도.
@@ -22,7 +23,15 @@ const F_BODY = '"Gowun Batang", "Noto Serif KR", "Batang", serif';
 /** 미니맵이 보여 주는 반경 (m) */
 export const MINI_RADIUS_M = 110;
 /** 미니맵 바깥에 있어도 테두리에 붙여 보여 줄 블립 */
-const RIM_KINDS = new Set<BlipKind>(['law', 'damo', 'army', 'cavalry', 'bounty', 'podocheong', 'hyeminseo', 'jumak', 'market', 'event', 'stronghold', 'hideout']);
+const RIM_KINDS = new Set<BlipKind>([
+  'law', 'damo', 'army', 'cavalry', 'bounty', 'podocheong', 'hyeminseo', 'jumak', 'market', 'event', 'stronghold', 'hideout',
+  'station', 'gaekju', 'gwana', 'trade', 'border', 'camp', 'smuggler',
+]);
+/** M4 지방 미니맵이 보여 주는 반경 (m) */
+export const NAT_MINI_RADIUS_M = 700;
+/** 팔도 지도 위 블립: 플레이어에게서 이보다 멀면 생략 (m, 사람·탈것만) */
+const NAT_FAR_SKIP = 2500;
+const NAT_PERSON_KINDS = new Set<BlipKind>(['law', 'damo', 'army', 'cavalry', 'gang', 'bounty', 'ally', 'vehicle', 'pickup', 'stones', 'clothesline']);
 /** 지도에 덜 중요하게 (먼저, 흐리게) 그리는 블립 */
 const LOW_KINDS = new Set<BlipKind>(['stones', 'pickup', 'clothesline', 'vehicle']);
 
@@ -38,7 +47,29 @@ const HANJA_BLIPS: Partial<Record<BlipKind, { ch: string; fill: string; ink: str
   gama: { ch: '轎', fill: '#b08a3e', ink: INK, ring: INK, r: 4.4 },
   clothesline: { ch: '衣', fill: 'rgba(244, 236, 216, 0.85)', ink: 'rgba(37, 64, 92, 0.85)', ring: 'rgba(37, 64, 92, 0.6)', alpha: 0.8, r: 3.9 },
   jail: { ch: '獄', fill: INK, ink: HANJI, ring: SEAL, square: true },
+  // M4
+  station: { ch: '驛', fill: '#6b4a2b', ink: HANJI, ring: HANJI },
+  gaekju: { ch: '客', fill: GOLD, ink: INK, ring: INK },
+  gwana: { ch: '官', fill: INDIGO, ink: HANJI, ring: SEAL, square: true, r: 5.2 },
+  mine: { ch: '鑛', fill: '#55504a', ink: '#e8d9b0', ring: HANJI },
+  trade: { ch: '市', fill: '#8a5a1f', ink: HANJI, ring: GOLD, square: true },
+  border: { ch: '戍', fill: '#5c1510', ink: HANJI, ring: HANJI, square: true },
+  herb: { ch: '藥', fill: JADE, ink: HANJI, ring: HANJI },
+  smuggler: { ch: '密', fill: '#2a2f3a', ink: '#c9d4e0', ring: '#7a8aa0' },
+  camp: { ch: '寨', fill: '#4d3a22', ink: HANJI, ring: SEAL },
 };
+/** M4 블립 종류 (범례용) */
+export const M4_BLIP_LEGEND: [BlipKind, string][] = [
+  ['station', '역참'],
+  ['gaekju', '객주 (어음)'],
+  ['gwana', '고을 관아'],
+  ['mine', '광산'],
+  ['trade', '교역장'],
+  ['border', '국경 파수'],
+  ['herb', '약령시'],
+  ['smuggler', '밀항선'],
+  ['camp', '산채'],
+];
 const FULLMAP_SKIP = new Set<BlipKind>(['citizen', 'merchant']);
 
 function mulberry32(seed: number): () => number {
@@ -257,7 +288,16 @@ export function drawBlipGlyph(
     case 'ferry':
     case 'gama':
     case 'clothesline':
-    case 'jail': {
+    case 'jail':
+    case 'station':
+    case 'gaekju':
+    case 'gwana':
+    case 'mine':
+    case 'trade':
+    case 'border':
+    case 'herb':
+    case 'smuggler':
+    case 'camp': {
       const spec = HANJA_BLIPS[kind];
       if (!spec) break;
       const r = (spec.r ?? 4.9) * g;
@@ -457,6 +497,13 @@ interface FullView {
   zoom: number;
 }
 
+export type MapMode = 'hanyang' | 'national';
+
+/** 한양 구역 밖인가 (팔도 모드) */
+function regionOf(s: HudSnapshot | null): HudRegion | null {
+  return (s?.region as HudRegion | undefined) ?? null;
+}
+
 export class JoseonMinimap {
   /** 지도 전체 사전 렌더 */
   readonly base: HTMLCanvasElement;
@@ -484,6 +531,21 @@ export class JoseonMinimap {
   private under: HTMLCanvasElement | null = null;
   private turfs: HudTurf[] = [];
   private legendTurfs: HTMLDivElement | null = null;
+  // M4: 팔도 지도
+  private national: NationalMap | null = null;
+  private mode: MapMode = 'hanyang';
+  private nview: FullView = { cx: 0, cz: 0, zoom: 1 };
+  private nviewInit = false;
+  private hoverHub: string | null = null;
+  private tabs: HTMLDivElement | null = null;
+  private tabHan: HTMLButtonElement | null = null;
+  private tabNat: HTMLButtonElement | null = null;
+  private titleV: HTMLDivElement | null = null;
+  private titleS: HTMLDivElement | null = null;
+  private legendHan: HTMLDivElement | null = null;
+  private legendNat: HTMLDivElement | null = null;
+  private helpEl: HTMLDivElement | null = null;
+  private tip: HTMLDivElement | null = null;
 
   constructor(map: HanyangMapData) {
     this.map = map;
@@ -566,9 +628,141 @@ export class JoseonMinimap {
     this.drag = null;
     this.fullCanvas.classList.remove('is-drag');
     if (open) {
+      // 한양 구역 안이면 도성도, 밖이면 팔도 전도로 엶
+      const reg = regionOf(this.last);
+      this.applyMode(this.national && reg && !reg.inHanyang ? 'national' : 'hanyang');
       if (this.fullW > 1 && this.fullH > 1) this.resetView();
       this.redrawFull();
+    } else {
+      this.setTip(null);
     }
+  }
+
+  // ─────────────────────────────── M4: 팔도 ───────────────────────────────
+
+  /** 팔도 지도 자료 (부팅 때 한 번) */
+  setNational(data: NationalMapData): void {
+    this.national = new NationalMap(data);
+    this.nviewInit = false;
+    this.buildNatLegend();
+    this.tabs?.classList.add('is-on');
+    if (this.fullOpen) this.redrawFull();
+  }
+
+  get mapMode(): MapMode {
+    return this.mode;
+  }
+
+  /** 지금 미니맵이 지방(팔도) 모드인가 */
+  isRegional(s: HudSnapshot | null = this.last): boolean {
+    const reg = regionOf(s);
+    return !!this.national && !!reg && !reg.inHanyang;
+  }
+
+  setMode(m: MapMode): void {
+    if (m === 'national' && !this.national) return;
+    if (m === this.mode) return;
+    this.applyMode(m);
+    if (this.fullW > 1 && this.fullH > 1) this.resetView();
+    this.redrawFull();
+  }
+
+  toggleMode(): MapMode {
+    this.setMode(this.mode === 'national' ? 'hanyang' : 'national');
+    return this.mode;
+  }
+
+  private applyMode(m: MapMode): void {
+    this.mode = m;
+    const nat = m === 'national';
+    this.tabHan?.classList.toggle('is-on', !nat);
+    this.tabNat?.classList.toggle('is-on', nat);
+    this.legendHan?.classList.toggle('is-off', nat);
+    this.legendNat?.classList.toggle('is-off', !nat);
+    if (this.titleV) this.titleV.textContent = nat ? '八道全圖' : '漢陽都城圖';
+    if (this.titleS) this.titleS.textContent = nat ? '대동여지도 본 · 팔도 전도' : `${this.map.name || '한양'} · ${this.map.era || '정조 15년'}`;
+    if (this.helpEl) {
+      this.helpEl.textContent = nat
+        ? '휠 확대·축소(1~8배) · 끌어서 옮기기 · 클릭 길잡이 · Shift+클릭 순간이동(개발) · Tab 도성도 · M / Esc 닫기'
+        : '휠 확대·축소 · 끌어서 옮기기 · 클릭 길잡이 · Shift+클릭 순간이동(개발)' + (this.national ? ' · Tab 팔도 전도' : '') + ' · M / Esc 닫기';
+    }
+    this.hoverHub = null;
+    this.setTip(null);
+  }
+
+  private setTip(t: { x: number; y: number; title: string; sub: string; desc: string } | null): void {
+    const el = this.tip;
+    if (!el) return;
+    if (!t) {
+      el.classList.remove('is-on');
+      return;
+    }
+    el.replaceChildren();
+    const hd = document.createElement('div');
+    hd.className = 'jp-map__tip-h';
+    const nm = document.createElement('b');
+    nm.textContent = t.title;
+    const sb = document.createElement('span');
+    sb.textContent = t.sub;
+    hd.append(nm, sb);
+    const ds = document.createElement('div');
+    ds.className = 'jp-map__tip-d';
+    ds.textContent = t.desc;
+    el.append(hd, ds);
+    el.style.transform = `translate(${Math.round(t.x)}px, ${Math.round(t.y)}px)`;
+    el.classList.add('is-on');
+  }
+
+  private buildNatLegend(): void {
+    const lg = this.legendNat;
+    if (!lg) return;
+    lg.replaceChildren();
+    const lh = document.createElement('h4');
+    lh.textContent = '범례 凡例 · 팔도';
+    lg.appendChild(lh);
+    const items: [NatGlyph, string, string?][] = [
+      ['town1', '감영 監營'],
+      ['town2', '목·부 읍치'],
+      ['town3', '군·현 읍치'],
+      ['hub', '거점 據點', '據'],
+      ['station', '역참 驛站'],
+      ['ferry', '나루 津渡'],
+      ['road', '대로 · 10리 방점'],
+      ['river', '물길'],
+      ['range', '산줄기'],
+      ['peak', '명산'],
+      ['pborder', '도 경계'],
+      ['border', '국경'],
+    ];
+    for (const [kind, label, hj] of items) {
+      const item = document.createElement('div');
+      item.className = 'jp-lg';
+      const c = document.createElement('canvas');
+      c.width = c.height = 48;
+      const cx = c.getContext('2d');
+      if (cx) drawNatGlyph(cx, kind, 24, kind === 'peak' ? 28 : 24, kind === 'hub' ? 2.4 : 2.6, hj);
+      const t = document.createElement('span');
+      t.textContent = label;
+      item.append(c, t);
+      lg.appendChild(item);
+    }
+    // 지방 표식은 아이콘 한 줄 (마우스를 올리면 이름)
+    const row = document.createElement('div');
+    row.className = 'jp-lg-icons';
+    for (const [kind, label] of M4_BLIP_LEGEND) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 40;
+      c.title = label;
+      const cx = c.getContext('2d');
+      if (cx) drawBlipGlyph(cx, kind, 20, 20, 3, false, false);
+      const w = document.createElement('span');
+      w.className = 'jp-lg-icon';
+      const t = document.createElement('i');
+      t.textContent = label.replace(/ \(.*\)$/, '');
+      w.append(c, t);
+      row.appendChild(w);
+    }
+    lg.appendChild(row);
   }
 
   // ─────────────────────────────── 사전 렌더 ───────────────────────────────
@@ -1372,7 +1566,9 @@ export class JoseonMinimap {
     const rim = 9 * g;
     const R = S / 2 - rim;
     const C = S / 2;
-    const k = R / MINI_RADIUS_M;
+    const regional = this.isRegional(s);
+    const radius = regional ? NAT_MINI_RADIUS_M : MINI_RADIUS_M;
+    const k = R / radius;
     const px = s.player.x;
     const pz = s.player.z;
     const cy = s.cameraYaw;
@@ -1396,7 +1592,7 @@ export class JoseonMinimap {
     ctx.beginPath();
     ctx.arc(C, C, R, 0, TAU);
     ctx.clip();
-    ctx.fillStyle = '#d9cba8';
+    ctx.fillStyle = regional ? NAT_SEA : '#d9cba8';
     ctx.fillRect(0, 0, S, S);
 
     // 지도 (월드 → 화면 아핀 변환)
@@ -1404,9 +1600,23 @@ export class JoseonMinimap {
     const bb = -k * sn;
     const cc = k * sn;
     const d = -k * c;
-    ctx.setTransform(a, bb, cc, d, C - (a * px + cc * pz), C - (bb * px + d * pz));
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.base, b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ);
+    const M: Affine = [a, bb, cc, d, C - (a * px + cc * pz), C - (bb * px + d * pz)];
+    if (regional && this.national) {
+      const rr = radius * 1.05;
+      this.national.paint(ctx, {
+        M,
+        k,
+        g,
+        view: { minX: px - rr, minZ: pz - rr, maxX: px + rr, maxZ: pz + rr },
+        mini: true,
+        time: this.time,
+        inset: { img: this.base, rect: { minX: b.minX, minZ: b.minZ, maxX: b.maxX, maxZ: b.maxZ } },
+      });
+    } else {
+      ctx.setTransform(M[0], M[1], M[2], M[3], M[4], M[5]);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(this.base, b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ);
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
     // 수색 범위
@@ -1428,7 +1638,7 @@ export class JoseonMinimap {
     for (const bl of s.blips) {
       if (!bl.cone || bl.cone <= 0 || bl.yaw === undefined) continue;
       const dist = Math.hypot(bl.x - px, bl.z - pz);
-      if (dist > MINI_RADIUS_M + bl.cone) continue;
+      if (dist > radius + bl.cone) continue;
       const [sx, sy] = toScreen(bl.x, bl.z);
       const [vx, vy] = dirScreen(Math.sin(bl.yaw), Math.cos(bl.yaw));
       const ang = Math.atan2(vy, vx);
@@ -1502,6 +1712,9 @@ export class JoseonMinimap {
     const [fx, fy] = dirScreen(Math.sin(s.player.yaw), Math.cos(s.player.yaw));
     drawArrow(ctx, C, C, Math.atan2(fy, fx) + Math.PI / 2, g);
 
+    // M4: 축척 막대 (리 단위)
+    if (regional) this.drawScaleBar(ctx, C, C + R * 0.66, k, g, R);
+
     // 안쪽 그림자
     const shade = ctx.createRadialGradient(C, C, R * 0.7, C, C, R);
     shade.addColorStop(0, 'rgba(60, 40, 20, 0)');
@@ -1558,6 +1771,38 @@ export class JoseonMinimap {
     ctx.fillText('北', mx, my + 0.6 * g);
   }
 
+  /** 미니맵 아래쪽 '十里' 축척 막대 (게임 안 1리 ≈ 27 m) */
+  private drawScaleBar(ctx: CanvasRenderingContext2D, cx: number, cy: number, k: number, g: number, R: number): void {
+    const opts: [number, string][] = [[20, '二十里'], [10, '十里'], [5, '五里'], [2, '二里'], [1, '一里']];
+    let ri = 10;
+    let label = '十里';
+    for (const [n, l] of opts) {
+      ri = n;
+      label = l;
+      if (n * RI_M * k <= R * 0.62) break;
+    }
+    const len = ri * RI_M * k;
+    const x0 = cx - len / 2;
+    const h = 3.2 * g;
+    ctx.save();
+    ctx.fillStyle = 'rgba(244, 236, 216, 0.9)';
+    ctx.fillRect(x0 - 4 * g, cy - 10 * g, len + 8 * g, 14.5 * g);
+    const segs = ri >= 5 ? 5 : ri;
+    for (let i = 0; i < segs; i++) {
+      ctx.fillStyle = i % 2 === 0 ? INK : HANJI;
+      ctx.fillRect(x0 + (len * i) / segs, cy, len / segs, h);
+    }
+    ctx.lineWidth = 0.9 * g;
+    ctx.strokeStyle = INK;
+    ctx.strokeRect(x0, cy, len, h);
+    ctx.fillStyle = INK;
+    ctx.font = `700 ${6.8 * g}px ${F_HANJA}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(label, cx, cy - 2 * g);
+    ctx.restore();
+  }
+
   // ─────────────────────────────── 전체 지도 ───────────────────────────────
 
   private buildFull(): void {
@@ -1582,9 +1827,47 @@ export class JoseonMinimap {
     seal.className = 'jp-seal';
     seal.textContent = '圖書';
     title.append(tv, ts, seal);
+    this.titleV = tv;
+    this.titleS = ts;
+
+    // M4: 한양 도성도 / 팔도 전도 탭 (팔도 자료가 들어오면 보임)
+    const tabs = document.createElement('div');
+    tabs.className = 'jp-map__tabs';
+    const mkTab = (hj: string, ko: string, m: MapMode): HTMLButtonElement => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'jp-map__tab';
+      const bh = document.createElement('b');
+      bh.textContent = hj;
+      const bs = document.createElement('span');
+      bs.textContent = ko;
+      b.append(bh, bs);
+      b.addEventListener('click', () => {
+        this.setMode(m);
+        b.blur();
+      });
+      tabs.appendChild(b);
+      return b;
+    };
+    this.tabHan = mkTab('漢陽都城圖', '한양 도성도', 'hanyang');
+    this.tabNat = mkTab('八道全圖', '팔도 전도', 'national');
+    const tabKey = document.createElement('span');
+    tabKey.className = 'jp-key jp-map__tabkey';
+    tabKey.textContent = 'Tab';
+    tabs.appendChild(tabKey);
+    this.tabHan.classList.add('is-on');
+    this.tabs = tabs;
+
+    const legendNat = document.createElement('div');
+    legendNat.className = 'jp-map__legend jp-map__legend--nat is-off';
+    this.legendNat = legendNat;
+    const tip = document.createElement('div');
+    tip.className = 'jp-map__tip jp-paper';
+    this.tip = tip;
 
     const legend = document.createElement('div');
     legend.className = 'jp-map__legend';
+    this.legendHan = legend;
     const lh = document.createElement('h4');
     lh.textContent = '범례 凡例';
     legend.appendChild(lh);
@@ -1653,8 +1936,9 @@ export class JoseonMinimap {
     const help = document.createElement('div');
     help.className = 'jp-map__help';
     help.textContent = '휠 확대·축소 · 끌어서 옮기기 · 클릭 길잡이 · Shift+클릭 순간이동(개발) · M / Esc 닫기';
+    this.helpEl = help;
 
-    el.append(frame, title, legend, help);
+    el.append(frame, title, legend, legendNat, tabs, tip, help);
 
     // 입력이 게임으로 새지 않도록
     for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']) {
@@ -1670,15 +1954,18 @@ export class JoseonMinimap {
       (e) => {
         e.preventDefault();
         e.stopPropagation();
+        this.setTip(null);
+        this.hoverHub = null;
         const rect = cv.getBoundingClientRect();
         const mx = (e.clientX - rect.left) * this.dpr;
         const my = (e.clientY - rect.top) * this.dpr;
         const [wx, wz] = this.fullToWorld(mx, my);
-        const fit = this.fitZoom();
-        const nz = Math.min(8 * this.dpr, Math.max(fit * 0.85, this.view.zoom * Math.exp(-e.deltaY * 0.0015)));
-        this.view.zoom = nz;
-        this.view.cx = wx - (mx - this.fullW / 2) / nz;
-        this.view.cz = wz - (my - this.fullH / 2) / nz;
+        const vw = this.vw;
+        const [zMin, zMax] = this.zoomRange();
+        const nz = Math.min(zMax, Math.max(zMin, vw.zoom * Math.exp(-e.deltaY * 0.0015)));
+        vw.zoom = nz;
+        vw.cx = wx - (mx - this.fullW / 2) / nz;
+        vw.cz = wz - (my - this.fullH / 2) / nz;
         this.clampView();
         this.redrawFull();
       },
@@ -1692,15 +1979,20 @@ export class JoseonMinimap {
     });
     cv.addEventListener('pointermove', (e) => {
       const dr = this.drag;
-      if (!dr || dr.id !== e.pointerId) return;
+      if (!dr || dr.id !== e.pointerId) {
+        if (!dr) this.hover(e);
+        return;
+      }
       const dx = e.clientX - dr.x;
       const dy = e.clientY - dr.y;
       dr.x = e.clientX;
       dr.y = e.clientY;
       dr.moved += Math.abs(dx) + Math.abs(dy);
       if (dr.moved > 5) cv.classList.add('is-drag');
-      this.view.cx -= (dx * this.dpr) / this.view.zoom;
-      this.view.cz -= (dy * this.dpr) / this.view.zoom;
+      const vw = this.vw;
+      vw.cx -= (dx * this.dpr) / vw.zoom;
+      vw.cz -= (dy * this.dpr) / vw.zoom;
+      if (dr.moved > 5) this.setTip(null);
       this.clampView();
       this.redrawFull();
     });
@@ -1718,10 +2010,71 @@ export class JoseonMinimap {
     };
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', end);
+    cv.addEventListener('pointerleave', () => {
+      if (this.hoverHub) {
+        this.hoverHub = null;
+        this.redrawFull();
+      }
+      this.setTip(null);
+    });
+  }
+
+  /** 팔도 지도: 거점 위에 마우스를 올리면 설명 툴팁 */
+  private hover(e: PointerEvent): void {
+    const nat = this.national;
+    if (!nat || this.mode !== 'national' || this.fullW <= 1) return;
+    const rect = this.fullCanvas.getBoundingClientRect();
+    const sx = (e.clientX - rect.left) * this.dpr;
+    const sy = (e.clientY - rect.top) * this.dpr;
+    const hb = nat.hubAt(sx, sy, this.natAffine(), this.nview.zoom, this.natG());
+    const id = hb ? hb.id : null;
+    if (id !== this.hoverHub) {
+      this.hoverHub = id;
+      this.redrawFull();
+    }
+    if (!hb) {
+      this.setTip(null);
+      return;
+    }
+    const host = this.fullEl.getBoundingClientRect();
+    const pv = nat.data.provinces.find((p) => p.id === hb.provinceId);
+    this.setTip({
+      x: e.clientX - host.left + 16,
+      y: e.clientY - host.top + 14,
+      title: `${hb.name} ${hb.hanja}`,
+      sub: pv ? `${pv.hanja} ${pv.name}` : '',
+      desc: hb.desc,
+    });
+  }
+
+  private get vw(): FullView {
+    return this.mode === 'national' && this.national ? this.nview : this.view;
+  }
+
+  private get fb(): WorldRect {
+    if (this.mode === 'national' && this.national) return this.national.bounds;
+    const b = this.map.bounds;
+    return { minX: b.minX, minZ: b.minZ, maxX: b.maxX, maxZ: b.maxZ };
+  }
+
+  /** 확대 범위: 도성도는 기존대로, 팔도는 전도 맞춤의 1~8배 */
+  private zoomRange(): [number, number] {
+    const fit = this.fitZoom();
+    if (this.mode === 'national' && this.national) return [fit, fit * 8];
+    return [fit * 0.85, 8 * this.dpr];
+  }
+
+  private natG(): number {
+    return Math.max(1, this.dpr * 0.9);
+  }
+
+  private natAffine(): Affine {
+    const z = this.nview.zoom;
+    return [z, 0, 0, z, this.fullW / 2 - this.nview.cx * z, this.fullH / 2 - this.nview.cz * z];
   }
 
   private fitZoom(): number {
-    const b = this.map.bounds;
+    const b = this.fb;
     if (this.fullW <= 0 || this.fullH <= 0) return 1;
     return Math.min(this.fullW / (b.maxX - b.minX), this.fullH / (b.maxZ - b.minZ));
   }
@@ -1729,29 +2082,39 @@ export class JoseonMinimap {
   private resetView(): void {
     const fit = this.fitZoom();
     const p = this.last?.player;
-    const b = this.map.bounds;
-    this.view = {
+    const b = this.fb;
+    const nv: FullView = {
       cx: p ? p.x : (b.minX + b.maxX) / 2,
       cz: p ? p.z : (b.minZ + b.maxZ) / 2,
-      zoom: fit * 1.7,
+      zoom: fit * (this.mode === 'national' ? 1.4 : 1.7),
     };
+    if (this.mode === 'national' && this.national) {
+      this.nview = nv;
+      this.nviewInit = true;
+    } else {
+      this.view = nv;
+    }
     this.clampView();
   }
 
   private clampView(): void {
-    const b = this.map.bounds;
-    const hw = this.fullW / 2 / this.view.zoom;
-    const hh = this.fullH / 2 / this.view.zoom;
+    const b = this.fb;
+    const vw = this.vw;
+    const [zMin, zMax] = this.zoomRange();
+    if (this.mode === 'national' && this.national) vw.zoom = Math.min(zMax, Math.max(zMin, vw.zoom));
+    const hw = this.fullW / 2 / vw.zoom;
+    const hh = this.fullH / 2 / vw.zoom;
     const cxMin = b.minX + hw;
     const cxMax = b.maxX - hw;
     const czMin = b.minZ + hh;
     const czMax = b.maxZ - hh;
-    this.view.cx = cxMin > cxMax ? (b.minX + b.maxX) / 2 : Math.min(cxMax, Math.max(cxMin, this.view.cx));
-    this.view.cz = czMin > czMax ? (b.minZ + b.maxZ) / 2 : Math.min(czMax, Math.max(czMin, this.view.cz));
+    vw.cx = cxMin > cxMax ? (b.minX + b.maxX) / 2 : Math.min(cxMax, Math.max(cxMin, vw.cx));
+    vw.cz = czMin > czMax ? (b.minZ + b.maxZ) / 2 : Math.min(czMax, Math.max(czMin, vw.cz));
   }
 
   private fullToWorld(sx: number, sy: number): [number, number] {
-    return [(sx - this.fullW / 2) / this.view.zoom + this.view.cx, (sy - this.fullH / 2) / this.view.zoom + this.view.cz];
+    const vw = this.vw;
+    return [(sx - this.fullW / 2) / vw.zoom + vw.cx, (sy - this.fullH / 2) / vw.zoom + vw.cz];
   }
 
   private redrawFull(): void {
@@ -1762,6 +2125,10 @@ export class JoseonMinimap {
   drawFull(s: HudSnapshot): void {
     this.last = s;
     if (!this.fullOpen || this.fullW <= 0) return;
+    if (this.mode === 'national' && this.national) {
+      this.drawFullNational(s, this.national);
+      return;
+    }
     const ctx = this.fullCtx;
     const W = this.fullW;
     const H = this.fullH;
@@ -1823,6 +2190,79 @@ export class JoseonMinimap {
     ctx.lineWidth = 1.5 * g;
     ctx.stroke();
     drawArrow(ctx, px, py, ang, g * 1.25);
+  }
+
+  /** 팔도 전도 (열려 있을 때만) */
+  private drawFullNational(s: HudSnapshot, nat: NationalMap): void {
+    if (!this.nviewInit && this.fullW > 1) this.resetView();
+    const ctx = this.fullCtx;
+    const W = this.fullW;
+    const H = this.fullH;
+    const z = this.nview.zoom;
+    const g = this.natG();
+    const M = this.natAffine();
+    const flash = Math.sin(this.time * 12) > 0;
+    const pulse = this.time * 0.9;
+    const toS = (x: number, zz: number): [number, number] => [M[0] * x + M[4], M[3] * zz + M[5]];
+    const view: WorldRect = {
+      minX: this.nview.cx - W / 2 / z,
+      maxX: this.nview.cx + W / 2 / z,
+      minZ: this.nview.cz - H / 2 / z,
+      maxZ: this.nview.cz + H / 2 / z,
+    };
+    const hb = this.map.bounds;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#b9c4c0';
+    ctx.fillRect(0, 0, W, H);
+    nat.paint(ctx, {
+      M,
+      k: z,
+      g,
+      view,
+      mini: false,
+      time: this.time,
+      inset: { img: this.base, rect: { minX: hb.minX, minZ: hb.minZ, maxX: hb.maxX, maxZ: hb.maxZ } },
+      hoverHub: this.hoverHub,
+    });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    if (s.searchArea) {
+      const [sx, sy] = toS(s.searchArea.x, s.searchArea.z);
+      ctx.beginPath();
+      ctx.arc(sx, sy, Math.max(4 * g, s.searchArea.r * z), 0, TAU);
+      ctx.fillStyle = 'rgba(184, 50, 39, 0.1)';
+      ctx.fill();
+      ctx.setLineDash([6 * g, 5 * g]);
+      ctx.lineWidth = 1.5 * g;
+      ctx.strokeStyle = 'rgba(184, 50, 39, 0.85)';
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // 블립: 사람·탈것처럼 자잘한 것은 플레이어 가까이만, 확대가 낮으면 생략
+    const kc = z / g;
+    const px0 = s.player.x;
+    const pz0 = s.player.z;
+    for (const bl of s.blips) {
+      if (FULLMAP_SKIP.has(bl.kind)) continue;
+      const person = NAT_PERSON_KINDS.has(bl.kind);
+      if (person && (kc < 0.03 || Math.hypot(bl.x - px0, bl.z - pz0) > NAT_FAR_SKIP)) continue;
+      const [sx, sy] = toS(bl.x, bl.z);
+      if (sx < -20 || sy < -20 || sx > W + 20 || sy > H + 20) continue;
+      drawBlipGlyph(ctx, bl.kind, sx, sy, g * (person ? 0.85 : 1), !!bl.alert, flash, bl.color, pulse);
+    }
+    if (s.waypoint) {
+      const [wx, wy] = toS(s.waypoint.x, s.waypoint.z);
+      drawWaypointGlyph(ctx, wx, wy, g * 1.3);
+    }
+    const [px, py] = toS(px0, pz0);
+    const ang = Math.atan2(Math.cos(s.player.yaw), Math.sin(s.player.yaw)) + Math.PI / 2;
+    const ring = 0.5 + 0.5 * Math.sin(this.time * 3);
+    ctx.beginPath();
+    ctx.arc(px, py, (14 + ring * 6) * g, 0, TAU);
+    ctx.strokeStyle = `rgba(184, 50, 39, ${(0.55 - ring * 0.35).toFixed(3)})`;
+    ctx.lineWidth = 2 * g;
+    ctx.stroke();
+    drawArrow(ctx, px, py, ang, g * 1.35);
   }
 
   dispose(): void {

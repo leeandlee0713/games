@@ -8,6 +8,7 @@ import type {
   GambleDef,
   GambleHandlers,
   HudBark,
+  HudRegion,
   HudSnapshot,
   HudTurf,
   HudTurfHere,
@@ -15,6 +16,7 @@ import type {
   IHud,
   MinigameResult,
   ModalDef,
+  NationalMapData,
   PauseHandlers,
   ShopDef,
   ShopHandlers,
@@ -94,6 +96,9 @@ const STANDING_ALL = ['is-hostile', 'is-wary', 'is-neutral', 'is-friendly', 'is-
 const SEASON_ALL = ['spring', 'summer', 'autumn', 'winter'] as const;
 /** 같은 구역 알림을 다시 띄우지 않는 간격 (ms) — 경계를 오가며 깜빡이지 않게 */
 const TURF_TOAST_COOLDOWN = 12000;
+/** M4: 고장 진입 카드 — 보이는 시간 (ms), 같은 고장을 다시 띄우지 않는 간격 (ms) */
+const REGION_CARD_MS = 3500;
+const REGION_CARD_COOLDOWN = 15000;
 
 function standingClass(t: { standing: string; hostile?: boolean }): string {
   return STANDING_CLS[t.standing] ?? (t.hostile ? 'is-hostile' : 'is-neutral');
@@ -210,6 +215,19 @@ interface Refs {
   jailPct: HTMLSpanElement;
   jailHelp: HTMLDivElement;
   zone: HTMLDivElement;
+  // M4: 고장
+  region: HTMLDivElement;
+  regionProvHj: HTMLSpanElement;
+  regionProv: HTMLSpanElement;
+  regionPlace: HTMLSpanElement;
+  rcard: HTMLDivElement;
+  rcardSeal: HTMLDivElement;
+  rcardProv: HTMLDivElement;
+  rcardMain: HTMLDivElement;
+  rcardHanja: HTMLDivElement;
+  rcardRule: HTMLDivElement;
+  wantedOrg: HTMLDivElement;
+  mmSeal: HTMLDivElement;
   turf: HTMLDivElement;
   turfSeal: HTMLSpanElement;
   turfOwner: HTMLSpanElement;
@@ -346,6 +364,14 @@ export class HUDManager implements IHud {
   private lastEventId = '';
   private lastSeason = '';
   private turfs: HudTurf[] = [];
+  // M4
+  private nationalData: NationalMapData | null = null;
+  private lastRegionSig = '';
+  private lastRegionKey: string | null = null;
+  private regionCardAt = new Map<string, number>();
+  private regionCardTimer = 0;
+  private pendingCard: HudRegion | null = null;
+  private lastMmSeal = '';
 
   constructor(root?: HTMLElement) {
     this.wheel = new WeaponWheel();
@@ -402,6 +428,7 @@ export class HUDManager implements IHud {
     mm.onMapClick = (x, z, shift) => this.onMapClick?.(x, z, shift);
     mm.attachMini(r.mm);
     if (this.turfs.length > 0) mm.setTurfs(this.turfs);
+    if (this.nationalData) mm.setNational(this.nationalData);
     // 고지도는 소지품 위, 대화 상자 아래
     mm.attachFull(ui, this.modal.el);
     this.minimap = mm;
@@ -454,6 +481,12 @@ export class HUDManager implements IHud {
     const turfSeal = h('span', 'jp-seal jp-turf__seal', '我', turf);
     const turfOwner = h('span', 'jp-turf__owner', '', turf);
     const turfSt = h('span', 'jp-turf__st', '', turf);
+    // M4: 도 · 고장
+    const region = h('div', 'jp-region', undefined, tl);
+    const rprov = h('span', 'jp-region__prov', undefined, region);
+    const regionProvHj = h('b', 'jp-region__hj', '', rprov);
+    const regionProv = h('span', undefined, '', rprov);
+    const regionPlace = h('span', 'jp-region__place', '', region);
     const tags = h('div', 'jp-tags', undefined, tlcol);
     const tagHidden = h('div', 'jp-tag jp-tag--hidden', undefined, tags);
     h('span', 'jp-seal', '隱', tagHidden);
@@ -525,6 +558,7 @@ export class HUDManager implements IHud {
     const wantedLabel = h('div', 'jp-wanted__label', '', wanted);
     const paes: HTMLDivElement[] = [];
     for (let i = 0; i < 5; i++) paes.push(h('div', 'jp-pae', undefined, wanted));
+    const wantedOrg = h('div', 'jp-wanted__org', '', tr);
     const search = h('div', 'jp-search', undefined, tr);
     const searchFill = h('div', 'jp-search__fill', undefined, search);
     const money = h('div', 'jp-money', undefined, tr);
@@ -590,6 +624,14 @@ export class HUDManager implements IHud {
     const turfToastSub = h('div', 'jp-turftoast__sub', '', turfToast);
     const turfToastMain = h('div', 'jp-turftoast__main', '', turfToast);
     const turfToastSt = h('div', 'jp-turftoast__st', '', turfToast);
+    // M4: 고장 진입 카드
+    const rcard = h('div', 'jp-rcard', undefined, hud);
+    const rcardSeal = h('div', 'jp-seal jp-rcard__seal', '', rcard);
+    const rcardBody = h('div', 'jp-rcard__body', undefined, rcard);
+    const rcardProv = h('div', 'jp-rcard__prov', '', rcardBody);
+    const rcardMain = h('div', 'jp-rcard__main', '', rcardBody);
+    const rcardHanja = h('div', 'jp-rcard__hanja', '', rcardBody);
+    const rcardRule = h('div', 'jp-rcard__rule', '', rcardBody);
 
     // ── 조준·적중·피격
     const cross = h('div', 'jp-cross', undefined, hud);
@@ -638,6 +680,7 @@ export class HUDManager implements IHud {
       hpBar: hp.bar, hpFill: hp.fill, hpGhost: hp.ghost ?? hp.fill, hpNum: hp.num,
       stBar: st.bar, stFill: st.fill, stNum: st.num,
       tl, identTag, identSeal, identName, susp, suspFill, disg, disgLabel, disgFill, disgPct, disgWarn, zone, tagHidden, tagCrouch,
+      region, regionProvHj, regionProv, regionPlace, rcard, rcardSeal, rcardProv, rcardMain, rcardHanja, rcardRule, wantedOrg, mmSeal,
       turf, turfSeal, turfOwner, turfSt, turfToast, turfToastSub, turfToastMain, turfToastSt,
       jail, jailTerm, jailHours, jailGuard, jailGuardText, jailFill, jailPct, jailHelp,
       dialArc, dialTicks, dialCh, sijinHanja, sijinLabel, gak, clock, date, weatherCh, weatherTx, curfew, market, marketText,
@@ -692,6 +735,7 @@ export class HUDManager implements IHud {
       if (!first) r.zone.animate([{ opacity: 0, transform: 'translateX(-0.6rem)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
     }
     this.updateTurfHere(r, s.turfHere ?? null);
+    this.updateRegion(r, s);
     setClass(r.tagHidden, 'is-on', s.hidden);
     setClass(r.tagCrouch, 'is-on', s.crouching && !s.hidden);
 
@@ -730,6 +774,10 @@ export class HUDManager implements IHud {
     setClass(r.wanted, 'is-searching', lvl > 0 && w.state === 'searching');
     setClass(r.wanted, 'is-pursuit', lvl > 0 && w.state === 'pursuit');
     setText(r.wantedLabel, lvl > 0 ? `${w.hanja ? w.hanja + ' ' : ''}${w.label}` : '');
+    const reg = (s.region as HudRegion | undefined) ?? null;
+    const org = lvl > 0 && reg?.lawOrg ? `출동: ${reg.lawOrg}` : '';
+    setText(r.wantedOrg, org);
+    setClass(r.wantedOrg, 'is-on', !!org);
     const searching = lvl > 0 && w.state === 'searching';
     setClass(r.search, 'is-on', searching);
     if (searching) setStyle(r.searchFill, 'transform', `scaleX(${q3(1 - Math.max(0, Math.min(1, w.searchProgress)))})`);
@@ -840,6 +888,22 @@ export class HUDManager implements IHud {
     if (this.minimap) {
       this.minimap.drawMini(s, d);
       if (this.minimap.isFullOpen) this.minimap.drawFull(s);
+      // 미니맵 낙관: 한양 / 지방이면 도 이름 두 글자
+      const seal = this.minimap.isRegional(s) && reg ? Array.from(reg.provinceHanja || reg.province).slice(0, 2).join('') : '漢陽';
+      if (seal !== this.lastMmSeal) {
+        this.lastMmSeal = seal;
+        setText(r.mmSeal, seal);
+        setClass(r.mm, 'is-regional', seal !== '漢陽');
+      }
+    }
+
+    // ── M4: 여정 화면
+    const jr = s.journey ?? null;
+    this.screens?.setJourney(jr);
+    if (!jr && this.pendingCard) {
+      const pc = this.pendingCard;
+      this.pendingCard = null;
+      this.showRegionCard(r, pc);
     }
     this.debug.update(d);
   }
@@ -956,6 +1020,63 @@ export class HUDManager implements IHud {
       if (this.lastEventId !== '') r.event.animate([{ filter: 'brightness(1.5)', transform: 'translateX(-0.4rem)' }, { filter: 'none', transform: 'none' }], { duration: 450, easing: 'ease-out' });
       this.lastEventId = ev.id;
     }
+  }
+
+  // ─────────────────────────── M4: 고장 ───────────────────────────
+
+  private updateRegion(r: Refs, s: HudSnapshot): void {
+    const reg = (s.region as HudRegion | undefined) ?? null;
+    setClass(r.region, 'is-on', !!reg);
+    if (!reg) return;
+    const sig = `${reg.provinceHanja}\u0001${reg.province}\u0001${reg.place}\u0001${reg.placeHanja ?? ''}`;
+    if (sig !== this.lastRegionSig) {
+      this.lastRegionSig = sig;
+      setText(r.regionProvHj, reg.provinceHanja);
+      setText(r.regionProv, reg.province);
+      setText(r.regionPlace, reg.place);
+      r.region.title = `${reg.provinceHanja} ${reg.province} · ${reg.place}${reg.placeHanja ? ` ${reg.placeHanja}` : ''}`;
+    }
+    const key = `${reg.provinceId}\u0001${reg.place}`;
+    if (key === this.lastRegionKey) return;
+    const first = this.lastRegionKey === null;
+    this.lastRegionKey = key;
+    if (first) return;
+    const now = performance.now();
+    const at = this.regionCardAt.get(key);
+    if (at !== undefined && now - at < REGION_CARD_COOLDOWN) return;
+    this.regionCardAt.set(key, now);
+    // 여정 화면이 덮고 있으면 끝난 뒤에 띄움
+    if (s.journey) this.pendingCard = { ...reg };
+    else this.showRegionCard(r, reg);
+  }
+
+  private showRegionCard(r: Refs, reg: HudRegion): void {
+    const el = r.rcard;
+    const hub = !!reg.hubId;
+    setText(r.rcardProv, `${reg.provinceHanja} · ${reg.province}`);
+    setText(r.rcardMain, reg.place);
+    setText(r.rcardHanja, reg.placeHanja ?? '');
+    setClass(r.rcardHanja, 'is-on', !!reg.placeHanja);
+    setText(r.rcardRule, reg.rule ?? '');
+    setClass(r.rcardRule, 'is-on', !!reg.rule);
+    const sealText = Array.from(reg.placeHanja || reg.provinceHanja || '').slice(0, hub ? 4 : 2).join('');
+    setText(r.rcardSeal, sealText);
+    setClass(r.rcardSeal, 'is-long', Array.from(sealText).length > 2);
+    setClass(el, 'is-hub', hub);
+    el.classList.remove('is-show');
+    void el.offsetWidth;
+    el.classList.add('is-show');
+    setClass(r.hud, 'has-rcard', true);
+    window.clearTimeout(this.regionCardTimer);
+    this.regionCardTimer = window.setTimeout(() => {
+      el.classList.remove('is-show');
+      setClass(r.hud, 'has-rcard', false);
+    }, REGION_CARD_MS);
+  }
+
+  setNationalMap(data: NationalMapData): void {
+    this.nationalData = data;
+    this.minimap?.setNational(data);
   }
 
   setTurfs(turfs: HudTurf[]): void {
@@ -1314,6 +1435,13 @@ export class HUDManager implements IHud {
 
     const sm = section(right, '전대', '錢袋');
     h('div', 'jp-status__money', formatMoney(info.money), sm);
+    // M4: 송상 객주에 맡긴 어음
+    const eo = Math.max(0, info.eoeum ?? 0);
+    const er = h('div', `jp-status__eoeum${eo > 0 ? '' : ' is-empty'}`, undefined, sm);
+    h('span', 'jp-seal jp-status__eoeum-seal', '於音', er);
+    const et = h('div', 'jp-status__eoeum-tx', undefined, er);
+    h('div', 'jp-status__eoeum-l', '송상 어음 (객주에 맡긴 돈)', et);
+    h('div', 'jp-status__eoeum-v', eo > 0 ? formatMoney(eo) : '맡긴 돈이 없소', et);
 
     const si = section(right, '소지품', '雜物');
     const items = (info.items ?? []).filter((it) => it.count > 0);
@@ -1347,6 +1475,7 @@ export class HUDManager implements IHud {
     }
 
     this.buildFactions(body, info);
+    this.buildVisited(body, info);
 
     const ss = section(right, '행적', '行跡');
     if (info.stats.length === 0) {
@@ -1418,6 +1547,28 @@ export class HUDManager implements IHud {
     }
   }
 
+  /** M4: 다녀간 팔도 거점 */
+  private buildVisited(body: HTMLElement, info: StatusInfo): void {
+    const visited = info.visited ?? [];
+    const sec = h('div', 'jp-status__sec jp-status__wide', undefined, body);
+    sec.style.marginTop = '0.9rem';
+    const h3 = h('h3', undefined, '유람', sec);
+    h('small', undefined, '遊覽 · 다녀간 거점', h3);
+    if (visited.length === 0) {
+      h('div', 'jp-status__empty', '아직 한양 밖을 나서 본 적이 없소.', sec);
+      return;
+    }
+    const list = h('div', 'jp-visit', undefined, sec);
+    for (const v of visited) {
+      const it = h('div', 'jp-visit__item', undefined, list);
+      h('span', 'jp-seal jp-visit__seal', Array.from(v.hanja || v.name).slice(0, 2).join(''), it);
+      const tx = h('div', 'jp-visit__tx', undefined, it);
+      h('div', 'jp-visit__name', v.name, tx);
+      h('div', 'jp-visit__prov', v.province, tx);
+      it.title = `${v.name} ${v.hanja} · ${v.province}`;
+    }
+  }
+
   // ─────────────────────────── 개발 패널 ───────────────────────────
 
   attachDebug(actions: DebugActions): void {
@@ -1459,6 +1610,13 @@ export class HUDManager implements IHud {
     }
     if (this.modal.isOpen || this.minigameOpen) return;
     if (this.minimap?.isFullOpen) {
+      // M4: 지도가 열려 있으면 Tab 으로 도성도 ↔ 팔도 전도
+      if (e.code === 'Tab' || e.key === 'Tab') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (!e.repeat) this.minimap.toggleMode();
+        return;
+      }
       if (e.code === 'Escape' || e.key === 'Escape' || e.code === 'KeyM') {
         e.preventDefault();
         if (this.mapChangeSrc === 'api' && now - this.mapChangedAt < DEDUPE_MS) return;

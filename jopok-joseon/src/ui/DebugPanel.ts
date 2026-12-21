@@ -67,6 +67,10 @@ export class DebugPanel {
   private factionRep: HTMLSpanElement | null = null;
   private repBtns: { v: number; b: HTMLButtonElement }[] = [];
   private m3Status: HTMLDivElement | null = null;
+  // M4
+  private m4Status: HTMLDivElement | null = null;
+  private streamLine: HTMLDivElement | null = null;
+  private streamTimer = 0;
   private statCells = new Map<keyof DebugStats, HTMLElement>();
   private statCache = new Map<keyof DebugStats, string>();
 
@@ -119,6 +123,7 @@ export class DebugPanel {
       if (document.pointerLockElement) document.exitPointerLock();
       this.refreshStates();
       this.refreshStats(true);
+      this.refreshStream();
     } else {
       const a = document.activeElement;
       if (a instanceof HTMLElement && this.el.contains(a)) a.blur();
@@ -143,6 +148,11 @@ export class DebugPanel {
       this.statTimer = 0;
       this.refreshStats(false);
       this.refreshStates();
+    }
+    this.streamTimer += dt;
+    if (this.streamTimer >= 0.5) {
+      this.streamTimer = 0;
+      this.refreshStream();
     }
   }
 
@@ -386,6 +396,52 @@ export class DebugPanel {
     this.m3Status = make('div', 'jp-debug__status');
     sM3.appendChild(this.m3Status);
 
+    // ── M4: 팔도 — 거점 · 역참 순간이동 · 스트리밍
+    const sM4 = sec();
+    sM4.appendChild(make('div', 'jp-debug__cap', 'M4 · 팔도'));
+    const hubs = this.safe(() => a.hubList(), []);
+    const rHub = row(sM4, '거점');
+    rHub.classList.add('jp-debug__row--wrap');
+    if (hubs.length === 0) rHub.appendChild(make('span', 'jp-debug__status', '거점 자료 없음'));
+    for (const hb of hubs) {
+      const b = btn(hb.name, () => {
+        a.teleportHub(hb.id);
+        this.setM4(`${hb.name}(${hb.province})(으)로 옮겼소.`);
+      });
+      b.title = `${hb.province} · ${hb.id}`;
+      rHub.appendChild(b);
+    }
+    const rSt = row(sM4, '역참');
+    const stSel = make('select');
+    const stations = this.safe(() => a.stationList(), []);
+    // 대로별로 묶음
+    const byRoad = new Map<string, { id: string; name: string }[]>();
+    for (const st of stations) {
+      const list = byRoad.get(st.road) ?? [];
+      list.push(st);
+      byRoad.set(st.road, list);
+    }
+    for (const [road, list] of byRoad) {
+      const og = make('optgroup');
+      og.label = road || '기타';
+      for (const st of list) {
+        const op = make('option', undefined, st.name);
+        op.value = st.id;
+        og.appendChild(op);
+      }
+      stSel.appendChild(og);
+    }
+    rSt.append(stSel, btn('이동', () => {
+      if (!stSel.value) return;
+      a.teleportStation(stSel.value);
+      this.setM4(`${stSel.selectedOptions[0]?.textContent ?? '역참'}에 닿았소.`);
+    }));
+    const rStream = row(sM4, '스트림');
+    this.streamLine = make('div', 'jp-debug__stream', '–');
+    rStream.appendChild(this.streamLine);
+    this.m4Status = make('div', 'jp-debug__status');
+    sM4.appendChild(this.m4Status);
+
     // ── 순간이동
     const sTp = sec();
     const rTp = row(sTp, '순간이동');
@@ -444,6 +500,18 @@ export class DebugPanel {
 
   private setM3(msg: string): void {
     if (this.m3Status) this.m3Status.textContent = msg;
+  }
+
+  private setM4(msg: string): void {
+    if (this.m4Status) this.m4Status.textContent = msg;
+  }
+
+  private refreshStream(): void {
+    const a = this.actions;
+    const el = this.streamLine;
+    if (!a || !el) return;
+    const t = this.safe(() => a.streamInfo(), '–') || '–';
+    if (el.textContent !== t) el.textContent = t;
   }
 
   private setSave(msg: string): void {

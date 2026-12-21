@@ -25,7 +25,7 @@ export class CitizenAI implements Brain {
 
   private get isGang(): boolean {
     const f = this.npc.faction;
-    return f === 'byeolgam' || f === 'geomgye' || f === 'bounty';
+    return f === 'byeolgam' || f === 'geomgye' || f === 'bounty' || f === 'myeonghwajeok' || f === 'sujeok' || f === 'chaengmun' || f === 'deokdae' || f === 'samchae';
   }
 
   /** 근처 위험 (범죄 목격·총성) */
@@ -216,7 +216,7 @@ export class CitizenAI implements Brain {
     const ctx = this.ctx;
     const n = this.npc;
     this.state = 'wander';
-    const pts = ctx.world.wanderPoints;
+    const pts = ctx.region && !ctx.region.inHanyang && ctx.region.wanderPoints.length ? ctx.region.wanderPoints : (ctx.world.wanderPoints as { x: number; z: number }[]);
     for (let i = 0; i < 6; i++) {
       const p = rng.chance(0.25) ? ctx.npcs.randomDoorNear(n.pos.x, n.pos.z, 70) : rng.pick(pts);
       if (!p) continue;

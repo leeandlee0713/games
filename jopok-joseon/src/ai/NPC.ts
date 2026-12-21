@@ -32,6 +32,8 @@ export class NPC extends Actor {
   thinkT = rng.next() * 0.2;
   spawnTime = 0;
   persistent = false;
+  /** M4: 거점 배치 표식 등 */
+  userData: Record<string, unknown> = {};
   /** 보호 시간: 이 시각 전에는 디스폰 안 함 */
   keepUntil = 0;
   barkT = 0;

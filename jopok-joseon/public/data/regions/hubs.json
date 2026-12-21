@@ -1,0 +1,2139 @@
+{
+ "version": 1,
+ "note": "팔도 거점 배치. 좌표는 거점 중심 기준 로컬 미터(x=동, z=남). lat/lon 은 거점 중심. r = 지형을 고르는 반경. features 는 TownBuilder 가 읽는다.",
+ "hubs": [
+  {
+   "id": "kaesong",
+   "name": "개성부",
+   "hanja": "開城府",
+   "zone": "gaeseong_pyeongyang",
+   "provinceId": "gyeonggi",
+   "lat": 37.972,
+   "lon": 126.553,
+   "r": 230,
+   "desc": "송상의 본거지. 객주에 엽전을 맡기면 어음으로 돌려준다. 인삼밭과 홍삼 도가.",
+   "features": [
+    {
+     "t": "gate",
+     "x": 0,
+     "z": 150,
+     "rot": 0,
+     "name": "남대문",
+     "hanja": "南大門"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       0,
+       140
+      ],
+      [
+       0,
+       -170
+      ]
+     ],
+     "width": 11,
+     "houses": "haengnang",
+     "name": "송상 객주 거리"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -160,
+       -10
+      ],
+      [
+       160,
+       -10
+      ]
+     ],
+     "width": 9,
+     "houses": "giwa"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -130,
+       80
+      ],
+      [
+       -20,
+       80
+      ]
+     ],
+     "width": 6,
+     "houses": "choga"
+    },
+    {
+     "t": "b",
+     "a": "bldg_warehouse",
+     "x": 26,
+     "z": -62,
+     "rot": -1.5708
+    },
+    {
+     "t": "b",
+     "a": "bldg_warehouse",
+     "x": 26,
+     "z": -98,
+     "rot": -1.5708
+    },
+    {
+     "t": "b",
+     "a": "bldg_giwa",
+     "x": -24,
+     "z": -80,
+     "rot": 1.5708
+    },
+    {
+     "t": "act",
+     "kind": "eoeum",
+     "x": 14,
+     "z": -62,
+     "label": "송상 객주 — 어음을 맡기고 찾는다",
+     "blip": "gaekju"
+    },
+    {
+     "t": "act",
+     "kind": "shop",
+     "shop": "kaesong_insam",
+     "x": -14,
+     "z": 40,
+     "label": "홍삼 도가",
+     "blip": "shop"
+    },
+    {
+     "t": "b",
+     "a": "bldg_shed",
+     "x": -24,
+     "z": 40,
+     "rot": 1.5708
+    },
+    {
+     "t": "grid",
+     "a": "prop_ginseng_shade",
+     "rect": [
+      90,
+      30,
+      190,
+      130
+     ],
+     "step": [
+      14,
+      7
+     ],
+     "rot": 0
+    },
+    {
+     "t": "npc",
+     "type": "songsang",
+     "n": 6,
+     "rect": [
+      -20,
+      -160,
+      20,
+      130
+     ],
+     "mode": "wander",
+     "when": "day"
+    },
+    {
+     "t": "npc",
+     "type": "farmer_m",
+     "n": 3,
+     "rect": [
+      95,
+      35,
+      185,
+      125
+     ],
+     "mode": "wander",
+     "when": "day"
+    },
+    {
+     "t": "npc",
+     "type": "saryeong",
+     "n": 2,
+     "rect": [
+      -6,
+      136,
+      6,
+      146
+     ],
+     "mode": "guard"
+    }
+   ]
+  },
+  {
+   "id": "pyeongyang",
+   "name": "평양부",
+   "hanja": "平壤府",
+   "zone": "gaeseong_pyeongyang",
+   "provinceId": "pyeongan",
+   "lat": 39.025,
+   "lon": 125.709,
+   "r": 250,
+   "desc": "평안감영이 있는 서북 제일 도회. 대동문·연광정·보통문. 송상·만상 객주가 어음을 받는다.",
+   "features": [
+    {
+     "t": "eupseong",
+     "w": 300,
+     "d": 320,
+     "h": 6.5,
+     "gates": [
+      {
+       "side": "E",
+       "name": "대동문",
+       "hanja": "大同門"
+      },
+      {
+       "side": "W",
+       "name": "보통문",
+       "hanja": "普通門"
+      },
+      {
+       "side": "N",
+       "name": "칠성문",
+       "hanja": "七星門"
+      }
+     ]
+    },
+    {
+     "t": "b",
+     "a": "bldg_gamyeong",
+     "x": -10,
+     "z": -30,
+     "rot": 0,
+     "label": "평안감영"
+    },
+    {
+     "t": "b",
+     "a": "bldg_tongunjeong",
+     "x": 128,
+     "z": 60,
+     "rot": -1.5708,
+     "p": {
+      "name": "연광정",
+      "hanja": "練光亭"
+     }
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -150,
+       20
+      ],
+      [
+       150,
+       20
+      ]
+     ],
+     "width": 12,
+     "houses": "haengnang",
+     "name": "평양 시전"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       0,
+       20
+      ],
+      [
+       0,
+       155
+      ]
+     ],
+     "width": 8,
+     "houses": "giwa"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -120,
+       -100
+      ],
+      [
+       100,
+       -100
+      ]
+     ],
+     "width": 6,
+     "houses": "mixed"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -120,
+       100
+      ],
+      [
+       -20,
+       100
+      ]
+     ],
+     "width": 6,
+     "houses": "choga"
+    },
+    {
+     "t": "act",
+     "kind": "eoeum",
+     "x": 40,
+     "z": 8,
+     "label": "평양 객주 — 송상 어음",
+     "blip": "gaekju"
+    },
+    {
+     "t": "act",
+     "kind": "gwana",
+     "x": -10,
+     "z": -18,
+     "label": "평안감영",
+     "blip": "gwana"
+    },
+    {
+     "t": "npc",
+     "type": "mansang",
+     "n": 3,
+     "rect": [
+      -140,
+      10,
+      140,
+      30
+     ],
+     "mode": "wander",
+     "when": "day"
+    },
+    {
+     "t": "npc",
+     "type": "songsang",
+     "n": 2,
+     "rect": [
+      -140,
+      10,
+      140,
+      30
+     ],
+     "mode": "wander",
+     "when": "day"
+    },
+    {
+     "t": "npc",
+     "type": "gamyeong_guard",
+     "n": 2,
+     "rect": [
+      -16,
+      -14,
+      -4,
+      -10
+     ],
+     "mode": "guard"
+    },
+    {
+     "t": "npc",
+     "type": "najol",
+     "n": 2,
+     "rect": [
+      -150,
+      10,
+      150,
+      30
+     ],
+     "mode": "patrol"
+    }
+   ]
+  },
+  {
+   "id": "suan",
+   "name": "수안 금광촌",
+   "hanja": "遂安金鑛",
+   "zone": "gaeseong_pyeongyang",
+   "provinceId": "hwanghae",
+   "lat": 38.63,
+   "lon": 126.33,
+   "r": 120,
+   "flatten": 0.55,
+   "desc": "황해 금광. 덕대패가 갱도를 쥐고 있다. 몰래 캐면 잠채(潛採)다.",
+   "features": [
+    {
+     "t": "b",
+     "a": "bldg_mine_entrance",
+     "x": -40,
+     "z": -60,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_mine_entrance",
+     "x": 10,
+     "z": -70,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_mine_entrance",
+     "x": 55,
+     "z": -55,
+     "rot": -0.4
+    },
+    {
+     "t": "b",
+     "a": "prop_ore_pile",
+     "x": -30,
+     "z": -44,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_ore_pile",
+     "x": 20,
+     "z": -52,
+     "rot": 1
+    },
+    {
+     "t": "b",
+     "a": "bldg_shed",
+     "x": -10,
+     "z": 10,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_choga",
+     "x": 30,
+     "z": 30,
+     "rot": 3.1416
+    },
+    {
+     "t": "b",
+     "a": "bldg_choga",
+     "x": -40,
+     "z": 35,
+     "rot": 3.1416
+    },
+    {
+     "t": "act",
+     "kind": "mine",
+     "x": -40,
+     "z": -52,
+     "label": "갱도 — 몰래 금을 캔다(잠채)",
+     "blip": "mine"
+    },
+    {
+     "t": "act",
+     "kind": "mine",
+     "x": 10,
+     "z": -62,
+     "label": "갱도 — 몰래 금을 캔다(잠채)",
+     "blip": "mine"
+    },
+    {
+     "t": "act",
+     "kind": "mine",
+     "x": 52,
+     "z": -48,
+     "label": "갱도 — 몰래 은을 캔다(잠채)",
+     "ore": "silver",
+     "blip": "mine"
+    },
+    {
+     "t": "zone",
+     "id": "suan_mine",
+     "rule": "illegal_mining",
+     "rect": [
+      -80,
+      -95,
+      90,
+      0
+     ]
+    },
+    {
+     "t": "npc",
+     "type": "saryeong",
+     "n": 1,
+     "rect": [
+      -12,
+      18,
+      -8,
+      22
+     ],
+     "mode": "guard"
+    }
+   ]
+  },
+  {
+   "id": "uiju",
+   "name": "의주부",
+   "hanja": "義州府",
+   "zone": "uiju_chaengmun",
+   "provinceId": "pyeongan",
+   "lat": 40.166,
+   "lon": 124.585,
+   "r": 200,
+   "desc": "압록강 국경의 고을. 통군정에서 강 건너 청나라 땅이 보인다. 의주 나루는 사행만 건넌다.",
+   "features": [
+    {
+     "t": "eupseong",
+     "w": 220,
+     "d": 200,
+     "h": 6,
+     "gates": [
+      {
+       "side": "S",
+       "name": "남문",
+       "hanja": "南門"
+      },
+      {
+       "side": "N",
+       "name": "북문",
+       "hanja": "北門"
+      }
+     ]
+    },
+    {
+     "t": "b",
+     "a": "bldg_tongunjeong",
+     "x": -60,
+     "z": -85,
+     "rot": 0.785,
+     "p": {
+      "name": "통군정",
+      "hanja": "統軍亭"
+     }
+    },
+    {
+     "t": "b",
+     "a": "bldg_gwana",
+     "x": 0,
+     "z": -30,
+     "rot": 0,
+     "label": "의주부 관아"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       0,
+       100
+      ],
+      [
+       0,
+       -90
+      ]
+     ],
+     "width": 10,
+     "houses": "mixed"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -100,
+       30
+      ],
+      [
+       100,
+       30
+      ]
+     ],
+     "width": 7,
+     "houses": "choga"
+    },
+    {
+     "t": "act",
+     "kind": "shop",
+     "shop": "uiju_mansang",
+     "x": 14,
+     "z": 40,
+     "label": "만상 객주",
+     "blip": "gaekju"
+    },
+    {
+     "t": "act",
+     "kind": "envoy",
+     "x": -14,
+     "z": -10,
+     "label": "사행 역관 — 연행 사행에 수행원으로 끼워 달라 한다",
+     "blip": "trade"
+    },
+    {
+     "t": "npc",
+     "type": "mansang",
+     "n": 4,
+     "rect": [
+      -10,
+      -80,
+      10,
+      90
+     ],
+     "mode": "wander",
+     "when": "day"
+    },
+    {
+     "t": "npc",
+     "type": "topo_pojol",
+     "n": 2,
+     "rect": [
+      -6,
+      92,
+      6,
+      98
+     ],
+     "mode": "guard"
+    },
+    {
+     "t": "npc",
+     "type": "sokogun",
+     "n": 2,
+     "rect": [
+      60,
+      -95,
+      80,
+      -90
+     ],
+     "mode": "guard"
+    }
+   ]
+  },
+  {
+   "id": "chaengmun",
+   "name": "책문 교역장",
+   "hanja": "柵門",
+   "zone": "uiju_chaengmun",
+   "provinceId": "qing",
+   "lat": 40.228,
+   "lon": 124.512,
+   "r": 110,
+   "desc": "압록강 너머 청나라 쪽 목책 교역장(책문 후시). 사행 수행원이 아니면 들어가는 것만으로 3성.",
+   "features": [
+    {
+     "t": "palisade",
+     "rect": [
+      -70,
+      -60,
+      70,
+      60
+     ],
+     "gate": "S"
+    },
+    {
+     "t": "b",
+     "a": "bldg_qing_shop",
+     "x": -40,
+     "z": -30,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_qing_shop",
+     "x": 0,
+     "z": -34,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_qing_shop",
+     "x": 40,
+     "z": -30,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_qing_shop",
+     "x": -40,
+     "z": 25,
+     "rot": 3.1416
+    },
+    {
+     "t": "b",
+     "a": "bldg_qing_shop",
+     "x": 40,
+     "z": 25,
+     "rot": 3.1416
+    },
+    {
+     "t": "act",
+     "kind": "shop",
+     "shop": "chaengmun_qing",
+     "x": 0,
+     "z": -22,
+     "label": "청 상인 — 비단·화약·은",
+     "blip": "trade"
+    },
+    {
+     "t": "zone",
+     "id": "chaengmun",
+     "rule": "chaengmun_trade",
+     "rect": [
+      -70,
+      -60,
+      70,
+      60
+     ]
+    },
+    {
+     "t": "npc",
+     "type": "qing_merchant",
+     "n": 5,
+     "rect": [
+      -50,
+      -20,
+      50,
+      15
+     ],
+     "mode": "wander"
+    },
+    {
+     "t": "npc",
+     "type": "chaengmun_guard",
+     "n": 2,
+     "rect": [
+      -6,
+      55,
+      6,
+      58
+     ],
+     "mode": "guard"
+    }
+   ]
+  },
+  {
+   "id": "jeonju",
+   "name": "전주부",
+   "hanja": "全州府",
+   "zone": "jeonju_honam",
+   "provinceId": "jeolla",
+   "lat": 35.815,
+   "lon": 127.148,
+   "r": 230,
+   "desc": "전라감영. 풍남문 밖 전주장은 삼남 제일. 가을이면 호남 세곡이 군산 조창으로 모인다.",
+   "features": [
+    {
+     "t": "eupseong",
+     "w": 260,
+     "d": 240,
+     "h": 6.5,
+     "gates": [
+      {
+       "side": "S",
+       "name": "풍남문",
+       "hanja": "豐南門"
+      },
+      {
+       "side": "N",
+       "name": "공북문",
+       "hanja": "拱北門"
+      }
+     ]
+    },
+    {
+     "t": "b",
+     "a": "bldg_gamyeong",
+     "x": -30,
+     "z": -40,
+     "rot": 0,
+     "label": "전라감영"
+    },
+    {
+     "t": "b",
+     "a": "bldg_gwana",
+     "x": 50,
+     "z": -40,
+     "rot": 0,
+     "label": "전주 객사"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       0,
+       120
+      ],
+      [
+       0,
+       -110
+      ]
+     ],
+     "width": 11,
+     "houses": "haengnang"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -125,
+       20
+      ],
+      [
+       125,
+       20
+      ]
+     ],
+     "width": 8,
+     "houses": "giwa"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -110,
+       80
+      ],
+      [
+       -20,
+       80
+      ]
+     ],
+     "width": 6,
+     "houses": "choga"
+    },
+    {
+     "t": "grid",
+     "a": "prop_stall",
+     "rect": [
+      -40,
+      135,
+      40,
+      170
+     ],
+     "step": [
+      9,
+      9
+     ],
+     "rot": 0
+    },
+    {
+     "t": "act",
+     "kind": "shop",
+     "shop": "jeonju_market",
+     "x": 0,
+     "z": 150,
+     "label": "전주장",
+     "blip": "market"
+    },
+    {
+     "t": "act",
+     "kind": "gwana",
+     "x": -30,
+     "z": -28,
+     "label": "전라감영",
+     "blip": "gwana"
+    },
+    {
+     "t": "npc",
+     "type": "sangmin_m",
+     "n": 5,
+     "rect": [
+      -40,
+      130,
+      40,
+      175
+     ],
+     "mode": "wander",
+     "when": "day"
+    },
+    {
+     "t": "npc",
+     "type": "merchant",
+     "n": 3,
+     "rect": [
+      -40,
+      130,
+      40,
+      175
+     ],
+     "mode": "wander",
+     "when": "day"
+    },
+    {
+     "t": "npc",
+     "type": "gamyeong_guard",
+     "n": 2,
+     "rect": [
+      -36,
+      -26,
+      -24,
+      -22
+     ],
+     "mode": "guard"
+    },
+    {
+     "t": "npc",
+     "type": "najol",
+     "n": 2,
+     "rect": [
+      -6,
+      110,
+      6,
+      116
+     ],
+     "mode": "guard"
+    }
+   ]
+  },
+  {
+   "id": "gunsan",
+   "name": "군산 조창",
+   "hanja": "群山漕倉",
+   "zone": "jeonju_honam",
+   "provinceId": "jeolla",
+   "lat": 35.99,
+   "lon": 126.73,
+   "r": 140,
+   "coast": true,
+   "desc": "호남 세곡을 모아 조운선에 싣는 조창. 조운선을 빼앗으면 곧바로 국사범.",
+   "features": [
+    {
+     "t": "b",
+     "a": "bldg_jochang",
+     "x": -40,
+     "z": -30,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_jochang",
+     "x": 0,
+     "z": -30,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_jochang",
+     "x": 40,
+     "z": -30,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_rice_sacks",
+     "x": -10,
+     "z": 0,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_rice_sacks",
+     "x": 14,
+     "z": 4,
+     "rot": 0.6
+    },
+    {
+     "t": "dock",
+     "toward": "water",
+     "len": 26
+    },
+    {
+     "t": "veh",
+     "kind": "ship",
+     "toward": "water",
+     "dist": 36,
+     "id": "joun"
+    },
+    {
+     "t": "npc",
+     "type": "sugun",
+     "n": 3,
+     "rect": [
+      -30,
+      -10,
+      30,
+      10
+     ],
+     "mode": "guard"
+    },
+    {
+     "t": "npc",
+     "type": "farmer_m",
+     "n": 3,
+     "rect": [
+      -40,
+      -10,
+      40,
+      10
+     ],
+     "mode": "wander",
+     "when": "day"
+    }
+   ]
+  },
+  {
+   "id": "daegu",
+   "name": "대구부",
+   "hanja": "大邱府",
+   "zone": "daegu",
+   "provinceId": "gyeongsang",
+   "lat": 35.87,
+   "lon": 128.595,
+   "r": 230,
+   "desc": "경상감영. 봄(2~3월)·가을(10~11월)에는 약령시가 열려 인삼·약재 값이 치솟는다.",
+   "features": [
+    {
+     "t": "eupseong",
+     "w": 250,
+     "d": 230,
+     "h": 6.5,
+     "gates": [
+      {
+       "side": "S",
+       "name": "영남제일관",
+       "hanja": "嶺南第一關"
+      },
+      {
+       "side": "W",
+       "name": "서문",
+       "hanja": "西門"
+      }
+     ]
+    },
+    {
+     "t": "b",
+     "a": "bldg_gamyeong",
+     "x": -20,
+     "z": -45,
+     "rot": 0,
+     "label": "경상감영 선화당"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       0,
+       115
+      ],
+      [
+       0,
+       -105
+      ]
+     ],
+     "width": 11,
+     "houses": "giwa"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -125,
+       30
+      ],
+      [
+       125,
+       30
+      ]
+     ],
+     "width": 12,
+     "houses": "none",
+     "name": "약령시 거리"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -110,
+       -80
+      ],
+      [
+       -20,
+       -80
+      ]
+     ],
+     "width": 6,
+     "houses": "choga"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       30,
+       80
+      ],
+      [
+       110,
+       80
+      ]
+     ],
+     "width": 6,
+     "houses": "choga"
+    },
+    {
+     "t": "grid",
+     "a": "prop_herb_stall",
+     "rect": [
+      -110,
+      20,
+      110,
+      40
+     ],
+     "step": [
+      11,
+      20
+     ],
+     "rot": 0,
+     "open": "yangnyeongsi"
+    },
+    {
+     "t": "act",
+     "kind": "shop",
+     "shop": "daegu_herb",
+     "x": 20,
+     "z": 30,
+     "label": "약령시 약재 도가",
+     "blip": "herb"
+    },
+    {
+     "t": "act",
+     "kind": "gwana",
+     "x": -20,
+     "z": -33,
+     "label": "경상감영",
+     "blip": "gwana"
+    },
+    {
+     "t": "npc",
+     "type": "yakjae",
+     "n": 8,
+     "rect": [
+      -110,
+      22,
+      110,
+      38
+     ],
+     "mode": "wander",
+     "when": "yangnyeongsi"
+    },
+    {
+     "t": "npc",
+     "type": "sangmin_m",
+     "n": 3,
+     "rect": [
+      -110,
+      22,
+      110,
+      38
+     ],
+     "mode": "wander",
+     "when": "day"
+    },
+    {
+     "t": "npc",
+     "type": "gamyeong_guard",
+     "n": 2,
+     "rect": [
+      -26,
+      -30,
+      -14,
+      -27
+     ],
+     "mode": "guard"
+    }
+   ]
+  },
+  {
+   "id": "dongnae",
+   "name": "동래부",
+   "hanja": "東萊府",
+   "zone": "dongnae_busan",
+   "provinceId": "gyeongsang",
+   "lat": 35.205,
+   "lon": 129.08,
+   "r": 190,
+   "desc": "왜관을 맡아 다스리는 동래부. 남쪽 초량에 왜관이 있다.",
+   "features": [
+    {
+     "t": "eupseong",
+     "w": 200,
+     "d": 180,
+     "h": 6,
+     "gates": [
+      {
+       "side": "S",
+       "name": "남문",
+       "hanja": "南門"
+      }
+     ]
+    },
+    {
+     "t": "b",
+     "a": "bldg_gwana",
+     "x": 0,
+     "z": -30,
+     "rot": 0,
+     "label": "동래부 동헌"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       0,
+       85
+      ],
+      [
+       0,
+       -80
+      ]
+     ],
+     "width": 9,
+     "houses": "mixed"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -90,
+       20
+      ],
+      [
+       90,
+       20
+      ]
+     ],
+     "width": 7,
+     "houses": "choga"
+    },
+    {
+     "t": "act",
+     "kind": "gwana",
+     "x": 0,
+     "z": -18,
+     "label": "동래부",
+     "blip": "gwana"
+    },
+    {
+     "t": "npc",
+     "type": "najol",
+     "n": 2,
+     "rect": [
+      -6,
+      80,
+      6,
+      86
+     ],
+     "mode": "guard"
+    },
+    {
+     "t": "npc",
+     "type": "sangmin_m",
+     "n": 3,
+     "rect": [
+      -80,
+      10,
+      80,
+      30
+     ],
+     "mode": "wander",
+     "when": "day"
+    }
+   ]
+  },
+  {
+   "id": "waegwan",
+   "name": "초량 왜관",
+   "hanja": "草梁倭館",
+   "zone": "dongnae_busan",
+   "provinceId": "gyeongsang",
+   "lat": 35.112,
+   "lon": 129.04,
+   "r": 140,
+   "coast": true,
+   "desc": "대마도 사람들이 머무는 담장 두른 왜관. 허가 없이 들어가면 잠상죄로 3성. 밤에 담을 넘으면 몰래 거래할 수 있다.",
+   "features": [
+    {
+     "t": "wall",
+     "a": "wall_stone",
+     "rect": [
+      -80,
+      -60,
+      80,
+      60
+     ],
+     "h": 3.2,
+     "gate": {
+      "side": "N",
+      "asset": "prop_wae_gate",
+      "name": "설문",
+      "hanja": "設門"
+     }
+    },
+    {
+     "t": "b",
+     "a": "bldg_waegwan_house",
+     "x": -45,
+     "z": -25,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_waegwan_house",
+     "x": 0,
+     "z": -25,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_waegwan_house",
+     "x": 45,
+     "z": -25,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_waegwan_house",
+     "x": -35,
+     "z": 25,
+     "rot": 3.1416
+    },
+    {
+     "t": "b",
+     "a": "bldg_waegwan_house",
+     "x": 30,
+     "z": 25,
+     "rot": 3.1416
+    },
+    {
+     "t": "act",
+     "kind": "smuggle_wae",
+     "x": 0,
+     "z": -12,
+     "label": "왜관 상인 — 밤에 몰래 거래한다",
+     "blip": "smuggler"
+    },
+    {
+     "t": "zone",
+     "id": "waegwan",
+     "rule": "waegwan_trespass",
+     "rect": [
+      -78,
+      -58,
+      78,
+      58
+     ]
+    },
+    {
+     "t": "npc",
+     "type": "wae_merchant",
+     "n": 5,
+     "rect": [
+      -60,
+      -10,
+      60,
+      10
+     ],
+     "mode": "wander"
+    },
+    {
+     "t": "npc",
+     "type": "saryeong",
+     "n": 2,
+     "rect": [
+      -6,
+      -70,
+      6,
+      -66
+     ],
+     "mode": "guard"
+    }
+   ]
+  },
+  {
+   "id": "gangneung",
+   "name": "강릉대도호부",
+   "hanja": "江陵大都護府",
+   "zone": "gangneung_hamheung",
+   "provinceId": "gangwon",
+   "lat": 37.755,
+   "lon": 128.895,
+   "r": 190,
+   "desc": "대관령 아래 관동 제일 고을. 심마니가 산삼을 들고 내려온다.",
+   "features": [
+    {
+     "t": "eupseong",
+     "w": 180,
+     "d": 160,
+     "h": 5.5,
+     "gates": [
+      {
+       "side": "S",
+       "name": "남문",
+       "hanja": "南門"
+      }
+     ]
+    },
+    {
+     "t": "b",
+     "a": "bldg_gwana",
+     "x": 0,
+     "z": -30,
+     "rot": 0,
+     "p": {
+      "name": "임영관",
+      "hanja": "臨瀛館"
+     },
+     "label": "임영관"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       0,
+       75
+      ],
+      [
+       0,
+       -70
+      ]
+     ],
+     "width": 9,
+     "houses": "mixed"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -80,
+       25
+      ],
+      [
+       80,
+       25
+      ]
+     ],
+     "width": 7,
+     "houses": "choga"
+    },
+    {
+     "t": "act",
+     "kind": "shop",
+     "shop": "gangneung_herb",
+     "x": 14,
+     "z": 30,
+     "label": "약재 객주 — 산삼을 산다",
+     "blip": "herb"
+    },
+    {
+     "t": "npc",
+     "type": "simmani",
+     "n": 3,
+     "rect": [
+      -70,
+      15,
+      70,
+      35
+     ],
+     "mode": "wander",
+     "when": "day"
+    },
+    {
+     "t": "npc",
+     "type": "najol",
+     "n": 2,
+     "rect": [
+      -6,
+      72,
+      6,
+      78
+     ],
+     "mode": "guard"
+    }
+   ]
+  },
+  {
+   "id": "hamheung",
+   "name": "함흥부",
+   "hanja": "咸興府",
+   "zone": "gangneung_hamheung",
+   "provinceId": "hamgyeong",
+   "lat": 39.92,
+   "lon": 127.54,
+   "r": 210,
+   "desc": "함경감영. 북으로 6진, 두만강 국경까지 경흥대로가 이어진다. 겨울 눈보라가 매섭다.",
+   "features": [
+    {
+     "t": "eupseong",
+     "w": 230,
+     "d": 210,
+     "h": 6,
+     "gates": [
+      {
+       "side": "S",
+       "name": "남문",
+       "hanja": "南門"
+      },
+      {
+       "side": "N",
+       "name": "북문",
+       "hanja": "北門"
+      }
+     ]
+    },
+    {
+     "t": "b",
+     "a": "bldg_gamyeong",
+     "x": 0,
+     "z": -40,
+     "rot": 0,
+     "label": "함경감영"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       0,
+       100
+      ],
+      [
+       0,
+       -95
+      ]
+     ],
+     "width": 10,
+     "houses": "mixed"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -110,
+       30
+      ],
+      [
+       110,
+       30
+      ]
+     ],
+     "width": 7,
+     "houses": "choga"
+    },
+    {
+     "t": "act",
+     "kind": "gwana",
+     "x": 0,
+     "z": -28,
+     "label": "함경감영",
+     "blip": "gwana"
+    },
+    {
+     "t": "npc",
+     "type": "gamyeong_guard",
+     "n": 2,
+     "rect": [
+      -6,
+      -26,
+      6,
+      -22
+     ],
+     "mode": "guard"
+    },
+    {
+     "t": "npc",
+     "type": "sangmin_m",
+     "n": 3,
+     "rect": [
+      -100,
+      20,
+      100,
+      40
+     ],
+     "mode": "wander",
+     "when": "day"
+    }
+   ]
+  },
+  {
+   "id": "hoeryong",
+   "name": "회령 개시",
+   "hanja": "會寧開市",
+   "zone": "gangneung_hamheung",
+   "provinceId": "hamgyeong",
+   "lat": 42.39,
+   "lon": 129.685,
+   "r": 140,
+   "desc": "두만강 가의 6진 고을. 겨울(10~12월) 개시 때만 청 상인이 건너와 장이 선다. 강을 몰래 건너면 범월.",
+   "features": [
+    {
+     "t": "palisade",
+     "rect": [
+      -60,
+      -50,
+      60,
+      50
+     ],
+     "gate": "S"
+    },
+    {
+     "t": "b",
+     "a": "bldg_qing_shop",
+     "x": -30,
+     "z": -20,
+     "rot": 0,
+     "when": "gaesi"
+    },
+    {
+     "t": "b",
+     "a": "bldg_qing_shop",
+     "x": 25,
+     "z": -20,
+     "rot": 0,
+     "when": "gaesi"
+    },
+    {
+     "t": "b",
+     "a": "bldg_watch_hut",
+     "x": 70,
+     "z": -70,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_watch_hut",
+     "x": -80,
+     "z": -75,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_choga",
+     "x": -30,
+     "z": 80,
+     "rot": 3.1416
+    },
+    {
+     "t": "b",
+     "a": "bldg_choga",
+     "x": 20,
+     "z": 85,
+     "rot": 3.1416
+    },
+    {
+     "t": "act",
+     "kind": "shop",
+     "shop": "hoeryong_gaesi",
+     "x": 0,
+     "z": -10,
+     "label": "회령 개시 — 청 상인과 교역",
+     "blip": "trade",
+     "when": "gaesi"
+    },
+    {
+     "t": "npc",
+     "type": "qing_merchant",
+     "n": 3,
+     "rect": [
+      -40,
+      -15,
+      40,
+      10
+     ],
+     "mode": "wander",
+     "when": "gaesi"
+    },
+    {
+     "t": "npc",
+     "type": "sokogun",
+     "n": 2,
+     "rect": [
+      65,
+      -64,
+      75,
+      -60
+     ],
+     "mode": "guard"
+    },
+    {
+     "t": "npc",
+     "type": "sokogun",
+     "n": 2,
+     "rect": [
+      -85,
+      -69,
+      -75,
+      -65
+     ],
+     "mode": "guard"
+    }
+   ]
+  },
+  {
+   "id": "jeju",
+   "name": "제주목",
+   "hanja": "濟州牧",
+   "zone": "jeju",
+   "provinceId": "jeolla",
+   "lat": 33.505,
+   "lon": 126.522,
+   "r": 220,
+   "desc": "현무암 돌담과 새지붕 초가의 섬 고을. 출륙금지령 — 도항 공문 없이 섬을 떠나면 국사범.",
+   "features": [
+    {
+     "t": "eupseong",
+     "w": 230,
+     "d": 200,
+     "h": 4.5,
+     "wall": "wall_basalt",
+     "gates": [
+      {
+       "side": "S",
+       "name": "남문",
+       "hanja": "南門"
+      },
+      {
+       "side": "E",
+       "name": "동문",
+       "hanja": "東門"
+      }
+     ]
+    },
+    {
+     "t": "b",
+     "a": "bldg_gwana",
+     "x": 10,
+     "z": -40,
+     "rot": 0,
+     "label": "제주목 관아"
+    },
+    {
+     "t": "b",
+     "a": "bldg_tongunjeong",
+     "x": -30,
+     "z": -10,
+     "rot": 0,
+     "p": {
+      "name": "관덕정",
+      "hanja": "觀德亭"
+     }
+    },
+    {
+     "t": "b",
+     "a": "prop_dolhareubang",
+     "x": -8,
+     "z": 112,
+     "rot": 3.1416
+    },
+    {
+     "t": "b",
+     "a": "prop_dolhareubang",
+     "x": 8,
+     "z": 112,
+     "rot": 3.1416
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       0,
+       100
+      ],
+      [
+       0,
+       -90
+      ]
+     ],
+     "width": 9,
+     "houses": "jeju"
+    },
+    {
+     "t": "street",
+     "pts": [
+      [
+       -110,
+       30
+      ],
+      [
+       110,
+       30
+      ]
+     ],
+     "width": 7,
+     "houses": "jeju"
+    },
+    {
+     "t": "act",
+     "kind": "permit",
+     "x": 10,
+     "z": -28,
+     "label": "제주목 관아 — 도항 공문을 청한다",
+     "blip": "gwana"
+    },
+    {
+     "t": "npc",
+     "type": "jeju_m",
+     "n": 3,
+     "rect": [
+      -100,
+      20,
+      100,
+      40
+     ],
+     "mode": "wander",
+     "when": "day"
+    },
+    {
+     "t": "npc",
+     "type": "jeju_f",
+     "n": 3,
+     "rect": [
+      -10,
+      -80,
+      10,
+      90
+     ],
+     "mode": "wander",
+     "when": "day"
+    },
+    {
+     "t": "npc",
+     "type": "najol",
+     "n": 2,
+     "rect": [
+      4,
+      -28,
+      16,
+      -25
+     ],
+     "mode": "guard"
+    }
+   ]
+  },
+  {
+   "id": "hwabuk",
+   "name": "화북포",
+   "hanja": "禾北浦",
+   "zone": "jeju",
+   "provinceId": "jeolla",
+   "lat": 33.522,
+   "lon": 126.575,
+   "r": 90,
+   "coast": true,
+   "desc": "뭍으로 가는 배가 뜨는 포구. 수군이 도항 공문을 검사한다.",
+   "features": [
+    {
+     "t": "dock",
+     "toward": "water",
+     "len": 22
+    },
+    {
+     "t": "veh",
+     "kind": "teu",
+     "toward": "water",
+     "dist": 26
+    },
+    {
+     "t": "b",
+     "a": "bldg_watch_hut",
+     "x": -20,
+     "z": -10,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "bldg_jeju_choga",
+     "x": 30,
+     "z": -20,
+     "rot": 0
+    },
+    {
+     "t": "npc",
+     "type": "sugun",
+     "n": 2,
+     "rect": [
+      -12,
+      -6,
+      0,
+      0
+     ],
+     "mode": "guard"
+    },
+    {
+     "t": "npc",
+     "type": "haenyeo",
+     "n": 2,
+     "rect": [
+      -30,
+      -10,
+      30,
+      10
+     ],
+     "mode": "wander",
+     "when": "day"
+    }
+   ]
+  },
+  {
+   "id": "jeju_ranch",
+   "name": "제주 목장",
+   "hanja": "濟州牧場",
+   "zone": "jeju",
+   "provinceId": "jeolla",
+   "lat": 33.41,
+   "lon": 126.72,
+   "r": 110,
+   "desc": "나라 목장의 조랑말. 몰래 끌고 가면 2성.",
+   "features": [
+    {
+     "t": "wall",
+     "a": "wall_basalt",
+     "rect": [
+      -70,
+      -50,
+      70,
+      50
+     ],
+     "h": 1.4,
+     "gate": {
+      "side": "W"
+     }
+    },
+    {
+     "t": "veh",
+     "kind": "pony",
+     "x": -20,
+     "z": -10,
+     "rot": 0.4,
+     "crime": "ranch_horse_theft"
+    },
+    {
+     "t": "veh",
+     "kind": "pony",
+     "x": 15,
+     "z": 12,
+     "rot": 2.2,
+     "crime": "ranch_horse_theft"
+    },
+    {
+     "t": "veh",
+     "kind": "pony",
+     "x": 30,
+     "z": -25,
+     "rot": -1.2,
+     "crime": "ranch_horse_theft"
+    },
+    {
+     "t": "b",
+     "a": "bldg_jeju_choga",
+     "x": -95,
+     "z": 0,
+     "rot": 1.5708
+    },
+    {
+     "t": "npc",
+     "type": "jeju_m",
+     "n": 2,
+     "rect": [
+      -60,
+      -40,
+      60,
+      40
+     ],
+     "mode": "wander",
+     "when": "day"
+    }
+   ]
+  },
+  {
+   "id": "seogwipo_cove",
+   "name": "서귀포 후미",
+   "hanja": "西歸浦",
+   "zone": "jeju",
+   "provinceId": "jeolla",
+   "lat": 33.238,
+   "lon": 126.57,
+   "r": 70,
+   "coast": true,
+   "desc": "수적 밀항선이 밤에 몰래 대는 후미.",
+   "features": [
+    {
+     "t": "dock",
+     "toward": "water",
+     "len": 14
+    },
+    {
+     "t": "b",
+     "a": "prop_boat",
+     "toward": "water",
+     "dist": 18
+    },
+    {
+     "t": "act",
+     "kind": "smuggler_ship",
+     "x": 0,
+     "z": 0,
+     "label": "수적 밀항선 — 뭍으로 몰래 건넌다",
+     "blip": "smuggler",
+     "when": "night"
+    },
+    {
+     "t": "npc",
+     "type": "sujeok",
+     "n": 2,
+     "rect": [
+      -6,
+      -6,
+      6,
+      6
+     ],
+     "mode": "idle",
+     "when": "night"
+    }
+   ]
+  },
+  {
+   "id": "jirisan_camp",
+   "name": "지리산 명화적 산채",
+   "hanja": "智異山寨",
+   "zone": null,
+   "provinceId": "gyeongsang",
+   "lat": 35.29,
+   "lon": 127.62,
+   "r": 70,
+   "camp": "myeonghwajeok",
+   "desc": "밤이면 횃불을 들고 고을을 터는 명화적의 산채.",
+   "features": [
+    {
+     "t": "palisade",
+     "rect": [
+      -35,
+      -30,
+      35,
+      30
+     ],
+     "gate": "S"
+    },
+    {
+     "t": "b",
+     "a": "bldg_sanchae",
+     "x": 0,
+     "z": -12,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_tent",
+     "x": -20,
+     "z": 10,
+     "rot": 0.4
+    },
+    {
+     "t": "b",
+     "a": "prop_tent",
+     "x": 20,
+     "z": 12,
+     "rot": -0.3
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": -6,
+     "z": 28,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": 6,
+     "z": 28,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "id": "sujeok_den",
+   "name": "진도 수적 소굴",
+   "hanja": "珍島水賊窟",
+   "zone": null,
+   "provinceId": "jeolla",
+   "lat": 34.53,
+   "lon": 126.3,
+   "r": 70,
+   "coast": true,
+   "camp": "sujeok",
+   "desc": "서남해 조운로를 노리는 수적의 소굴. 친해지면 제주 밀항선을 대준다.",
+   "features": [
+    {
+     "t": "b",
+     "a": "bldg_sanchae",
+     "x": 0,
+     "z": -10,
+     "rot": 0
+    },
+    {
+     "t": "dock",
+     "toward": "water",
+     "len": 16
+    },
+    {
+     "t": "b",
+     "a": "prop_boat",
+     "toward": "water",
+     "dist": 20
+    },
+    {
+     "t": "b",
+     "a": "prop_torch_stand",
+     "x": 8,
+     "z": 6,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "id": "samchae_camp",
+   "name": "오대산 삼채막",
+   "hanja": "五臺山蔘採幕",
+   "zone": "gangneung_hamheung",
+   "provinceId": "gangwon",
+   "lat": 37.81,
+   "lon": 128.47,
+   "r": 60,
+   "camp": "samchae",
+   "desc": "산삼을 몰래 캐는 삼채 무장단의 막사. 근처 산에 산삼이 숨어 있다.",
+   "features": [
+    {
+     "t": "b",
+     "a": "bldg_sanchae",
+     "x": 0,
+     "z": 0,
+     "rot": 0
+    },
+    {
+     "t": "b",
+     "a": "prop_tent",
+     "x": 16,
+     "z": 10,
+     "rot": 0.6
+    },
+    {
+     "t": "act",
+     "kind": "ginseng",
+     "x": -40,
+     "z": -35,
+     "label": "산삼 자리 — 몰래 캔다",
+     "blip": "herb"
+    },
+    {
+     "t": "act",
+     "kind": "ginseng",
+     "x": 45,
+     "z": -50,
+     "label": "산삼 자리 — 몰래 캔다",
+     "blip": "herb"
+    },
+    {
+     "t": "zone",
+     "id": "samchae",
+     "rule": "ginseng_poaching",
+     "rect": [
+      -70,
+      -80,
+      70,
+      30
+     ]
+    }
+   ]
+  }
+ ]
+}

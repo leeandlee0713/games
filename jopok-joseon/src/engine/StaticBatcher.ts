@@ -53,6 +53,7 @@ export class StaticBatcher {
       mesh.castShadow = b.shadow;
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
+      mesh.userData.merged = true;
       out.add(mesh);
     }
     for (const l of this.loose) out.add(l);

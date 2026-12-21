@@ -75,9 +75,10 @@ export interface WantedConfig {
 }
 
 // ───────────────────────── npc_schedules.json ─────────────────────────
-export type FactionId = 'citizen' | 'law' | 'byeolgam' | 'geomgye' | 'bounty' | 'player' | 'mapo' | 'busang';
+export type FactionId = 'citizen' | 'law' | 'byeolgam' | 'geomgye' | 'bounty' | 'player' | 'mapo' | 'busang' | 'myeonghwajeok' | 'sujeok' | 'chaengmun' | 'deokdae' | 'samchae';
 /** M3: 세력 다툼을 벌이는 조직 */
-export type GangId = 'geomgye' | 'byeolgam' | 'mapo' | 'busang';
+export type GangId = 'geomgye' | 'byeolgam' | 'mapo' | 'busang' | 'myeonghwajeok' | 'sujeok' | 'chaengmun' | 'deokdae' | 'samchae';
+export const REGIONAL_GANGS = ['myeonghwajeok', 'sujeok', 'chaengmun', 'deokdae', 'samchae'] as const;
 export type NpcRole =
   | 'citizen' | 'merchant' | 'watch' | 'police' | 'officer' | 'curfew' | 'damo' | 'guard'
   | 'soldier' | 'gunner' | 'archer' | 'cavalry' | 'geumbu' | 'cannon' | 'bounty' | 'gang';

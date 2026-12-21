@@ -23,6 +23,7 @@ export interface SaveData {
   crimes: Record<string, number>;
   m2?: SaveDataM2;
   m3?: { factions: import('../gameplay/FactionSystem').FactionSave };
+  m4?: import('../gameplay/RegionSystem').RegionSave;
 }
 
 const DB_NAME = 'jopok-joseon';
