@@ -335,7 +335,10 @@ export class NPCScheduler {
       const s = ctx.region.ambientSpawn((x, z) => this.onScreen(_v.set(x, ctx.terrain.heightAt(x, z) + 0.5, z)));
       if (!s) return;
       const n = this.spawn(s.type, s.x, s.z, 'ambient');
-      if (n && n.brain instanceof CitizenAI) n.brain.pickWander();
+      if (n && n.brain instanceof CitizenAI) {
+        n.brain.pickWander();
+        if (!(ctx.time.curfew || ctx.time.night01 > 0.6) && rng.chance(0.35)) this.spawnCompanions(n, s.type, s.x, s.z, null);
+      }
       return;
     }
     const phase = ctx.time.phase;
@@ -362,20 +365,24 @@ export class NPCScheduler {
       if (!n || !(n.brain instanceof CitizenAI)) return;
       n.brain.pickWander();
       // 낮엔 둘셋이 어울려 다니는 무리
-      if (!night && rng.chance(0.38)) {
-        const extra = rng.chance(0.3) ? 2 : 1;
-        const kin = rng.chance(0.6) ? type : (rng.weighted(weights) ?? type);
-        for (let k = 0; k < extra; k++) {
-          const w = ctx.nav.nearestWalkable(c.x + rng.range(-1.6, 1.6), c.z + rng.range(-1.6, 1.6), 3);
-          if (!w) break;
-          const m = this.spawn(kin, w.x, w.z, 'ambient');
-          if (m && m.brain instanceof CitizenAI) {
-            m.brain.leader = n;
-            m.brain.pickWander();
-          }
-        }
-      }
+      if (!night && rng.chance(0.38)) this.spawnCompanions(n, type, c.x, c.z, weights);
       return;
+    }
+  }
+
+  /** 일행 1~2명을 붙여 함께 다니게 함 */
+  private spawnCompanions(leader: NPC, type: string, x: number, z: number, weights: Record<string, number> | null): void {
+    const ctx = this.ctx;
+    const extra = rng.chance(0.3) ? 2 : 1;
+    const kin = rng.chance(0.6) || !weights ? type : (rng.weighted(weights) ?? type);
+    for (let k = 0; k < extra; k++) {
+      const w = ctx.nav.nearestWalkable(x + rng.range(-1.6, 1.6), z + rng.range(-1.6, 1.6), 3);
+      if (!w) break;
+      const m = this.spawn(kin, w.x, w.z, 'ambient');
+      if (m && m.brain instanceof CitizenAI) {
+        m.brain.leader = leader;
+        m.brain.pickWander();
+      }
     }
   }
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { localToWorld } from '../core/MathUtil';
 import type { GameContext } from '../core/GameContext';
 import type { HudBlip, HudRegion, NationalMapData, ShopDef, ShopItem } from '../ui/HudTypes';
 import type { InteractOffer } from './PlayerController';
@@ -27,6 +28,8 @@ interface RegionalRulesData {
 interface LoadedHub extends HubRuntime {
   npcList: NPC[];
   vehList: Vehicle[];
+  /** ctx.world.stalls 안에 올린 이 고을 좌판 번호 */
+  stallIdx: number[];
 }
 
 interface Journey {
@@ -438,7 +441,23 @@ export class RegionSystem {
     p.commit(this.chunks.group, `hub_${hub.id}`);
     // 내비 막힘 (들판 층이 덮을 때만 의미)
     for (const m of p.nav) ctx.nav.markOBB(m.x, m.z, m.hw, m.hd, m.rot, 0, 1);
-    const lh: LoadedHub = { ...rt, npcList: [], vehList: [] };
+    const lh: LoadedHub = { ...rt, npcList: [], vehList: [], stallIdx: [] };
+    // 장터 좌판: 상인이 서고 손님이 구경하도록 공용 좌판 목록에 올림 (번호는 그대로 두고 내릴 땐 비활성)
+    const all = ctx.world.stalls;
+    let free = 0;
+    for (const st of rt.stalls) {
+      const [mx, mz] = localToWorld(0, -1.15, st.x, st.z, st.yaw);
+      const slot = { x: st.x, z: st.z, yaw: st.yaw, mx, mz, propId: -1, merchant: rng.chance(0.8) };
+      // 내려 둔(비활성) 자리부터 다시 씀
+      while (free < all.length && all[free].x < 1e7) free++;
+      if (free < all.length) {
+        all[free] = slot;
+        lh.stallIdx.push(free++);
+      } else {
+        lh.stallIdx.push(all.length);
+        all.push(slot);
+      }
+    }
     this.hubs.set(hub.id, lh);
     for (const v of rt.vehicles) this.spawnHubVehicle(lh, v);
   }
@@ -464,6 +483,15 @@ export class RegionSystem {
 
   private unloadHub(h: LoadedHub): void {
     const ctx = this.ctx;
+    const idx = new Set(h.stallIdx);
+    for (const n of [...ctx.npcs.npcs]) if (n.mode === 'merchant' && idx.has(n.stallIndex)) ctx.npcs.despawn(n);
+    for (const i of h.stallIdx) {
+      const st = ctx.world.stalls[i];
+      if (!st) continue;
+      st.merchant = false;
+      st.x = st.mx = 1e7;
+      st.z = st.mz = 1e7;
+    }
     for (const n of h.npcList) if (!n.removed && n.mode !== 'chase') ctx.npcs.despawn(n);
     h.npcList = [];
     for (const v of h.vehList) if (ctx.vehicles.active !== v && !v.owned) ctx.vehicles.remove(v);
@@ -530,12 +558,34 @@ export class RegionSystem {
 
   // ───────────────────────── 사람·관헌 ─────────────────────────
 
+  /** 불러온 고을들의 길 (사람들이 따라 걷는 줄) */
+  get townStreets(): { points: [number, number][]; width: number }[] {
+    const out: { points: [number, number][]; width: number }[] = [];
+    for (const h of this.hubs.values()) out.push(...h.streets);
+    return out;
+  }
+
+  /** 플레이어가 있는 고을 (길이 있는 큰 고을만) */
+  private townAt(x: number, z: number): LoadedHub | null {
+    for (const h of this.hubs.values()) {
+      if (!h.streets.length) continue;
+      if (Math.hypot(h.hub.x - x, h.hub.z - z) < h.hub.r + 70) return h;
+    }
+    return null;
+  }
+
   ambientTarget(): number {
     const ctx = this.ctx;
     const pts = this.spawnPts.length;
     if (!pts) return 0;
-    const base = Math.min(18, 5 + Math.floor(pts / 6));
     const night = ctx.time.curfew || ctx.time.night01 > 0.6;
+    const town = this.townAt(ctx.player.actor.pos.x, ctx.player.actor.pos.z);
+    if (town) {
+      // 고을 안: 큰 고을일수록 붐빔
+      const base = Math.min(110, 30 + town.hub.r * 0.32);
+      return Math.round(base * (night ? 0.2 : 1) * ctx.seasons.popMul);
+    }
+    const base = Math.min(24, 6 + Math.floor(pts / 5));
     return Math.round(base * (night ? 0.35 : 1) * ctx.seasons.popMul);
   }
 
@@ -544,6 +594,24 @@ export class RegionSystem {
     const p = ctx.player.actor.pos;
     const pts = this.spawnPts;
     if (!pts.length) return null;
+    // 고을 안이면 대부분 길 위에서 (60m 밖이면 화면 안이어도)
+    const town = this.townAt(p.x, p.z);
+    if (town && rng.chance(0.75)) {
+      for (let i = 0; i < 8; i++) {
+        const st = town.streets[rng.int(0, town.streets.length - 1)];
+        const k = rng.int(0, st.points.length - 2);
+        const [ax, az] = st.points[k], [bx, bz] = st.points[k + 1];
+        const t = rng.next();
+        const L = Math.hypot(bx - ax, bz - az) || 1;
+        const lat = rng.range(-1, 1) * Math.max(0.5, st.width / 2 - 1.8);
+        const x = ax + (bx - ax) * t + (-(bz - az) / L) * lat, z = az + (bz - az) * t + ((bx - ax) / L) * lat;
+        const d = Math.hypot(x - p.x, z - p.z);
+        if (d < 22 || d > 150) continue;
+        if (d < 60 && onScreen(x, z)) continue;
+        if (!ctx.nav.walkable(x, z)) continue;
+        return { type: this.ambientType('hub', x, z), x, z };
+      }
+    }
     for (let i = 0; i < 14; i++) {
       const c = pts[rng.int(0, pts.length - 1)];
       const d = Math.hypot(c.x - p.x, c.z - p.z);

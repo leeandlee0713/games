@@ -47,6 +47,10 @@ export interface HubRuntime {
   docks: { x: number; z: number; yaw: number }[];
   wander: { x: number; z: number }[];
   gates: { x: number; z: number }[];
+  /** 고을 길 (사람들이 오가는 줄) */
+  streets: { points: [number, number][]; width: number }[];
+  /** 장터 좌판 (yaw: 손님 쪽이 +z) */
+  stalls: { x: number; z: number; yaw: number }[];
 }
 
 const num = (v: unknown, d: number): number => (typeof v === 'number' ? v : d);
@@ -55,7 +59,7 @@ let pierMat: THREE.MeshStandardMaterial | null = null;
 
 /** hubs.json 의 거점 하나를 세움 */
 export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: PhysicsWorld): HubRuntime {
-  const rt: HubRuntime = { hub, placer: p, acts: [], zones: [], npcs: [], vehicles: [], docks: [], wander: [], gates: [] };
+  const rt: HubRuntime = { hub, placer: p, acts: [], zones: [], npcs: [], vehicles: [], docks: [], wander: [], gates: [], streets: [], stalls: [] };
   const W = (lx: number, lz: number): [number, number] => [hub.x + lx, hub.z + lz];
   const taken: { x: number; z: number; r: number }[] = [];
   const free = (x: number, z: number, r: number): boolean => !taken.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r);
@@ -87,6 +91,7 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
     }
   }
 
+  const landmarks = taken.slice();
   const rectWalls = (asset: string, r: [number, number, number, number], h: number, gateSide: string | null, gap: number): void => {
     const [ax, az, bx, bz] = r;
     const sides: [string, number, number, number, number][] = [
@@ -182,6 +187,8 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
         const width = num(f.width, 8);
         streetRibbon(geo, p, pts, width);
         const houses = (f.houses as string) ?? 'mixed';
+        rt.streets.push({ points: pts, width });
+        streetLife(geo, hub, p, rt, pts, width, rt.streets.length === 1, landmarks);
         for (let s = 0; s < pts.length - 1; s++) {
           const [ax, az] = pts[s], [bx, bz] = pts[s + 1];
           const L = Math.hypot(bx - ax, bz - az);
@@ -281,6 +288,92 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
   return rt;
 }
 
+/** 고을 길가의 짐·독·수레와 장터 좌판 */
+function streetLife(
+  geo: KoreaGeo,
+  hub: HubDef,
+  p: Placer,
+  rt: HubRuntime,
+  pts: [number, number][],
+  width: number,
+  mainStreet: boolean,
+  landmarks: { x: number; z: number; r: number }[],
+): void {
+  let seed = 0;
+  for (const ch of hub.id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  seed += rt.streets.length * 977;
+  const rnd = (): number => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const range = (a: number, b: number): number => a + (b - a) * rnd();
+  const dry = (x: number, z: number): boolean => geo.waterAt(x, z) === null && geo.heightAt(x, z) > 0.4;
+  const clear = (x: number, z: number, r: number): boolean =>
+    !landmarks.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + r) && !rt.gates.some((g) => Math.hypot(g.x - x, g.z - z) < 12 + r);
+  const jeju = hub.zone === 'jeju';
+  const kinds = jeju ? ['jar', 'jar', 'hay', 'sacks', 'jangdok'] : ['sacks', 'sacks', 'jars', 'jars', 'rice', 'hay', 'cart', 'bench', 'jangdok'];
+  for (let sgi = 0; sgi < pts.length - 1; sgi++) {
+    const [ax, az] = pts[sgi], [bx, bz] = pts[sgi + 1];
+    const L = Math.hypot(bx - ax, bz - az);
+    const ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux;
+    const along = Math.atan2(ux, uz);
+    // 장터: 첫(큰) 길, 고을 한가운데 쪽에 좌판 줄
+    if (mainStreet && width >= 8) {
+      let k = 0;
+      for (let t = 10; t < L - 10; t += 7, k++) {
+        const side = k % 2 === 0 ? 1 : -1;
+        const off = width / 2 - 1.7;
+        const x = ax + ux * t + nx * off * side, z = az + uz * t + nz * off * side;
+        if (Math.hypot(x - hub.x, z - hub.z) > hub.r * 0.55 || !dry(x, z) || !clear(x, z, 2)) continue;
+        if (rnd() < 0.2) continue;
+        const yaw = Math.atan2(-nx * side, -nz * side);
+        p.place('prop_stall', x, z, yaw, { seed: 101 + rt.stalls.length * 13 });
+        rt.stalls.push({ x, z, yaw });
+      }
+    }
+    // 길가 살림살이
+    for (let t = 5; t < L - 5; t += 4.5) {
+      for (const side of [-1, 1]) {
+        if (rnd() > (mainStreet ? 0.42 : 0.3)) continue;
+        const off = width / 2 - 0.8;
+        const x = ax + ux * (t + range(-1, 1)) + nx * off * side, z = az + uz * (t + range(-1, 1)) + nz * off * side;
+        if (!dry(x, z) || !clear(x, z, 1.5) || Math.hypot(x - hub.x, z - hub.z) > hub.r * 1.05) continue;
+        if (rt.stalls.some((q) => Math.hypot(q.x - x, q.z - z) < 3.2)) continue;
+        const ox = nx * side, oz = nz * side;
+        const kind = kinds[Math.floor(rnd() * kinds.length)];
+        switch (kind) {
+          case 'sacks': {
+            const n = 2 + Math.floor(rnd() * 3);
+            for (let i = 0; i < n; i++) p.place('prop_cargo_sack', x + ux * (i - n / 2) * 0.62 + ox * range(-0.1, 0.2), z + uz * (i - n / 2) * 0.62 + oz * range(-0.1, 0.2), range(0, 6.28));
+            break;
+          }
+          case 'jars':
+          case 'jar': {
+            const n = 1 + Math.floor(rnd() * 3);
+            for (let i = 0; i < n; i++) p.place('prop_jar', x + ux * (i - n / 2) * 0.62, z + uz * (i - n / 2) * 0.62, range(0, 6.28));
+            break;
+          }
+          case 'jangdok':
+            p.place('prop_jangdok', x + ox * 0.2, z + oz * 0.2, along);
+            break;
+          case 'rice':
+            p.place('prop_rice_sacks', x + ox * 0.2, z + oz * 0.2, along);
+            break;
+          case 'hay':
+            p.instance('prop_haystack', x + ox * 0.4, z + oz * 0.4, range(0, 6.28), range(0.42, 0.58), false);
+            break;
+          case 'cart':
+            p.place('prop_cart', x, z, along + (rnd() < 0.5 ? 0 : Math.PI));
+            break;
+          case 'bench':
+            p.place('prop_pyeongsang', x + ox * 0.3, z + oz * 0.3, along + Math.PI / 2);
+            break;
+        }
+      }
+    }
+  }
+}
+
 function streetRibbon(geo: KoreaGeo, p: Placer, pts: [number, number][], width: number): void {
   if (!streetMat) streetMat = new THREE.MeshStandardMaterial({ color: '#b8a27a', roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const pos: number[] = [], idx: number[] = [];
@@ -296,7 +389,8 @@ function streetRibbon(geo: KoreaGeo, p: Placer, pts: [number, number][], width: 
         const vx = x + nx * width * a, vz = z + nz * width * a;
         pos.push(vx, geo.heightAt(vx, vz) + 0.06, vz);
       }
-      if (k > 0) for (let q = 0; q < 2; q++) idx.push(base - 3 + q, base + q, base - 3 + q + 1, base - 3 + q + 1, base + q, base + q + 1);
+      // 위를 보는 면이 되도록 감는 순서 (반대로 감으면 위에서 볼 때 컬링되어 길이 안 보임)
+      if (k > 0) for (let q = 0; q < 2; q++) idx.push(base - 3 + q, base - 3 + q + 1, base + q, base - 3 + q + 1, base + q + 1, base + q);
     }
   }
   const g = new THREE.BufferGeometry();

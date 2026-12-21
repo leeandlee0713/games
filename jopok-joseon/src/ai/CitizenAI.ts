@@ -289,7 +289,7 @@ export class CitizenAI implements Brain {
     this.state = 'wander';
     const inHanyang = !ctx.region || ctx.region.inHanyang;
     // 한양: 절반은 가까운 큰길을 따라 오가기 (길이 사람으로 차도록)
-    if (inHanyang && rng.chance(0.55) && this.walkStreet()) return;
+    if (rng.chance(inHanyang ? 0.55 : 0.6) && this.walkStreet()) return;
     const pts = !inHanyang && ctx.region?.wanderPoints.length ? ctx.region.wanderPoints : (ctx.world.wanderPoints as { x: number; z: number }[]);
     for (let i = 0; i < 30; i++) {
       const p = rng.chance(0.25) ? ctx.npcs.randomDoorNear(n.pos.x, n.pos.z, 70) : rng.pick(pts);
@@ -351,7 +351,9 @@ export class CitizenAI implements Brain {
   private walkStreet(): boolean {
     const ctx = this.ctx;
     const n = this.npc;
-    const roads = ctx.data.map.roads;
+    const inHanyang = !ctx.region || ctx.region.inHanyang;
+    const roads: { points: [number, number][]; width: number }[] = inHanyang ? ctx.data.map.roads : ctx.region!.townStreets;
+    if (!roads.length) return false;
     for (let tries = 0; tries < 4; tries++) {
       let best: { ax: number; az: number; bx: number; bz: number; w: number; t: number; len: number; d: number } | null = null;
       for (const r of roads) {
