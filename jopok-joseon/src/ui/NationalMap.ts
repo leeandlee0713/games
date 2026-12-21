@@ -1016,6 +1016,17 @@ export class NationalMap {
       }
     }
 
+    // 5b. 호수·못
+    for (const lk of d.lakes ?? []) {
+      ctx.beginPath();
+      tracePlain(ctx, lk.pts, true);
+      ctx.fillStyle = RIVER_IN;
+      ctx.fill();
+      ctx.lineWidth = W(1.1);
+      ctx.strokeStyle = RIVER_OUT;
+      ctx.stroke();
+    }
+
     // 6. 해안선
     ctx.beginPath();
     for (const c of this.coast) if (hit(c, v, pad)) trace(ctx, c.pts, step2);

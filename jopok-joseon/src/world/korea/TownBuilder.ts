@@ -287,6 +287,20 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
         }
         break;
       }
+      case 'jumak': {
+        // 길가 주막: 집·깃발·평상·쉬어 가기
+        const [x, z] = W(num(f.x, 0), num(f.z, 0));
+        const yaw = num(f.rot, 0);
+        if (!dry(x, z) || onRoad(geo, x, z, yaw, 12, 9)) break;
+        p.place('bldg_jumak', x, z, yaw, { w: 12, d: 9 });
+        const [ix, iz] = W(num(f.ix, 0), num(f.iz, 0));
+        const sx = Math.sin(yaw), sz = Math.cos(yaw);
+        p.place('prop_banner_jumak', ix + sz * 5, iz - sx * 5, yaw, {}, { collide: false });
+        p.place('prop_pyeongsang', ix - sz * 4, iz + sx * 4, yaw);
+        p.addInteractable({ kind: 'jumak', x: ix, y: geo.heightAt(ix, iz), z: iz, radius: 2.4, label: `${f.label as string}에서 쉬어 가기`, enabled: true, ref: f.label as string });
+        rt.wander.push({ x: ix, z: iz });
+        break;
+      }
       case 'act': {
         const [x, z] = W(num(f.x, 0), num(f.z, 0));
         rt.acts.push({ kind: f.kind as string, x, z, label: f.label as string, blip: f.blip as string | undefined, shop: f.shop as string | undefined, ore: f.ore as string | undefined, when: f.when as string | undefined, hub: hub.id });

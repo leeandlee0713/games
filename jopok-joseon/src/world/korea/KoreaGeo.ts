@@ -1,3 +1,5 @@
+import { autoTownHubs } from './AutoTowns';
+import { buildLakes, extraRivers, lakeQ, type Lake } from './Nature';
 import { clamp, smoothstep } from '../../core/MathUtil';
 import { HY_HALF, HY_SCALE } from '../HanyangScale';
 
@@ -127,6 +129,8 @@ export interface HubDef {
   camp?: string;
   desc: string;
   features: HubFeature[];
+  /** 지도 읍치·역참에서 자동으로 세운 고을 (지도 기호 종류) */
+  auto?: 'town1' | 'town2' | 'town3' | 'station';
   /** 투영된 월드 좌표 (런타임) */
   x: number;
   z: number;
@@ -180,6 +184,8 @@ export function vnoise(x: number, z: number, s: number): number {
 export class KoreaGeo {
   readonly seaY: number;
   readonly hubs: HubDef[] = [];
+  /** 호수·못·저수지 */
+  lakes: Lake[] = [];
   /** 한양 상세 구역 높이 (경계 이음용) */
   hanyangHeight: ((x: number, z: number) => number) | null = null;
   private roadBins = new Map<number, number[]>(); // key → [road, seg, ...]
@@ -193,6 +199,8 @@ export class KoreaGeo {
       const p = r.path;
       for (let i = 0; i < p.length / 2 - 1; i++) this.binSeg(this.roadBins, p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3], 30, ri, i);
     });
+    // 구운 자료에 없는 샛강·지류
+    data.rivers.push(...extraRivers(this));
     data.rivers.forEach((r, ri) => {
       const p = r.pts;
       for (let i = 0; i < p.length / 2 - 1; i++) this.binSeg(this.riverBins, p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3], r.widths[i] / 2 + 40, ri, i);
@@ -203,6 +211,8 @@ export class KoreaGeo {
       hub.y = Math.max(h.coast ? 0.9 : 1.2, this.demAt(x, z));
       this.hubs.push(hub);
     }
+    this.hubs.push(...autoTownHubs(this, this.hubs.slice()));
+    this.lakes = buildLakes(this).filter((l) => !this.hubs.some((h) => Math.hypot(h.x - l.x, h.z - l.z) < h.r * 0.6 + l.r * 0.5));
     this.hubs.forEach((h, i) => {
       const R = h.r * 1.3;
       for (let bx = Math.floor((h.x - R) / BIN); bx <= Math.floor((h.x + R) / BIN); bx++)
@@ -339,9 +349,17 @@ export class KoreaGeo {
       const raw = this.demAt(x, z);
       if (!hub.coast || raw > -0.4) h = hub.y + (h - hub.y) * (1 - (1 - t) * k);
     }
-    // 물길: 강바닥과 둑
+    // 물길: 강바닥과 둑 (샛강은 큰길이 지나는 곳을 둑길로 남김)
     const rv = this.nearestRiver(x, z, 30);
-    if (rv) {
+    const ford = !!rv && !!road && road.d < ROAD_HALF + 2.5 && !!(this.data.rivers[rv.river] as { ford?: boolean }).ford;
+    // 호수·못
+    const lk = this.lakeHit(x, z);
+    if (lk && !(road && road.d < ROAD_HALF + 3)) {
+      const shore = lk.l.level + 0.4;
+      if (lk.q < 1) h = Math.min(h, lk.l.level - 0.3 - lk.l.depth * (1 - lk.q * lk.q));
+      else h = shore + (h - shore) * smoothstep(1, 1.5, lk.q);
+    }
+    if (rv && !ford) {
       const bank = rv.level + 0.45;
       if (rv.d < rv.half) {
         const depth = 1.2 + rv.half / 22;
@@ -365,8 +383,20 @@ export class KoreaGeo {
     return h;
   }
 
+  /** 가까운 호수 (물가 1.5배 안) */
+  lakeHit(x: number, z: number): { l: Lake; q: number } | null {
+    for (const l of this.lakes) {
+      if (Math.abs(x - l.x) > l.r * 2.4 || Math.abs(z - l.z) > l.r * 2.4) continue;
+      const q = lakeQ(l, x, z);
+      if (q < 1.5) return { l, q };
+    }
+    return null;
+  }
+
   /** 수면 높이 (물이 아니면 null). frozen = 얼어붙은 강은 null */
   waterAt(x: number, z: number, h = this.heightAt(x, z)): number | null {
+    const lk = this.lakeHit(x, z);
+    if (lk && lk.q < 1.05 && h < lk.l.level) return this.winterIce ? null : lk.l.level;
     const rv = this.nearestRiver(x, z, 2);
     if (rv && h < rv.level) {
       if (this.winterIce) return null;
@@ -377,6 +407,8 @@ export class KoreaGeo {
   }
   /** 강물 수위 (렌더용: 물이 덮을 수 있는 수위) */
   waterLevelAt(x: number, z: number): { level: number; river: boolean } | null {
+    const lk = this.lakeHit(x, z);
+    if (lk && lk.q < 1.25) return { level: lk.l.level, river: true };
     const rv = this.nearestRiver(x, z, 12);
     if (rv) return { level: rv.level, river: true };
     if (this.demAt(x, z) < 1.5) return { level: this.seaY, river: false };
@@ -391,6 +423,8 @@ export class KoreaGeo {
   /** 얼음 위인가 */
   onIce(x: number, z: number): boolean {
     if (!this.winterIce) return false;
+    const lk = this.lakeHit(x, z);
+    if (lk && lk.q < 1.05 && this.heightAt(x, z) < lk.l.level) return true;
     const rv = this.nearestRiver(x, z, 2);
     return !!rv && this.heightAt(x, z) < rv.level;
   }

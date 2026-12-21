@@ -100,6 +100,22 @@ export function buildChunkContent(geo: KoreaGeo, p: Placer, ci: number, cj: numb
         if (dry(mx, mz)) p.place('prop_milestone', mx, mz, yawFace(side), {}, { collide: false });
         info.points.push({ x: x + nx * 2, z: z + nz * 2, tag: 'road' });
       }
+      // 도 경계: 큰길이 도계를 넘는 곳에 경계 장승·이정표
+      if (k < n - 1 && k % 3 === 0) {
+        const k2 = Math.min(n - 1, k + 3);
+        const pa = geo.provinceAt(x, z), pb = geo.provinceAt(road.path[k2 * 2], road.path[k2 * 2 + 1]);
+        if (pa !== pb) {
+          for (const s of [-1, 1]) {
+            const jx = x + nx * 5 * s, jz = z + nz * 5 * s;
+            if (dry(jx, jz)) p.place('prop_jangseung', jx, jz, Math.atan2(rp.dx, rp.dz), { variant: s > 0 ? 0 : 1 } as never, { collide: false });
+          }
+          const mx = x + nx * 7.5, mz = z + nz * 7.5;
+          if (dry(mx, mz)) p.place('prop_milestone', mx, mz, yawFace(1), {}, { collide: false });
+          const tx = x - nx * 9, tz = z - nz * 9;
+          if (dry(tx, tz)) p.place('prop_stone_pile', tx, tz, 0, {}, { collide: false });
+          avoid.push({ x, z, r: 10 });
+        }
+      }
       // 고갯마루 서낭당
       const h = road.heights[k];
       if (h > 28 && k > 12 && k < n - 12) {
@@ -150,6 +166,64 @@ export function buildChunkContent(geo: KoreaGeo, p: Placer, ci: number, cj: numb
       }
     }
   });
+
+  // ── 1b. 명산 산마루: 돌무더기·산신당·봉수 ──
+  for (const pk of geo.data.peaks) {
+    if (!inChunk(pk.x, pk.z)) continue;
+    // 가장 높은 곳 찾기 (구운 자료 위치 둘레)
+    let bx = pk.x, bz = pk.z, bh = geo.heightAt(pk.x, pk.z);
+    for (let a = 0; a < 16; a++) for (const rr of [20, 45, 80]) {
+      const x = pk.x + Math.sin(a * 0.39) * rr, z = pk.z + Math.cos(a * 0.39) * rr;
+      const h = geo.heightAt(x, z);
+      if (h > bh) {
+        bh = h;
+        bx = x;
+        bz = z;
+      }
+    }
+    if (geo.waterAt(bx, bz) !== null) continue;
+    p.place('prop_seonangdang', bx + 4, bz - 3, Math.PI, {}, { collide: false });
+    for (let q = 0; q < 5; q++) {
+      const a = q * 1.26;
+      p.place('prop_stone_pile', bx + Math.sin(a) * 3, bz + Math.cos(a) * 3, a, {}, { collide: false });
+    }
+    p.place('prop_torch_stand', bx - 3, bz + 2, 0, {}, { collide: false });
+    p.place('prop_turf_banner', bx - 1, bz - 4, 0, { color: '#6b4a2b', text: '산' } as never, { collide: false });
+    info.points.push({ x: bx + 6, z: bz + 4, tag: 'road' });
+    avoid.push({ x: bx, z: bz, r: 12 });
+  }
+
+  // ── 1c. 호숫가: 갈대·버들·정자 ──
+  for (const l of geo.lakes) {
+    if (l.x + l.r * 2 < x0 || l.x - l.r * 2 > x1 || l.z + l.r * 2 < z0 || l.z - l.r * 2 > z1) continue;
+    const rl = mulberry(seedOf(Math.round(l.x), Math.round(l.z), 21));
+    const steps = Math.max(24, Math.round(l.r * 1.6));
+    let pavilion = false;
+    for (let s = 0; s < steps; s++) {
+      const a = (s / steps) * Math.PI * 2 + rl() * 0.1;
+      // 물가 찾기: 안쪽에서 바깥으로
+      let ex = l.x, ez = l.z;
+      for (let d = l.r * 0.6; d < l.r * 1.6; d += 1.5) {
+        const x = l.x + Math.sin(a) * d * l.sx, z = l.z + Math.cos(a) * d * l.sz;
+        if (geo.waterAt(x, z) === null) {
+          ex = x;
+          ez = z;
+          break;
+        }
+      }
+      if (!inChunk(ex, ez) || (ex === l.x && ez === l.z)) continue;
+      const ox = Math.sin(a) * l.sx, oz = Math.cos(a) * l.sz;
+      if (rl() < 0.75) for (let k = 0; k < 3; k++) p.instance('prop_grass_tuft', ex - ox * rl() * 3 + (rl() - 0.5) * 3, ez - oz * rl() * 3 + (rl() - 0.5) * 3, rl() * 6, 1.2 + rl() * 0.8, false);
+      if (rl() < 0.22 && !geo.nearestRoad(ex + ox * 6, ez + oz * 6, 6)) p.instance('tree_willow', ex + ox * 6, ez + oz * 6, rl() * 6, 0.9 + rl() * 0.4, true);
+      else if (rl() < 0.12) p.instance('prop_wildflowers', ex + ox * 3, ez + oz * 3, rl() * 6, 1, false);
+      if (!pavilion && l.r > 15 && rl() < 0.08 && !geo.nearestRoad(ex + ox * 9, ez + oz * 9, 8)) {
+        pavilion = true;
+        p.place('bldg_pavilion', ex + ox * 9, ez + oz * 9, Math.atan2(-ox, -oz), { w: 6, d: 6 });
+        info.points.push({ x: ex + ox * 4, z: ez + oz * 4, tag: 'field' });
+      }
+    }
+    avoid.push({ x: l.x, z: l.z, r: l.r * 1.4 });
+  }
 
   // ── 2. 나루 ──
   for (const f of geo.data.ferries) {

@@ -81,6 +81,7 @@ const SHOPS: Record<string, RShop> = {
     title: '대구 약령시 도가', hanja: '약령시', greet: '약령시가 섰소! 오늘 값은 오늘뿐이오.', buy: [['herbs', 120], ['cheongsimhwan', 80]], sell: [['herbs', 170], ['wild_ginseng', 1200], ['hongsam', 520]], vol: true,
     open: (ctx) => (yangnyeong(ctx) ? null : '약령시는 봄(2~3월)·가을(10~11월)에만 선다'),
   },
+  eup_market: { title: '읍내 장시', hanja: '장시', greet: '닷새마다 서는 장이오. 쓸 만한 건 다 있소.', buy: [['herbs', 135], ['cheongsimhwan', 95]], sell: [['herbs', 110], ['stolen_silk', 160], ['copper', 260], ['hongsam', 430], ['wild_ginseng', 900]], vol: true },
   gangneung_herb: { title: '강릉 약재 객주', hanja: '약재', greet: '심마니가 가져온 삼이면 값을 잘 쳐 드리지.', buy: [['herbs', 140]], sell: [['wild_ginseng', 1100], ['herbs', 150]] },
   hoeryong_gaesi: {
     title: '회령 개시', hanja: '개시', greet: '개시 날이오. 청 상인과 거래하시오.', buy: [['qing_silk', 260], ['silver_ingot', 880]], sell: [['hongsam', 700], ['copper', 420], ['wild_ginseng', 1400]],
@@ -195,9 +196,18 @@ export class RegionSystem {
       provinces: d.provinces,
       provinceBorders: d.provinceBorders,
       border: d.border,
-      hubs: this.geo.hubs.filter((h) => !h.camp).map((h) => ({ id: h.id, name: h.name, hanja: h.hanja, x: h.x, z: h.z, r: h.r, provinceId: h.provinceId, desc: h.desc })),
+      hubs: this.geo.hubs.filter((h) => !h.camp && !h.auto).map((h) => ({ id: h.id, name: h.name, hanja: h.hanja, x: h.x, z: h.z, r: h.r, provinceId: h.provinceId, desc: h.desc })),
       towns: d.towns,
       stations: d.stations.map((s) => ({ id: s.id, name: s.name, x: s.x, z: s.z, road: s.road })),
+      lakes: this.geo.lakes.map((l) => {
+        const pts: number[] = [];
+        for (let a = 0; a < 36; a++) {
+          const ang = (a / 36) * Math.PI * 2;
+          const rr = l.r * (1 + 0.18 * Math.sin(3 * ang + l.ph[0]) + 0.1 * Math.sin(5 * ang + l.ph[1]) + 0.06 * Math.sin(8 * ang + l.ph[2]));
+          pts.push(l.x + Math.sin(ang) * rr * l.sx, l.z + Math.cos(ang) * rr * l.sz);
+        }
+        return { name: l.name, pts };
+      }),
       ferries: d.ferries.map((f) => ({ id: f.id, name: f.name, x: f.cx, z: f.cz })),
     };
   }
@@ -291,6 +301,11 @@ export class RegionSystem {
       } else {
         let place = '';
         for (const s of this.chunks.spawnInfos()) for (const v of s.villages) if (Math.hypot(v.x - p.x, v.z - p.z) < v.r + 40) place = v.name;
+        if (!place) {
+          const lk = geo.lakeHit(p.x, p.z);
+          if (lk) place = lk.l.name;
+        }
+        if (!place) for (const pk of geo.data.peaks) if (Math.hypot(pk.x - p.x, pk.z - p.z) < 450) place = pk.name;
         if (!place) {
           const road = geo.nearestRoad(p.x, p.z, 25);
           const town = geo.nearestTown(p.x, p.z, 1600);
@@ -429,8 +444,9 @@ export class RegionSystem {
     for (const hub of this.geo.hubs) {
       const d = Math.hypot(hub.x - p.x, hub.z - p.z);
       const loaded = this.hubs.get(hub.id);
-      if (!loaded && d < 900) this.loadHub(hub);
-      else if (loaded && d > 1300) this.unloadHub(loaded);
+      const near = hub.auto ? 560 : 900;
+      if (!loaded && d < near) this.loadHub(hub);
+      else if (loaded && d > near + 300) this.unloadHub(loaded);
     }
     for (const h of this.hubs.values()) this.populateHub(h, Math.hypot(h.hub.x - p.x, h.hub.z - p.z));
   }
@@ -733,7 +749,7 @@ export class RegionSystem {
     const pick = list.slice(0, 10);
     // 거점 가까운 역참도
     for (const h of this.geo.hubs) {
-      if (h.camp) continue;
+      if (h.camp || h.auto) continue;
       let best: (typeof list)[number] | null = null;
       for (const e of list) if (!best || Math.hypot(e.s.x - h.x, e.s.z - h.z) < Math.hypot(best.s.x - h.x, best.s.z - h.z)) best = e;
       if (best && !pick.includes(best)) pick.push(best);
@@ -748,7 +764,7 @@ export class RegionSystem {
       hanja: '역',
       body: `역리: "어디로 가시려오? 파발마로 모셔다 드리리다."  (가진 돈 ${formatMoney(p.money)}${mul < 1 ? ' · 삯 반값' : ''})`,
       options: pick.map(({ s, d }) => {
-        const near = this.geo.hubs.find((h) => !h.camp && Math.hypot(h.x - s.x, h.z - s.z) < 2500);
+        const near = this.geo.hubs.find((h) => !h.camp && !h.auto && Math.hypot(h.x - s.x, h.z - s.z) < 2500);
         const hours = Math.max(1, Math.round((d * 15) / 1000 / 45));
         return { id: s.id, label: `${s.name} (${s.road})${near ? ` — ${near.name} 가까이` : ''}`, detail: `${formatMoney(fare(d))} · 약 ${hours}시간`, disabled: p.money < fare(d) };
       }),

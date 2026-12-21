@@ -559,4 +559,6 @@ export interface NationalMapData {
   towns: { name: string; hanja?: string; x: number; z: number; rank: 1 | 2 | 3 }[];
   stations: { id: string; name: string; x: number; z: number; road: string }[];
   ferries: { id: string; name: string; x: number; z: number }[];
+  /** 호수·못 (물가 다각형) */
+  lakes?: { name: string; pts: number[] }[];
 }
