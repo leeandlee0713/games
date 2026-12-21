@@ -13,6 +13,7 @@ import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { AudioSynth } from '../engine/AudioSynth';
 import { CameraRig } from '../engine/CameraRig';
 import { Settings } from './Settings';
+import { RepairSystem } from '../gameplay/RepairSystem';
 import { AutoTravel, HANYANG_CENTER } from '../gameplay/AutoTravel';
 import { SkySystem } from '../engine/SkySystem';
 import { FXSystem } from '../engine/FXSystem';
@@ -155,6 +156,7 @@ export class GameEngine {
     ctx.settings = new Settings(ctx);
     ctx.engineRelock = () => this.relock();
     ctx.autoTravel = new AutoTravel(ctx);
+    ctx.repair = new RepairSystem(ctx);
     ctx.settings.apply();
     world.setMarketOpen(time.marketOpen);
     world.setGate(!time.curfew);
@@ -326,6 +328,7 @@ export class GameEngine {
       ctx.hud.hint(ctx.time.marketOpen ? '난전이 열렸다' : '해가 져 난전이 파한다', 2.2);
     }
     ctx.autoTravel?.update(dt);
+    ctx.repair?.update(dt);
     ctx.player.update(dt);
     ctx.combat.update(dt);
     ctx.npcs.update(dt);

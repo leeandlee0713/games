@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { KoreaGeo, HubDef, HubFeature } from './KoreaGeo';
-import type { Placer } from './Placer';
+import { BRK, type Placer } from './Placer';
 import { G, type PhysicsWorld } from '../../engine/PhysicsWorld';
 
 export interface HubAct {
@@ -329,7 +329,7 @@ function streetLife(
         if (Math.hypot(x - hub.x, z - hub.z) > hub.r * 0.55 || !dry(x, z) || !clear(x, z, 2)) continue;
         if (rnd() < 0.2) continue;
         const yaw = Math.atan2(-nx * side, -nz * side);
-        p.place('prop_stall', x, z, yaw, { seed: 101 + rt.stalls.length * 13 });
+        p.breakable('prop_stall', x, z, yaw, BRK.stall, { seed: 101 + (rt.stalls.length % 4) * 13 });
         rt.stalls.push({ x, z, yaw });
       }
     }
@@ -346,20 +346,20 @@ function streetLife(
         switch (kind) {
           case 'sacks': {
             const n = 2 + Math.floor(rnd() * 3);
-            for (let i = 0; i < n; i++) p.place('prop_cargo_sack', x + ux * (i - n / 2) * 0.62 + ox * range(-0.1, 0.2), z + uz * (i - n / 2) * 0.62 + oz * range(-0.1, 0.2), range(0, 6.28));
+            for (let i = 0; i < n; i++) p.breakable('prop_cargo_sack', x + ux * (i - n / 2) * 0.62 + ox * range(-0.1, 0.2), z + uz * (i - n / 2) * 0.62 + oz * range(-0.1, 0.2), range(0, 6.28), BRK.sack);
             break;
           }
           case 'jars':
           case 'jar': {
             const n = 1 + Math.floor(rnd() * 3);
-            for (let i = 0; i < n; i++) p.place('prop_jar', x + ux * (i - n / 2) * 0.62, z + uz * (i - n / 2) * 0.62, range(0, 6.28));
+            for (let i = 0; i < n; i++) p.breakable('prop_jar', x + ux * (i - n / 2) * 0.62, z + uz * (i - n / 2) * 0.62, range(0, 6.28), BRK.jar);
             break;
           }
           case 'jangdok':
-            p.place('prop_jangdok', x + ox * 0.2, z + oz * 0.2, along);
+            p.breakable('prop_jangdok', x + ox * 0.2, z + oz * 0.2, along, BRK.jangdok);
             break;
           case 'rice':
-            p.place('prop_rice_sacks', x + ox * 0.2, z + oz * 0.2, along);
+            p.breakable('prop_rice_sacks', x + ox * 0.2, z + oz * 0.2, along, BRK.rice);
             break;
           case 'hay':
             p.instance('prop_haystack', x + ox * 0.4, z + oz * 0.4, range(0, 6.28), range(0.42, 0.58), false);
@@ -371,10 +371,10 @@ function streetLife(
             p.place('prop_pyeongsang', x + ox * 0.3, z + oz * 0.3, along + Math.PI / 2);
             break;
           case 'wood':
-            p.place('prop_woodpile', x + ox * 0.35, z + oz * 0.35, along);
+            p.breakable('prop_woodpile', x + ox * 0.35, z + oz * 0.35, along, BRK.wood);
             break;
           case 'baskets':
-            p.instance('prop_baskets', x + ox * 0.2, z + oz * 0.2, range(0, 6.28), 1, false);
+            p.breakable('prop_baskets', x + ox * 0.2, z + oz * 0.2, range(0, 6.28), BRK.baskets);
             break;
           case 'bush':
             p.instance('prop_bush', x + ox * 0.5, z + oz * 0.5, range(0, 6.28), range(0.7, 1.1), false);

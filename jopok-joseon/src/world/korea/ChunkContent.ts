@@ -1,5 +1,5 @@
 import type { KoreaGeo } from './KoreaGeo';
-import type { Placer } from './Placer';
+import { BRK, type Placer } from './Placer';
 import { vnoise } from './KoreaGeo';
 import { smoothstep } from '../../core/MathUtil';
 
@@ -192,8 +192,8 @@ export function buildChunkContent(geo: KoreaGeo, p: Placer, ci: number, cj: numb
         info.points.push({ x: fx, z: fz, tag: 'village' });
         if (giwa) p.place('prop_jangdok', hx + Math.cos(yaw) * 6, hz - Math.sin(yaw) * 6, yaw);
         // 집 둘레 살림살이
-        if (r2() < 0.55) p.place('prop_woodpile', hx - Math.cos(yaw) * 5.5 - Math.sin(yaw) * 3, hz + Math.sin(yaw) * 5.5 - Math.cos(yaw) * 3, yaw + Math.PI / 2);
-        if (r2() < 0.5) p.instance('prop_baskets', fx + Math.cos(yaw) * 2.5, fz - Math.sin(yaw) * 2.5, r2() * 6, 1, false);
+        if (r2() < 0.55) p.breakable('prop_woodpile', hx - Math.cos(yaw) * 5.5 - Math.sin(yaw) * 3, hz + Math.sin(yaw) * 5.5 - Math.cos(yaw) * 3, yaw + Math.PI / 2, BRK.wood);
+        if (r2() < 0.5) p.breakable('prop_baskets', fx + Math.cos(yaw) * 2.5, fz - Math.sin(yaw) * 2.5, r2() * 6, BRK.baskets);
         for (let b = 0; b < 2; b++) if (r2() < 0.6) p.instance(r2() < 0.6 ? 'prop_bush' : 'prop_wildflowers', hx + (r2() - 0.5) * 16, hz + (r2() - 0.5) * 16, r2() * 6, 0.8 + r2() * 0.4, false);
         else if (r2() < 0.6) p.place(jeju ? 'prop_jangdok' : 'prop_haystack', hx - Math.cos(yaw) * 6.5, hz + Math.sin(yaw) * 6.5, yaw);
         if (jeju && r2() < 0.7) p.wallLine('wall_basalt', fx - Math.cos(yaw) * 6, fz + Math.sin(yaw) * 6, fx - Math.cos(yaw) * 2, fz + Math.sin(yaw) * 2, 1.2);

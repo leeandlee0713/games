@@ -4,7 +4,7 @@ import type { IAssetRegistry, AssetParams } from '../../engine/assets/IAssetProv
 import { G, type PhysicsWorld } from '../../engine/PhysicsWorld';
 import { StaticBatcher, mergeObject } from '../../engine/StaticBatcher';
 import type { NavGrid } from '../NavGrid';
-import type { HanyangWorld, Interactable, Door, LanternLight } from '../HanyangWorld';
+import type { HanyangWorld, Interactable, Door, LanternLight, Destructible } from '../HanyangWorld';
 import { localToWorld } from '../../core/MathUtil';
 
 type AssetUD = {
@@ -28,6 +28,19 @@ export function clearTemplates(): void {
   templates.clear();
 }
 
+export interface BreakSpec { hp: number; material: 'wood' | 'ceramic' | 'straw'; color: number }
+
+/** 고을·마을 부서지는 물건 */
+export const BRK = {
+  stall: { hp: 26, material: 'wood', color: 0x8a6a42 },
+  sack: { hp: 10, material: 'straw', color: 0xb89a66 },
+  jar: { hp: 8, material: 'ceramic', color: 0x6a4a30 },
+  jangdok: { hp: 20, material: 'ceramic', color: 0x5a3a22 },
+  rice: { hp: 14, material: 'straw', color: 0xc2a160 },
+  wood: { hp: 18, material: 'wood', color: 0x7a5a3a },
+  baskets: { hp: 6, material: 'straw', color: 0xb89a66 },
+} satisfies Record<string, BreakSpec>;
+
 /**
  * 한 덩어리(청크·거점)의 배치 기록: 화면 묶음·충돌체·내비 막힘·문·조명·상호작용을
  * 모아 두었다가 한꺼번에 걷어낼 수 있게 합니다.
@@ -42,6 +55,10 @@ export class Placer {
   readonly wander: { x: number; z: number }[] = [];
   readonly extras: THREE.Object3D[] = [];
   private inst = new Map<string, THREE.Matrix4[]>();
+  /** 부서지는 물건 (말에 치이거나 맞으면 깨지고, 장정들이 와서 고침) */
+  private brk = new Map<string, { params: AssetParams; list: { x: number; y: number; z: number; yaw: number; scale: number; spec: BreakSpec }[] }>();
+  readonly props: Destructible[] = [];
+  private brkMeshes: THREE.InstancedMesh[] = [];
   group: THREE.Group | null = null;
 
   constructor(
@@ -117,6 +134,52 @@ export class Placer {
     }
   }
 
+  /** 부서지는 물건 배치 (모양이 같은 것끼리 한 덩어리로 그림) */
+  breakable(assetId: string, x: number, z: number, yaw: number, spec: BreakSpec, params: AssetParams = {}, scale = 1): void {
+    if (!this.has(assetId)) return;
+    const key = `${assetId}@${JSON.stringify(params)}`;
+    let e = this.brk.get(key);
+    if (!e) this.brk.set(key, (e = { params, list: [] }));
+    const he = this.assets.entry(assetId)?.transform?.colliderHalfExtents ?? [0.5, 0.5, 0.5];
+    const y = this.footY(x, z, he[0] * 2 * scale, he[2] * 2 * scale, yaw) - 0.04;
+    e.list.push({ x, y, z, yaw, scale, spec });
+  }
+
+  private commitBreakables(g: THREE.Object3D): void {
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const [key, e] of this.brk) {
+      const assetId = key.slice(0, key.indexOf('@'));
+      const merged = mergeObject(this.assets.create(assetId, e.params));
+      if (!merged || !e.list.length) continue;
+      const mesh = new THREE.InstancedMesh(merged.geometry, merged.materials.length === 1 ? merged.materials[0] : merged.materials, e.list.length);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      const he = this.assets.entry(assetId)?.transform?.colliderHalfExtents ?? [0.5, 0.5, 0.5];
+      e.list.forEach((it, i) => {
+        q.setFromAxisAngle(up, it.yaw);
+        const m4 = new THREE.Matrix4().compose(new THREE.Vector3(it.x, it.y, it.z), q, new THREE.Vector3(it.scale, it.scale, it.scale));
+        mesh.setMatrixAt(i, m4);
+        const half: [number, number, number] = [he[0] * it.scale, he[1] * it.scale, he[2] * it.scale];
+        const collider = this.physics.addBoxLocal(new THREE.Vector3(it.x, it.y, it.z), it.yaw, [0, half[1], 0], half, undefined, G.PROP, assetId);
+        this.colliders.push(collider);
+        const d: Destructible = {
+          id: this.world.newId(), assetId, x: it.x, y: it.y, z: it.z, yaw: it.yaw, half,
+          hp: it.spec.hp, hpMax: it.spec.hp, alive: true, material: it.spec.material, color: it.spec.color,
+          collider, mesh, index: i, matrix: m4, market: false, hidden: false, navBlocked: false, noNav: true,
+        };
+        this.physics.setOwner(collider, { kind: 'prop', id: d.id });
+        this.props.push(d);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      this.brkMeshes.push(mesh);
+      g.add(mesh);
+    }
+    this.brk.clear();
+    this.world.props.push(...this.props);
+  }
+
   /** 인스턴스 (나무·바위). collide = 줄기 충돌 */
   instance(assetId: string, x: number, z: number, yaw: number, scale: number, collide: boolean, yOff = 0): void {
     if (!this.has(assetId)) return;
@@ -165,6 +228,7 @@ export class Placer {
       g.add(mesh);
     }
     this.inst.clear();
+    this.commitBreakables(g);
     for (const e of this.extras) g.add(e);
     this.group = g;
     parent.add(g);
@@ -178,6 +242,13 @@ export class Placer {
     this.colliders.length = 0;
     if (nav && navMarked) for (const m of this.nav) nav.markOBB(m.x, m.z, m.hw, m.hd, m.rot, 0, -1);
     const w = this.world;
+    if (this.props.length) {
+      for (const d of this.props) d.removed = true;
+      w.props = w.props.filter((d) => !d.removed);
+      this.props.length = 0;
+      for (const m of this.brkMeshes) m.geometry.dispose();
+      this.brkMeshes.length = 0;
+    }
     if (this.doors.length) {
       const s = new Set(this.doors);
       w.doors = w.doors.filter((d) => !s.has(d));

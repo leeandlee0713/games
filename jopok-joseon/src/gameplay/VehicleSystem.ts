@@ -7,6 +7,7 @@ import { rng } from '../core/Random';
 import type { NPC } from '../ai/NPC';
 import { CitizenAI } from '../ai/CitizenAI';
 import type { InteractOffer } from './PlayerController';
+import { G, WORLD_SOLID } from '../engine/PhysicsWorld';
 
 export type VehicleKind = 'horse' | 'oxcart' | 'boat' | 'gama';
 
@@ -486,6 +487,7 @@ export class VehicleSystem {
     p.prompt = v.kind === 'gama' ? { key: 'F', text: '가마에서 내리기', detail: this.gamaDest ? `${this.gamaDest.name}(으)로 가는 중` : undefined } : null;
     // 들이받기
     if (Math.abs(v.speed) > 4 && v.kind === 'horse') this.trample(v);
+    if (Math.abs(v.speed) > 0.3 && v.kind === 'horse') this.smashProps(v);
     // 달구지·말: 관헌 눈앞에서 수배 중이면 그대로 추격
   }
 
@@ -566,10 +568,12 @@ export class VehicleSystem {
       const look = v.halfL + Math.abs(v.speed) * dt + 0.25;
       _fwd.set(fx * dir, 0, fz * dir);
       let hit = false;
+      // 달리는 말은 가벼운 물건(독·자루·좌판)을 부수고 지나감
+      const mask = v.kind === 'horse' && Math.abs(v.speed) > 0.3 ? G.STATIC | G.GATE : WORLD_SOLID;
       for (const side of [-1, 0, 1]) {
         const rx = -Math.cos(v.yaw) * side * v.halfW * 0.8, rz = Math.sin(v.yaw) * side * v.halfW * 0.8;
         _o.set(v.pos.x + rx, v.pos.y + (v.kind === 'boat' ? 0.5 : 0.9), v.pos.z + rz);
-        if (ctx.physics.rayDist(_o, _fwd, look) < look) {
+        if (ctx.physics.rayDist(_o, _fwd, look, mask) < look) {
           hit = true;
           break;
         }
@@ -603,6 +607,21 @@ export class VehicleSystem {
     v.pos.z += dz;
     const gy = v.groundY(v.pos.x, v.pos.z);
     v.pos.y = v.kind === 'boat' ? gy : damp(v.pos.y, gy, 12, dt);
+  }
+
+  /** 말 앞의 부서지는 물건을 깸 */
+  private smashProps(v: Vehicle): void {
+    const ctx = this.ctx;
+    const dir = v.speed >= 0 ? 1 : -1;
+    const fx = Math.sin(v.yaw) * dir, fz = Math.cos(v.yaw) * dir;
+    const cx = v.pos.x + fx * v.halfL * 0.9, cz = v.pos.z + fz * v.halfL * 0.9;
+    const auto = !!ctx.autoTravel?.active;
+    ctx.world.propsNear(cx, cz, v.halfW + 0.3, (p) => {
+      if (Math.abs(p.y - v.pos.y) > 1.6) return;
+      ctx.combat.damageProp(p.id, 999, auto ? null : ctx.player.actor);
+      ctx.camera.addShake(0.12);
+      v.speed *= 0.93;
+    });
   }
 
   private trample(v: Vehicle): void {

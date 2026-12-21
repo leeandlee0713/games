@@ -49,6 +49,10 @@ export interface Destructible {
   hidden: boolean;
   /** 내비 격자에 막힘으로 표시되어 있는지 */
   navBlocked: boolean;
+  /** 내비 격자를 건드리지 않음 (지방 고을 청크 물건) */
+  noNav?: boolean;
+  /** 청크가 걷혀 사라짐 */
+  removed?: boolean;
 }
 
 export interface StallSlot {
@@ -87,6 +91,9 @@ export interface Door {
 }
 
 /** 빌더가 채우는 런타임 월드 상태 */
+const _grow = new THREE.Matrix4();
+const _growM = new THREE.Matrix4();
+
 export class HanyangWorld {
   readonly staticRoot = new THREE.Group();
   readonly dynamicRoot = new THREE.Group();
@@ -160,6 +167,26 @@ export class HanyangWorld {
     return best;
   }
 
+  /** 부서질 때 알림 (수리꾼 호출) */
+  onBroken: ((p: Destructible) => void) | null = null;
+
+  /** 수리 끝: 원래대로 */
+  restoreProp(p: Destructible): void {
+    if (p.removed) return;
+    p.alive = true;
+    p.hp = p.hpMax;
+    if (!p.hidden) this.setPropVisible(p, true);
+  }
+
+  /** 고치는 중: 아래부터 차오르는 모습 (충돌 없음) */
+  setPropGrowth(p: Destructible, k: number): void {
+    if (p.removed || p.alive || p.hidden) return;
+    _grow.makeScale(1, Math.max(0.02, k), 1);
+    _growM.multiplyMatrices(p.matrix, _grow);
+    p.mesh.setMatrixAt(p.index, _growM);
+    p.mesh.instanceMatrix.needsUpdate = true;
+  }
+
   propById(id: number): Destructible | undefined {
     return this.props.find((p) => p.id === id);
   }
@@ -179,6 +206,7 @@ export class HanyangWorld {
     p.mesh.instanceMatrix.needsUpdate = true;
     p.collider?.setEnabled(visible);
     this.physics.markDirty();
+    if (p.noNav) return;
     if (visible && !p.navBlocked) {
       this.nav.markOBB(p.x, p.z, p.half[0], p.half[2], p.yaw, 0.25, 1);
       p.navBlocked = true;
@@ -195,6 +223,7 @@ export class HanyangWorld {
     if (p.hp > 0) return false;
     p.alive = false;
     this.setPropVisible(p, false);
+    this.onBroken?.(p);
     return true;
   }
 

@@ -81,4 +81,5 @@ export interface GameContext {
   engineRelock?: () => void;
   /** 지도에서 고른 곳으로 자동 이동 */
   autoTravel?: import('../gameplay/AutoTravel').AutoTravel;
+  repair?: import('../gameplay/RepairSystem').RepairSystem;
 }
