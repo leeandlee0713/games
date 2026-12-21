@@ -11,7 +11,7 @@ export class CameraRig {
   minDist = 2.2;
   maxDist = 9;
   aimBlend = 0;
-  private currentDist = 4.6;
+  currentDist = 4.6;
   private pivot = new THREE.Vector3();
   private shake = 0;
   private shakeT = 0;

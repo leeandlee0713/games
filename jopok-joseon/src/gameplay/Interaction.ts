@@ -2,6 +2,15 @@ import type { GameContext } from '../core/GameContext';
 import type { Interactable } from '../world/HanyangWorld';
 import { formatMoney } from '../core/MathUtil';
 
+/** 혜민서 약값: 다친 만큼 비례, 가진 돈의 feeRatioCap 까지만 (빈털터리는 무료 — 혜민서는 가난한 백성을 치료하던 관청) */
+function hyeminseoFee(ctx: GameContext): number {
+  const m = ctx.data.economy.medical;
+  const a = ctx.player.actor;
+  const hurt = Math.max(0, 1 - a.hp / a.hpMax);
+  const base = Math.ceil((m.hyeminseoFee * hurt) / 5) * 5;
+  return Math.min(base, Math.floor(ctx.player.money * m.feeRatioCap));
+}
+
 type Prompt = { key: string; text: string; detail?: string; disabled?: boolean };
 
 /** 상호작용 안내 문구 */
@@ -27,9 +36,9 @@ export function interactPrompt(ctx: GameContext, it: Interactable): Prompt {
     case 'well':
       return { key: 'E', text: it.label, detail: '기력 회복' };
     case 'hyeminseo': {
-      const fee = ctx.data.economy.medical.hyeminseoFee;
+      const fee = hyeminseoFee(ctx);
       const full = ctx.player.actor.hp >= ctx.player.actor.hpMax;
-      return { key: 'E', text: it.label, detail: full ? '다친 데가 없다' : `약값 ${formatMoney(fee)}`, disabled: full };
+      return { key: 'E', text: it.label, detail: full ? '다친 데가 없다' : fee > 0 ? `약값 ${formatMoney(fee)}` : '돈이 없으면 그냥 돌봐 준다', disabled: full };
     }
   }
 }
@@ -77,16 +86,11 @@ export function handleInteract(ctx: GameContext, it: Interactable): void {
     case 'hyeminseo': {
       const a = p.actor;
       if (a.hp >= a.hpMax) return;
-      const fee = ctx.data.economy.medical.hyeminseoFee;
-      if (p.money < fee) {
-        ctx.hud.notify(`약값 ${formatMoney(fee)}이 없다`, 'warn', 2.5);
-        ctx.audio.uiDeny();
-        return;
-      }
-      p.addMoney(-fee);
+      const fee = hyeminseoFee(ctx);
+      if (fee > 0) p.addMoney(-fee);
       a.hp = a.hpMax;
       ctx.audio.uiConfirm();
-      ctx.hud.notify('의원이 상처를 동여매 주었다', 'info', 2.5);
+      ctx.hud.notify(fee > 0 ? `의원이 상처를 동여매 주었다 (약값 ${formatMoney(fee)})` : '의원이 값도 받지 않고 상처를 동여매 주었다', 'info', 2.5);
       return;
     }
     case 'jumak':

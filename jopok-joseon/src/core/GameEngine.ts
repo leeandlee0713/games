@@ -52,6 +52,8 @@ const _fwd = new THREE.Vector3();
 
 /** 부팅·메인 루프·시스템 배선 */
 export class GameEngine {
+  /** 카메라가 너무 가까워 주인공을 숨긴 상태 */
+  private playerHiddenByCam = false;
   private ctx!: GameContext;
   private builder!: HanyangBuilder;
   private sky!: SkySystem;
@@ -411,6 +413,12 @@ export class GameEngine {
     const p = ctx.player;
     const lock = p.lockTarget && !p.lockTarget.dead ? p.lockTarget.chest.clone() : null;
     ctx.camera.update(dt, p.actor.pos, p.actor.height, p.aiming, lock, p.actor.crouching);
+    // 좁은 곳(옥사·골목·벽 앞)에서 카메라가 몸에 붙으면 주인공을 숨겨 화면을 가리지 않게 함
+    const near = ctx.camera.currentDist < (this.playerHiddenByCam ? 1.05 : 0.9);
+    if (near !== this.playerHiddenByCam && p.actor.rig && !p.actor.hidden) {
+      this.playerHiddenByCam = near;
+      p.actor.rig.setVisible(!near);
+    }
   }
 
   // ───────────────────────── HUD ─────────────────────────

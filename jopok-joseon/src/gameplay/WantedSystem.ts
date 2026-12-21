@@ -12,6 +12,8 @@ interface PendingReport {
   pos: THREE.Vector3;
   at: number;
   witnessId: number;
+  /** 열기 배율 (같은 피해자 연속 폭행 감쇠) */
+  heatScale?: number;
 }
 
 /**
@@ -27,6 +29,8 @@ export class WantedSystem {
   searchProgress = 0;
   crimes: Record<string, number> = {};
   private pending: PendingReport[] = [];
+  /** 피해자 id → 마지막 폭행 시각 */
+  private readonly recentAssault = new Map<number, number>();
   private seenThisFrame = false;
   private spawnT = 0;
   /** 은신 추적 */
@@ -101,6 +105,14 @@ export class WantedSystem {
     const ctx = this.ctx;
     const def = ctx.data.wanted.crimes[type];
     if (!def) return;
+    // 같은 사람을 연달아 때리는 것은 한 번의 폭행 — 10초 안의 재타격은 열기 1/4 (기절·살해는 별도 범죄라 그대로)
+    let heatScale = 1;
+    if (opts.victim && type.includes('assault')) {
+      const prev = this.recentAssault.get(opts.victim.id);
+      if (prev !== undefined && ctx.now - prev < 10) heatScale = 0.25;
+      this.recentAssault.set(opts.victim.id, ctx.now);
+      if (this.recentAssault.size > 64) for (const [k, t] of this.recentAssault) if (ctx.now - t > 10) this.recentAssault.delete(k);
+    }
     if (ctx.events.lawless(pos.x, pos.z) && !type.startsWith('murder')) return;
     const chaos = ctx.events.chaosAt(pos.x, pos.z);
     const w = ctx.data.wanted.witness;
@@ -130,7 +142,7 @@ export class WantedSystem {
     // 목격한 백성은 놀라 달아남
     ctx.npcs.panic(pos, type === 'gunfire' ? 60 : 18, witness.id);
     const delay = lawWitness ? w.reportDelay : 3.5 + rng.next() * 3;
-    this.pending.push({ type, pos: pos.clone(), at: ctx.now + delay, witnessId: witness.id });
+    this.pending.push({ type, pos: pos.clone(), at: ctx.now + delay, witnessId: witness.id, heatScale });
     if (lawWitness) ctx.npcs.alertLaw(lawWitness);
   }
 
@@ -151,7 +163,7 @@ export class WantedSystem {
     const wFaction = forced ? 'law' : witness!.faction;
     this.crimes[r.type] = (this.crimes[r.type] ?? 0) + 1;
     const maxHeat = ctx.data.wanted.maxHeat;
-    this.heat = Math.min(maxHeat, this.heat + def.heat);
+    this.heat = Math.min(maxHeat, this.heat + def.heat * (r.heatScale ?? 1));
     let lv = this.levelForHeat(this.heat);
     if (def.minLevel && lv < def.minLevel) {
       lv = def.minLevel;

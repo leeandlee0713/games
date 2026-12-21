@@ -78,6 +78,8 @@ export class PlayerController {
   private lmbDownT = -1;
   private heavyFired = false;
   lockTarget: Actor | null = null;
+  /** 이 시각까지 맨손 주먹 자세 유지 */
+  private guardUntil = -1;
   private traverse: Traverse | null = null;
   private hangNormal = new THREE.Vector3();
   private hangTop = 0;
@@ -1299,10 +1301,14 @@ export class PlayerController {
       else if (this.speedNow > 0.25) loco = 'walk';
     }
     const w = this.current;
+    // 맨손 주먹 자세는 싸움 중에만 (공격·피격·조준 고정·막기·수배 중) — 평소엔 팔을 내리고 다님
+    const now = this.ctx.now;
+    if (rig.isPlaying() || a.blocking || this.lockTarget || now - a.lastHitTime < 1 || this.ctx.wanted.level > 0) this.guardUntil = now + 6;
+    const relaxed = stanceOf(w) === 'fist' && now > this.guardUntil;
     const st: RigState = {
       locomotion: loco,
       speed: speedOverride ?? this.speedNow,
-      stance: stanceOf(w),
+      stance: relaxed ? 'none' : stanceOf(w),
       aiming: (this.aiming || this.drawing) && !!w.ranged,
       aimPitch: this.ctx.camera.pitch * -1,
       blocking: a.blocking,

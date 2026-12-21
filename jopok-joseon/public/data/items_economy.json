@@ -56,7 +56,7 @@
   "curfew": 20
  },
  "medical": {
-  "hyeminseoFee": 300,
+  "hyeminseoFee": 120,
   "feeRatioCap": 0.5
  },
  "ammoPrices": {

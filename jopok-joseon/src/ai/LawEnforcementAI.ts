@@ -235,8 +235,13 @@ export class LawEnforcementAI implements Brain {
       }
       case 'return': {
         const st = ctx.npcs.nearestStation(n.pos.x, n.pos.z);
-        if (!n.hasGoal && st) n.goTo(st.x, st.z, n.def2.walk);
-        if ((n.distToPlayer() > 70 && now > n.keepUntil) || now > this.returnUntil || n.arrived) ctx.npcs.despawnWhenUnseen(n);
+        // 추격 때의 목표(도착 표시)가 남아 있으면 제자리에 서 버리므로, 초소에서 먼 한 다시 길을 잡음
+        const atStation = !!st && Math.hypot(st.x - n.pos.x, st.z - n.pos.z) < 6;
+        if (st && !atStation && (!n.hasGoal || n.arrived) && this.repathT <= 0) {
+          n.goTo(st.x, st.z, n.def2.walk);
+          this.repathT = 2;
+        }
+        if ((n.distToPlayer() > 70 && now > n.keepUntil) || now > this.returnUntil || atStation) ctx.npcs.despawnWhenUnseen(n);
         break;
       }
       case 'down':
