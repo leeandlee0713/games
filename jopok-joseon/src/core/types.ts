@@ -152,7 +152,11 @@ export interface AssetManifestEntry {
   procedural: { builder: string; [k: string]: unknown };
   transform?: AssetTransformSpec;
   aiTags?: string[];
-  astraUpgrade: { glbUrl: string | null; animations?: Record<string, string>; scale?: number; fit?: 'none' | 'stretch' };
+  astraUpgrade: {
+    glbUrl: string | null; animations?: Record<string, string>; scale?: number; fit?: 'none' | 'stretch';
+    /** M5: LOD 단계 전환 거리(m). 생략 시 범주 기본값 (AstraGLBAssetProvider.DEFAULT_LOD_DISTANCES) */
+    lodDistances?: number[];
+  };
 }
 export interface AssetManifest {
   version: number; defaultProvider: 'procedural-lowpoly' | 'astra-glb-pbr';

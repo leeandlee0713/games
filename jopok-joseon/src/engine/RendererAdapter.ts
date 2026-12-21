@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 
 /**
- * 렌더러 추상화. 현재는 WebGL2(WebGLRenderer) 백엔드이며,
- * 게임 코드는 이 클래스만 거치므로 추후 WebGPURenderer 로 바꿀 때 이 파일만 교체하면 됩니다.
+ * 렌더러 추상화. 기본 빌드는 WebGL2(WebGLRenderer),
+ * `vite build --mode webgpu` 빌드는 WebGPURenderer (WebGPU 미지원 브라우저에서는 three 가 WebGL2 백엔드로 자동 전환).
+ * 게임 코드는 이 클래스만 거치며, 두 렌더러가 공통으로 가진 API(render·setSize·shadowMap·toneMapping·info)만 씁니다.
  */
-export type RenderBackendKind = 'webgl2' | 'webgpu';
+export type RenderBackendKind = 'webgl2' | 'webgpu' | 'webgpu-webgl2-fallback';
+
+export const WEBGPU_BUILD: boolean = typeof __JP_WEBGPU__ !== 'undefined' && __JP_WEBGPU__;
 
 export class RendererAdapter {
-  readonly kind: RenderBackendKind = 'webgl2';
+  kind: RenderBackendKind = 'webgl2';
+  /** WebGPU 빌드에서는 WebGPURenderer (같은 공통 API 로만 사용) */
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
@@ -19,7 +23,13 @@ export class RendererAdapter {
   pixelRatioCap = 1.5;
 
   constructor(readonly canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+    if (WEBGPU_BUILD) {
+      const Ctor = (THREE as unknown as Record<string, new (p: object) => THREE.WebGLRenderer>).WebGPURenderer;
+      this.renderer = new Ctor({ canvas, antialias: true, powerPreference: 'high-performance' });
+      this.kind = 'webgpu';
+    } else {
+      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+    }
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -52,6 +62,14 @@ export class RendererAdapter {
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
+  }
+
+  /** WebGPURenderer 는 장치 초기화가 비동기 — 첫 렌더 전에 한 번 기다림 (WebGL 은 즉시 끝남) */
+  async init(): Promise<void> {
+    if (!WEBGPU_BUILD) return;
+    const r = this.renderer as unknown as { init(): Promise<void>; backend?: { isWebGPUBackend?: boolean } };
+    await r.init();
+    this.kind = r.backend?.isWebGPUBackend ? 'webgpu' : 'webgpu-webgl2-fallback';
   }
 
   resize(): void {

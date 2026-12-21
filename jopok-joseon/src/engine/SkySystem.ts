@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WEBGPU_BUILD } from './RendererAdapter';
 import type { RendererAdapter } from './RendererAdapter';
 import type { TimeWeatherSystem } from '../core/TimeWeatherSystem';
 import { clamp, lerp, smoothstep } from '../core/MathUtil';
@@ -106,7 +107,14 @@ export class SkySystem {
         uCloud: { value: 0 },
       },
     });
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), this.mat);
+    if (WEBGPU_BUILD) {
+      // WebGPU 빌드: GLSL ShaderMaterial 대신 정점 색 그라데이션 하늘 (해·달·구름 그림은 생략)
+      const g = new THREE.SphereGeometry(800, 32, 16);
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3), 3));
+      this.sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false }));
+    } else {
+      this.sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), this.mat);
+    }
     this.sky.frustumCulled = false;
     this.sky.renderOrder = -10;
     r.scene.add(this.sky);
@@ -158,7 +166,27 @@ export class SkySystem {
   }
   private flashPeak = 1;
 
+  /** WebGPU 빌드: 셰이더와 같은 식(지평선→천정 pow 0.55, 땅 쪽 ×4)으로 정점 색을 칠함 */
+  private paintSky(): void {
+    const u = this.mat.uniforms;
+    const top = u.uTop.value as THREE.Color;
+    const hor = u.uHorizon.value as THREE.Color;
+    const gnd = u.uGround.value as THREE.Color;
+    const geo = this.sky.geometry;
+    const pos = geo.getAttribute('position');
+    const col = geo.getAttribute('color') as THREE.BufferAttribute;
+    const c = this.tmpC;
+    for (let i = 0; i < pos.count; i++) {
+      const h = pos.getY(i) / 800;
+      if (h > 0) c.copy(hor).lerp(top, Math.pow(Math.min(1, h), 0.55));
+      else c.copy(hor).lerp(gnd, Math.min(1, -h * 4));
+      col.setXYZ(i, c.r, c.g, c.b);
+    }
+    col.needsUpdate = true;
+  }
+
   update(dt: number, camPos: THREE.Vector3, focus: THREE.Vector3): void {
+    if (WEBGPU_BUILD) this.paintSky();
     this.t += dt;
     const tw = this.time;
     const h = tw.hour;

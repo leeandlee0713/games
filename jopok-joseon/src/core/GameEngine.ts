@@ -80,6 +80,7 @@ export class GameEngine {
     hud.setLoading(0.16, '물리 엔진을 깨우는 중');
     const physics = await PhysicsWorld.create();
     const renderer = new RendererAdapter(this.canvas);
+    await renderer.init();
     const bus = new EventBus();
     const assets = new AssetRegistry();
     assets.setRenderer(renderer.renderer);
@@ -713,7 +714,7 @@ export class GameEngine {
           bodies: ctx.physics.bodyCount,
           heat: Math.round(ctx.wanted.heat),
           pos: `${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`,
-          assetInfo: `${as.mode} · GLB ${as.glbLoaded}/${as.glbDeclared} · 대체 ${as.fallbacks}`,
+          assetInfo: `${as.mode} · GLB ${as.glbLoaded}/${as.glbDeclared} · 대체 ${as.fallbacks} · 렌더러 ${ctx.renderer.kind}`,
         };
       },
       hubList: () => ctx.region?.hubList() ?? [],

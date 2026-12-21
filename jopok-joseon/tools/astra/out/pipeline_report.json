@@ -1,0 +1,306 @@
+{
+ "generated": "2026-12-21T08:49:57.117Z",
+ "draco": true,
+ "report": [
+  {
+   "assetId": "bldg_choga",
+   "category": "building",
+   "rawKB": 120.9,
+   "outKB": 15.8,
+   "tris": [
+    1124,
+    451,
+    132
+   ],
+   "size": [
+    8.4,
+    4.626,
+    5.9
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "bldg_giwa",
+   "category": "building",
+   "rawKB": 160.5,
+   "outKB": 18.9,
+   "tris": [
+    1500,
+    609,
+    169
+   ],
+   "size": [
+    11.255,
+    6.36,
+    8.27
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "bldg_jeju_choga",
+   "category": "building",
+   "rawKB": 191.2,
+   "outKB": 19.6,
+   "tris": [
+    1790,
+    718,
+    213
+   ],
+   "size": [
+    8.04,
+    4.123,
+    5.04
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "bldg_jumak",
+   "category": "building",
+   "rawKB": 259.2,
+   "outKB": 30.2,
+   "tris": [
+    2416,
+    1009,
+    306
+   ],
+   "size": [
+    12.4,
+    6.6,
+    9.4
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "chr_player",
+   "category": "character",
+   "rawKB": 696.1,
+   "outKB": 174.4,
+   "tris": [
+    747
+   ],
+   "size": [
+    0.496,
+    1.735,
+    0.332
+   ],
+   "clips": 24,
+   "issues": []
+  },
+  {
+   "assetId": "npc_pojol",
+   "category": "character",
+   "rawKB": 721.8,
+   "outKB": 178.3,
+   "tris": [
+    893
+   ],
+   "size": [
+    0.496,
+    1.797,
+    0.43
+   ],
+   "clips": 24,
+   "issues": []
+  },
+  {
+   "assetId": "npc_sangmin_m",
+   "category": "character",
+   "rawKB": 693.1,
+   "outKB": 174.6,
+   "tris": [
+    730
+   ],
+   "size": [
+    0.496,
+    1.736,
+    0.38
+   ],
+   "clips": 24,
+   "issues": []
+  },
+  {
+   "assetId": "prop_dolhareubang",
+   "category": "prop",
+   "rawKB": 37.4,
+   "outKB": 4.2,
+   "tris": [
+    343,
+    0,
+    0
+   ],
+   "size": [
+    0.897,
+    1.636,
+    0.874
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "prop_haystack",
+   "category": "prop",
+   "rawKB": 10.1,
+   "outKB": 2.2,
+   "tris": [
+    84,
+    0,
+    0
+   ],
+   "size": [
+    2.02,
+    1.88,
+    2.02
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "prop_jangdok",
+   "category": "prop",
+   "rawKB": 63.1,
+   "outKB": 4.5,
+   "tris": [
+    586,
+    0,
+    0
+   ],
+   "size": [
+    2.4,
+    1.298,
+    1.6
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "prop_jangseung",
+   "category": "prop",
+   "rawKB": 43.3,
+   "outKB": 3.9,
+   "tris": [
+    398,
+    0,
+    0
+   ],
+   "size": [
+    2.594,
+    2.859,
+    0.828
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "prop_well",
+   "category": "prop",
+   "rawKB": 21.9,
+   "outKB": 2.5,
+   "tris": [
+    196,
+    0,
+    0
+   ],
+   "size": [
+    2.1,
+    1.9,
+    1.733
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "tree_pine",
+   "category": "prop",
+   "rawKB": 26,
+   "outKB": 3.3,
+   "tris": [
+    234,
+    0,
+    0
+   ],
+   "size": [
+    4.126,
+    8.503,
+    3.274
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "tree_willow",
+   "category": "prop",
+   "rawKB": 25.6,
+   "outKB": 4.4,
+   "tris": [
+    221,
+    0,
+    0
+   ],
+   "size": [
+    5.015,
+    5.76,
+    4.925
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "tree_zelkova",
+   "category": "prop",
+   "rawKB": 43.1,
+   "outKB": 5.9,
+   "tris": [
+    387,
+    0,
+    0
+   ],
+   "size": [
+    10.408,
+    9.408,
+    10.755
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "wall_basalt",
+   "category": "wall",
+   "rawKB": 191.2,
+   "outKB": 26.1,
+   "tris": [
+    1800,
+    720,
+    270
+   ],
+   "size": [
+    10.064,
+    1.506,
+    0.557
+   ],
+   "clips": 0,
+   "issues": []
+  },
+  {
+   "assetId": "wall_stone",
+   "category": "wall",
+   "rawKB": 21.5,
+   "outKB": 2.6,
+   "tris": [
+    192,
+    0,
+    0
+   ],
+   "size": [
+    10,
+    2.37,
+    0.9
+   ],
+   "clips": 0,
+   "issues": []
+  }
+ ]
+}

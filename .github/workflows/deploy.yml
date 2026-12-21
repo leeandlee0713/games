@@ -29,11 +29,14 @@ jobs:
         run: |
           npm ci
           npm run build
+          npm run build:webgpu
       - name: Assemble site
         run: |
           mkdir -p _site/jopok-joseon
           cp index.html _site/
           cp -r jopok-joseon/dist/. _site/jopok-joseon/
+          mkdir -p _site/jopok-joseon/webgpu
+          cp -r jopok-joseon/dist-webgpu/. _site/jopok-joseon/webgpu/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

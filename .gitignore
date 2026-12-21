@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-webgpu/
 _site/
 *.log
 .DS_Store

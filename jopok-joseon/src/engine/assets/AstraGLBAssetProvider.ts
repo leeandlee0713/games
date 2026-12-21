@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AssetManifest, AssetManifestEntry } from '../../core/types';
 import type { IAssetProvider } from './IAssetProvider';
@@ -11,8 +12,30 @@ import { enableSeasonShading, type Season } from './procedural/Materials';
 /** 계절 셰이더(눈·젖음)를 입힐 GLB 범주 — 인물·탈것·무기·효과는 제외 */
 const SEASON_CATEGORIES = new Set(['building', 'wall', 'prop']);
 
-const DRACO_PATH = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
-const BASIS_PATH = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/';
+/** 디코더는 배포본에 함께 실음 (public/libs — three 0.170 과 같은 판). 외부 CDN 의존 없음 */
+const LIB_BASE = `${import.meta.env.BASE_URL ?? './'}libs/`;
+const DRACO_PATH = `${LIB_BASE}draco/`;
+const BASIS_PATH = `${LIB_BASE}basis/`;
+
+/** LOD 전환 거리 기본값 (m) — 매니페스트 astraUpgrade.lodDistances 로 재정의 */
+export const DEFAULT_LOD_DISTANCES: Record<string, number[]> = {
+  building: [0, 70, 170],
+  wall: [0, 55, 140],
+  vehicle: [0, 40, 110],
+  prop: [0, 35, 90],
+};
+
+/** 로드된 GLB 한 개의 자원 사용량 */
+export interface GLBAssetInfo {
+  assetId: string;
+  url: string;
+  ms: number;
+  triangles: number[];
+  textures: number;
+  clips: number;
+  lod: boolean;
+  compression: string[];
+}
 
 /**
  * Astra GLB(PBR) 제공자. astraUpgrade.glbUrl 이 있는 에셋만 GLB 로 읽고,
@@ -36,6 +59,8 @@ export class AstraGLBAssetProvider implements IAssetProvider {
   /** 활엽수 GLB 의 잎 머티리얼 (겨울에 숨김) */
   private readonly foliageMats = new Set<THREE.Material>();
   private season: Season = 'summer';
+  /** 에셋별 로드 정보 (디버그 패널·검증용) */
+  readonly info = new Map<string, GLBAssetInfo>();
 
   constructor(fallback: ProceduralAssetProvider) {
     this.fallback = fallback;
@@ -88,12 +113,13 @@ export class AstraGLBAssetProvider implements IAssetProvider {
     if (running) return running;
     const url = this.entry(assetId)?.astraUpgrade.glbUrl;
     if (!url) return Promise.resolve(false);
+    const t0 = performance.now();
     const p = this.loader()
       .loadAsync(url)
       .then((g) => {
-        const scene = g.scene;
-        scene.name = assetId;
         const e = this.entry(assetId);
+        const scene = this.assembleLOD(g.scene, e);
+        scene.name = assetId;
         const seasonal = !!e && SEASON_CATEGORIES.has(String(e.category));
         const deciduous = assetId.startsWith('tree_') && assetId !== 'tree_pine';
         scene.traverse((o) => {
@@ -115,6 +141,7 @@ export class AstraGLBAssetProvider implements IAssetProvider {
           }
         });
         scene.userData = { ...scene.userData, assetId, source: 'glb' };
+        this.info.set(assetId, this.describe(assetId, url, scene, g, performance.now() - t0));
         this.scenes.set(assetId, scene);
         this.anims.set(assetId, g.animations ?? []);
         return true;
@@ -173,12 +200,71 @@ export class AstraGLBAssetProvider implements IAssetProvider {
     for (const m of this.foliageMats) m.visible = season !== 'winter';
   }
 
+  /**
+   * 노드 이름 규약 'LOD0', 'LOD1', 'LOD2' … 가 형제로 있으면 THREE.LOD 로 조립.
+   * (tools/astra/pipeline.mjs 가 이 구조로 내보냄. 직접 만든 GLB 도 같은 이름이면 그대로 동작)
+   */
+  private assembleLOD(scene: THREE.Group, e: AssetManifestEntry | undefined): THREE.Group {
+    const groups: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if (o.children.some((c) => /^LOD0$/i.test(c.name))) groups.push(o);
+    });
+    for (const parent of groups) {
+      const levels = parent.children
+        .filter((c) => /^LOD\d+$/i.test(c.name))
+        .sort((a, b) => Number(a.name.slice(3)) - Number(b.name.slice(3)));
+      if (levels.length < 2) continue;
+      const cat = String(e?.category ?? 'prop');
+      const dist = (e?.astraUpgrade as { lodDistances?: number[] } | undefined)?.lodDistances ?? DEFAULT_LOD_DISTANCES[cat] ?? DEFAULT_LOD_DISTANCES.prop;
+      const lod = new THREE.LOD();
+      lod.name = 'astra_lod';
+      levels.forEach((lv, i) => {
+        parent.remove(lv);
+        // 낮은 단계는 그림자를 받기만 (그림자 맵 비용 절감)
+        if (i > 0) lv.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = i < 2; });
+        lod.addLevel(lv, dist[i] ?? (dist[dist.length - 1] ?? 60) * (i + 1), 4);
+      });
+      parent.add(lod);
+    }
+    return scene;
+  }
+
+  private describe(assetId: string, url: string, scene: THREE.Object3D, g: { parser: { json: { extensionsUsed?: string[] } }; animations: THREE.AnimationClip[] }, ms: number): GLBAssetInfo {
+    const tris: number[] = [];
+    const texs = new Set<THREE.Texture>();
+    const countTris = (root: THREE.Object3D): number => {
+      let t = 0;
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const geo = m.geometry;
+        t += (geo.index ? geo.index.count : geo.getAttribute('position').count) / 3;
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        for (const mat of mats) for (const v of Object.values(mat)) if (v instanceof THREE.Texture) texs.add(v);
+      });
+      return Math.round(t);
+    };
+    let lod = false;
+    scene.traverse((o) => {
+      if ((o as THREE.LOD).isLOD && !lod) {
+        lod = true;
+        for (const l of (o as THREE.LOD).levels) tris.push(countTris(l.object));
+      }
+    });
+    if (!lod) tris.push(countTris(scene));
+    return {
+      assetId, url, ms: Math.round(ms), triangles: tris, textures: texs.size, clips: g.animations?.length ?? 0, lod,
+      compression: (g.parser.json.extensionsUsed ?? []).filter((x) => /draco|meshopt|basisu|quantization|webp/i.test(x)),
+    };
+  }
+
   private loader(): GLTFLoader {
     if (!this.gltf) {
       this.gltf = new GLTFLoader();
       this.draco = new DRACOLoader();
       this.draco.setDecoderPath(DRACO_PATH);
       this.gltf.setDRACOLoader(this.draco);
+      this.gltf.setMeshoptDecoder(MeshoptDecoder);
       this.attachKTX2(this.gltf);
     }
     return this.gltf;
@@ -208,6 +294,7 @@ export class AstraGLBAssetProvider implements IAssetProvider {
     }
     this.scenes.clear();
     this.anims.clear();
+    this.info.clear();
     this.failed.clear();
     this.draco?.dispose();
     this.ktx2?.dispose();
