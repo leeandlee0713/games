@@ -215,6 +215,31 @@ export class EconomySystem {
     };
   }
 
+  /** 가까운 상점 자료 (실내 가게용) */
+  shopNear(x: number, z: number, maxD: number): ShopDefData | null {
+    let best: ShopDefData | null = null;
+    let bd = maxD;
+    for (const s of this.ctx.data.economy.shops) {
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d < bd) {
+        bd = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  /** 실내 가게 계산대: 문 연 시간·수배 확인 후 상점 창 */
+  openShopFor(s: ShopDefData): void {
+    const refuse = s.type !== 'fence' && this.ctx.wanted.level > 0;
+    if (!this.shopOpen(s) || refuse) {
+      this.ctx.audio.uiDeny();
+      this.ctx.hud.notify(refuse ? '수배 중에는 상대해 주지 않는다' : `문 닫음 · ${s.open[0]}시~${s.open[1]}시`, 'warn', 2);
+      return;
+    }
+    void this.openShop(s);
+  }
+
   private async openShop(s: ShopDefData): Promise<void> {
     const ctx = this.ctx;
     const p = ctx.player;

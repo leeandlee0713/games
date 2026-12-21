@@ -99,7 +99,7 @@ export function handleInteract(ctx: GameContext, it: Interactable): void {
   }
 }
 
-async function openJumak(ctx: GameContext, it: Interactable): Promise<void> {
+export async function openJumak(ctx: GameContext, it: Interactable): Promise<void> {
   const p = ctx.player;
   if (ctx.wanted.level > 0) {
     ctx.hud.notify('주모: "포졸들이 쫓는 사람은 못 받소!"', 'warn', 2.5);

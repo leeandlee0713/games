@@ -49,6 +49,8 @@ void main() {
 export class SkySystem {
   /** M4: 한양 밖에서는 안개를 옅게, 하늘 구를 크게 */
   fogScale = 1;
+  /** 실내에 있으면 비·눈을 그리지 않음 */
+  indoor = false;
   skyScale = 1;
   private sky: THREE.Mesh;
   private mat: THREE.ShaderMaterial;
@@ -269,8 +271,8 @@ export class SkySystem {
 
     setNightGlow(night);
 
-    this.updateRain(dt, camPos, storm);
-    this.updateSnow(dt, camPos, snowAmt);
+    this.updateRain(dt, camPos, this.indoor ? 0 : storm);
+    this.updateSnow(dt, camPos, this.indoor ? 0 : snowAmt);
   }
 
   private updateLightning(dt: number, storm: number): void {
@@ -292,7 +294,7 @@ export class SkySystem {
 
   private updateRain(dt: number, camPos: THREE.Vector3, storm: number): void {
     const tw = this.time;
-    const rainAmt = tw.rain01;
+    const rainAmt = this.indoor ? 0 : tw.rain01;
     this.rain.visible = rainAmt > 0.05;
     if (!this.rain.visible) {
       this.rain.count = 0;

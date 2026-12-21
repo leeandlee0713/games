@@ -143,7 +143,7 @@ export class HanyangBuilder {
     z: number,
     yaw: number,
     params: AssetParams = {},
-    opts: { y?: number; collide?: boolean; nav?: boolean; homes?: boolean } = {},
+    opts: { y?: number; collide?: boolean; nav?: boolean; homes?: boolean; interior?: boolean } = {},
   ): AssetUserData {
     const obj = this.assets.create(assetId, params);
     const ud = obj.userData as AssetUserData;
@@ -154,11 +154,11 @@ export class HanyangBuilder {
     this.batcher.add(obj);
     this.placements.push({ assetId, x, y, z, yaw, params });
     if (opts.collide !== false) this.addColliders(ud, obj.position, yaw, opts.nav !== false);
-    if (opts.homes !== false) {
+    if (opts.homes !== false || opts.interior) {
       for (const d of ud.doors ?? []) {
         if (d.kind === 'gate') continue;
         const [wx, wz] = localToWorld(d.x, d.z, x, z, yaw);
-        this.world.doors.push({ x: wx, z: wz, yaw: yaw + d.yaw });
+        (opts.homes !== false ? this.world.doors : this.world.extraDoors).push({ x: wx, z: wz, yaw: yaw + d.yaw, asset: assetId, kind: d.kind });
       }
     }
     for (const l of ud.lights ?? []) {
@@ -572,13 +572,13 @@ export class HanyangBuilder {
           const [sx, sz] = this.toWorld(0, hd - 2, c);
           this.place('bldg_samun', sx, sz, l.rot, { w: 12, d: 4, plaque: '좌포도청' }, { homes: false });
           const [gx, gz] = this.toWorld(0, -hd + 11, c);
-          this.place('bldg_gwana', gx, gz, l.rot, { w: 20, d: 10 }, { homes: false });
+          this.place('bldg_gwana', gx, gz, l.rot, { w: 20, d: 10 }, { homes: false, interior: true });
           const [ox, oz] = this.toWorld(hw - 10, -hd + 8, c);
           this.place('bldg_oksa', ox, oz, l.rot, { w: 11, d: 6 }, { homes: false });
           this.world.oksa = { x: ox, z: oz, rot: l.rot, y: this.world.surfaceY(ox, oz, 30) };
           for (const s of [-1, 1]) {
             const [bx, bz] = this.toWorld(s * (hw - 6), 4, c);
-            this.place('bldg_giwa', bx, bz, l.rot - s * (Math.PI / 2), { w: 14, d: 6, seed: 77 + s }, { homes: false });
+            this.place('bldg_giwa', bx, bz, l.rot - s * (Math.PI / 2), { w: 14, d: 6, seed: 77 + s }, { homes: false, interior: true });
           }
           // 병기 걸이 (실제 줍기 지점은 pickups)
           const pk = this.map.pickups.filter((p) => p.crime === 'gwana_theft');

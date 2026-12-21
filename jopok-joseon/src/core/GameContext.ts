@@ -28,6 +28,7 @@ import type { IHud } from '../ui/HudTypes';
 /** 모든 시스템이 공유하는 참조 묶음 (GameEngine 이 채움) */
 import type { DisguiseSystem } from '../gameplay/DisguiseSystem';
 import type { EconomySystem } from '../gameplay/EconomySystem';
+import type { InteriorSystem } from '../gameplay/InteriorSystem';
 import type { PrisonSystem } from '../gameplay/PrisonSystem';
 import type { MarketSpawner } from '../world/MarketSpawner';
 import type { VehicleSystem } from '../gameplay/VehicleSystem';
@@ -59,6 +60,7 @@ export interface GameContext {
   disguise: DisguiseSystem;
   economy: EconomySystem;
   prison: PrisonSystem;
+  interiors: InteriorSystem;
   market: MarketSpawner;
   vehicles: VehicleSystem;
   // M3

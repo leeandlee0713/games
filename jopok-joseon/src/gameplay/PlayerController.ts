@@ -1346,8 +1346,9 @@ export class PlayerController {
 
   serialize(): { pos: [number, number, number]; yaw: number; hp: number; money: number; weapons: string[]; slotSel: Record<number, string>; ammo: Record<string, number>; activeSlot: number } {
     const p = this.actor.pos;
+    const out = this.ctx.interiors?.outsidePos();
     return {
-      pos: [p.x, p.y, p.z],
+      pos: out ?? [p.x, p.y, p.z],
       yaw: this.actor.yaw,
       hp: this.actor.hp,
       money: this.money,

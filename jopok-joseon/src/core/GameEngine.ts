@@ -35,6 +35,7 @@ import { DynamicEventSystem } from '../gameplay/DynamicEventSystem';
 import { SeasonSystem } from '../world/SeasonSystem';
 import { EconomySystem } from '../gameplay/EconomySystem';
 import { PrisonSystem } from '../gameplay/PrisonSystem';
+import { InteriorSystem } from '../gameplay/InteriorSystem';
 import { VehicleSystem, type VehicleKind } from '../gameplay/VehicleSystem';
 import { MarketSpawner } from '../world/MarketSpawner';
 import { HUDManager } from '../ui/HUDManager';
@@ -128,6 +129,7 @@ export class GameEngine {
     ctx.disguise = new DisguiseSystem(ctx);
     ctx.economy = new EconomySystem(ctx);
     ctx.prison = new PrisonSystem(ctx);
+    ctx.interiors = new InteriorSystem(ctx);
     ctx.market = new MarketSpawner(ctx);
     ctx.vehicles = new VehicleSystem(ctx);
     ctx.factions = new FactionSystem(ctx);
@@ -147,6 +149,7 @@ export class GameEngine {
     ctx.disguise.init();
     ctx.economy.init();
     ctx.prison.init();
+    ctx.interiors.init();
     ctx.market.init();
     ctx.vehicles.init();
     ctx.seasons.init();
@@ -339,6 +342,7 @@ export class GameEngine {
     ctx.disguise.update(dt);
     ctx.economy.update(dt);
     ctx.prison.update(dt);
+    ctx.interiors.update(dt);
     ctx.market.update(dt);
     ctx.seasons.update(dt);
     ctx.factions.update(dt);
@@ -360,6 +364,7 @@ export class GameEngine {
       }
       ctx.region.chunks.tick(ctx.now);
     }
+    this.sky.indoor = ctx.interiors.inside;
     this.sky.update(dt, cam.position, ctx.player.actor.pos);
     ctx.terrain.update(dt, cam.position.x, cam.position.z);
     // 소리
