@@ -4,6 +4,7 @@ import type { RendererAdapter } from './RendererAdapter';
 import type { TimeWeatherSystem } from '../core/TimeWeatherSystem';
 import { clamp, lerp, smoothstep } from '../core/MathUtil';
 import { setNightGlow, setSeasonState } from './assets/procedural/Materials';
+import { ATMO, SKY_GLSL } from './Atmosphere';
 
 const skyVert = /* glsl */ `
 varying vec3 vDir;
@@ -14,56 +15,97 @@ void main() {
 }`;
 
 const skyFrag = /* glsl */ `
-uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGround;
 uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunSize;
-uniform vec3 uMoonDir; uniform float uNight; uniform float uTime; uniform float uCloud;
-uniform vec3 uGlowA; uniform vec3 uGlowB; uniform vec3 uBelt; uniform float uDusk;
+uniform vec3 uMoonDir; uniform float uNight; uniform float uTime; uniform float uCloud; uniform float uFlash;
 varying vec3 vDir;
-float hash(vec3 p){ p = fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-float noise(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f);
-  float a=hash(vec3(i,0.)), b=hash(vec3(i+vec2(1,0),0.)), c=hash(vec3(i+vec2(0,1),0.)), d=hash(vec3(i+vec2(1,1),0.));
-  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
+${SKY_GLSL}
+float hash2(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec2 grad2(vec2 p) {
+  // 정수 해시: 칸 경계에서 값이 어긋나 금이 가는 일이 없음
+  uvec2 q = uvec2(ivec2(floor(p + 0.5)) + 32768) * uvec2(1597334673u, 3812015801u);
+  uint n = (q.x ^ q.y) * 1597334673u;
+  n ^= n >> 15; n *= 2246822519u; n ^= n >> 13;
+  float a = float(n >> 8) * (6.2831853 / 16777216.0);
+  return vec2(cos(a), sin(a));
+}
+float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec2 p) {
+  // 기울기 잡음: 격자 모양이 드러나지 않음
+  vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float a = dot(grad2(i), f), b = dot(grad2(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
+  float c = dot(grad2(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0)), d = dot(grad2(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
+  return clamp(mix(mix(a, b, u.x), mix(c, d, u.x), u.y) * 0.85 + 0.5, 0.0, 1.0);
+}
+const mat2 RT = mat2(0.8, 0.6, -0.6, 0.8);
+float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * noise(p); p = RT * p * 2.03 + 11.7; a *= 0.5; } return s; }
+float fbm3(vec2 p) { float a = 0.55, s = 0.0; for (int i = 0; i < 3; i++) { s += a * noise(p); p = RT * p * 2.03 + 11.7; a *= 0.5; } return s; }
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
-  vec3 col = h > 0.0 ? mix(uHorizon, uTop, pow(clamp(h,0.0,1.0), 0.55)) : mix(uHorizon, uGround, clamp(-h*4.0,0.0,1.0));
-  // 노을·아침놀: 해 쪽 지평선은 붉고 위로 갈수록 금빛, 반대쪽은 분홍 띠와 푸른 지구 그림자
-  vec3 sunH = normalize(vec3(uSunDir.x, 0.0, uSunDir.z) + vec3(1e-4));
-  vec3 dH = normalize(vec3(d.x, 0.0, d.z) + vec3(1e-4));
-  float toward = dot(dH, sunH) * 0.5 + 0.5;
-  float hh = clamp(h, 0.0, 1.0);
-  if (uDusk > 0.001 && h > -0.08) {
-    float low = exp(-hh * 9.0);
-    vec3 glow = mix(uGlowB, uGlowA, low);
-    float w = uDusk * pow(toward, 1.5) * exp(-hh * 2.0);
-    col = mix(col, glow, clamp(w * 1.7, 0.0, 1.0));
-    float anti = pow(1.0 - toward, 1.6);
-    float belt = uDusk * anti * exp(-pow((hh - 0.1) / 0.075, 2.0));
-    col = mix(col, uBelt, belt * 0.6);
-    col *= 1.0 - uDusk * anti * exp(-hh * 22.0) * 0.4;
-    // 해 쪽 높은 하늘의 보랏빛
-    col = mix(col, vec3(0.42, 0.3, 0.5), uDusk * pow(toward, 0.8) * smoothstep(0.18, 0.55, hh) * 0.28);
-  }
-  float sd = max(dot(d, uSunDir), 0.0);
-  col += uSunColor * (pow(sd, 900.0/uSunSize) * 6.0 + pow(sd, 12.0) * 0.35 + pow(sd, 3.0) * 0.55 * uDusk);
+  vec3 col = jpSky(d);
+  float mu = max(dot(d, uSunDir), 0.0);
+  float dusk = uSkK.x;
+  vec3 add = vec3(0.0);
+  // 해: 가장자리로 갈수록 붉게 가라앉는 둥근 해 (HDR 이라 후처리에서 눈부시게 번짐)
+  float sr = 0.0105 * uSunSize;
+  float sa = acos(clamp(mu, 0.0, 1.0)) / sr;
+  float disc = 1.0 - smoothstep(0.92, 1.0, sa);
+  add += uSunColor * disc * mix(1.0, 0.55, sa * sa) * 34.0 * smoothstep(-0.05, 0.02, h);
+  // 달: 달바다 무늬와 달무리
   float md = max(dot(d, uMoonDir), 0.0);
-  col += vec3(0.85,0.88,0.95) * (smoothstep(0.9993, 0.9996, md) * 1.2 + pow(md, 40.0)*0.08) * uNight;
-  if (h > 0.0) {
-    vec3 sp = floor(d * 420.0);
-    float s = hash(sp);
-    float tw = 0.6 + 0.4*sin(uTime*2.0 + s*40.0);
-    col += vec3(step(0.9975, s) * tw * uNight * uNight * smoothstep(0.0, 0.25, h));
-    vec2 cp = d.xz / (h + 0.15) * 1.6 + vec2(uTime*0.004, uTime*0.002);
-    float c = noise(cp*2.0)*0.6 + noise(cp*5.0)*0.3 + noise(cp*11.0)*0.1;
-    c = smoothstep(0.55 - uCloud*0.35, 0.95, c) * smoothstep(0.0, 0.2, h);
-    vec3 cloudCol = mix(vec3(1.0,0.98,0.94), vec3(0.16,0.17,0.2), uNight) * mix(1.0, 0.62, uCloud);
-    // 노을빛 구름: 해 쪽은 불타는 주황·금빛 테, 반대쪽은 분홍·보라
-    vec3 duskCloud = mix(vec3(0.62, 0.4, 0.55), mix(uGlowA, vec3(1.0, 0.82, 0.55), 0.35), pow(toward, 1.4));
-    duskCloud *= 0.75 + 0.9 * pow(sd, 6.0);
-    cloudCol = mix(cloudCol, duskCloud, uDusk * (1.0 - uCloud * 0.55));
-    col = mix(col, cloudCol, c * 0.85);
+  float ma = acos(clamp(md, 0.0, 1.0)) / 0.017;
+  if (ma < 1.2) {
+    vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), uMoonDir));
+    vec3 my = cross(uMoonDir, mx);
+    vec2 mp = vec2(dot(d, mx), dot(d, my)) / 0.017;
+    float sea = smoothstep(0.42, 0.7, fbm3(mp * 1.6 + 4.0));
+    float shade = sqrt(max(0.0, 1.0 - min(ma * ma, 1.0))) * 0.35 + 0.65;
+    add += vec3(1.0, 0.96, 0.86) * (1.0 - smoothstep(0.94, 1.02, ma)) * shade * mix(2.6, 1.5, sea) * uNight;
   }
-  gl_FragColor = vec4(col, 1.0);
+  add += vec3(0.5, 0.6, 0.85) * (pow(md, 220.0) * 0.28 + pow(md, 24.0) * 0.05) * uNight;
+  if (h > 0.0) {
+    // 별과 은하수
+    float nn = uNight * uNight * smoothstep(0.0, 0.28, h);
+    if (nn > 0.01) {
+      vec3 g = d * 190.0;
+      vec3 id = floor(g);
+      float s = hash3(id);
+      if (s > 0.985) {
+        vec3 c = id + 0.5 + (vec3(hash3(id + 3.1), hash3(id + 7.7), hash3(id + 5.3)) - 0.5) * 0.5;
+        float r = length(g - c);
+        float mag = pow((s - 0.985) / 0.015, 6.0) * 2.6 + 0.35;
+        float tw = 0.75 + 0.25 * sin(uTime * (1.5 + s * 3.0) + s * 900.0);
+        add += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.86, 0.7), hash3(id + 9.0)) * exp(-r * r * 22.0) * mag * tw * nn;
+      }
+      float band = exp(-pow(dot(d, normalize(vec3(0.55, 0.35, -0.75))) / 0.2, 2.0));
+      float mw = fbm(vec2(atan(d.x, d.z) * 3.0, d.y * 5.0));
+      add += vec3(0.1, 0.12, 0.19) * band * smoothstep(0.3, 0.8, mw) * nn * 0.75;
+    }
+    // 뭉게구름: 해 쪽을 한 번 더 더듬어 볕 든 면과 그늘진 배를 나눔
+    float fadeH = smoothstep(0.015, 0.16, h);
+    vec2 cp = d.xz / (h + 0.13) * 0.85 + vec2(uTime * 0.0042, uTime * 0.0021);
+    float base = fbm(cp * 1.5);
+    float lo = mix(0.53, 0.2, uCloud), hi = mix(0.78, 0.62, uCloud);
+    float dens = smoothstep(lo, hi, base) * fadeH;
+    vec2 toS = normalize(uSunDir.xz / max(uSunDir.y + 0.35, 0.2) - d.xz / (h + 0.13) + 1e-3);
+    float shadowD = smoothstep(lo, hi + 0.1, fbm3(cp * 1.5 + toS * 0.16) * 1.04);
+    float lit = exp(-shadowD * 1.7) * mix(1.0, 0.45, dens * 0.6);
+    vec3 sunC = mix(uSunColor * 1.25, mix(uSkGlowA, uSkGlowB, 0.55) * 1.5, dusk);
+    vec3 shC = mix(uSkTop * 0.5 + uSkHor * 0.42, uSkBelt * 0.36 + uSkTop * 0.25, dusk);
+    vec3 cc = shC + sunC * lit * 0.95;
+    cc += sunC * pow(mu, 9.0) * (1.0 - dens) * 1.5;
+    cc = mix(cc, vec3(0.055, 0.065, 0.095) + vec3(0.12, 0.14, 0.19) * pow(md, 6.0), uNight);
+    cc = mix(cc, vec3(dot(cc, vec3(0.333))) * mix(0.82, 0.62, uCloud), uCloud * 0.75);
+    cc += vec3(0.8, 0.85, 1.0) * uFlash * dens * 1.4;
+    // 높은 새털구름
+    vec2 hp = d.xz / (h + 0.3) * vec2(1.1, 3.4) + vec2(uTime * 0.0016, 0.0);
+    float ci = smoothstep(0.52, 0.9, fbm(RT * hp * 1.7)) * smoothstep(0.05, 0.3, h) * (1.0 - uCloud) * 0.55;
+    vec3 ciC = mix(uSkHor * 1.15 + uSunColor * 0.2, mix(uSkGlowB, uSkGlowA, 0.35) * 1.2, dusk);
+    ciC = mix(ciC, vec3(0.05, 0.06, 0.09), uNight);
+    col = mix(col + add * (1.0 - ci * 0.6), ciC, ci * (1.0 - disc));
+    col = mix(col, cc, dens * 0.94);
+  } else col += add;
+  gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -79,7 +121,7 @@ export class SkySystem {
   readonly sunDir = new THREE.Vector3(0.3, 0.8, 0.2);
   private rain: THREE.InstancedMesh;
   private rainData: Float32Array;
-  private readonly rainCount = 2600;
+  private readonly rainCount = 4200;
   private snow: THREE.InstancedMesh;
   /** 눈송이: [dx, y, dz, phase] (카메라 기준 상자 안에서 감김) */
   private snowData: Float32Array;
@@ -120,9 +162,10 @@ export class SkySystem {
       depthWrite: false,
       fog: false,
       uniforms: {
-        uTop: { value: new THREE.Color() },
-        uHorizon: { value: new THREE.Color() },
-        uGround: { value: new THREE.Color(0x5a5248) },
+        // 하늘 바탕색은 안개·물과 같은 유니폼을 씀
+        uTop: ATMO.uSkTop,
+        uHorizon: ATMO.uSkHor,
+        uGround: ATMO.uSkGnd,
         uSunDir: { value: this.sunDir },
         uSunColor: { value: new THREE.Color(1, 0.9, 0.7) },
         uSunSize: { value: 1 },
@@ -130,9 +173,10 @@ export class SkySystem {
         uNight: { value: 0 },
         uTime: { value: 0 },
         uCloud: { value: 0 },
-        uGlowA: { value: new THREE.Color(1, 0.36, 0.12) },
-        uGlowB: { value: new THREE.Color(1, 0.7, 0.4) },
-        uBelt: { value: new THREE.Color(0.86, 0.55, 0.62) },
+        uFlash: { value: 0 },
+        uGlowA: ATMO.uSkGlowA,
+        uGlowB: ATMO.uSkGlowB,
+        uBelt: ATMO.uSkBelt,
         uDusk: { value: 0 },
       },
     });
@@ -142,14 +186,14 @@ export class SkySystem {
       g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3), 3));
       this.sky = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthWrite: false, fog: false }));
     } else {
-      this.sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), this.mat);
+      this.sky = new THREE.Mesh(new THREE.SphereGeometry(800, 48, 24), this.mat);
     }
     this.sky.frustumCulled = false;
     this.sky.renderOrder = -10;
     r.scene.add(this.sky);
     r.scene.background = null;
 
-    const rg = new THREE.BoxGeometry(0.012, 0.9, 0.012);
+    const rg = new THREE.BoxGeometry(0.007, 0.75, 0.007);
     const rm = new THREE.MeshBasicMaterial({ color: 0xaab8c4, transparent: true, opacity: 0.38, depthWrite: false, fog: true });
     this.rain = new THREE.InstancedMesh(rg, rm, this.rainCount);
     this.rain.frustumCulled = false;
@@ -265,25 +309,26 @@ export class SkySystem {
     const deep = smoothstep(-0.28, 0.02, elev); // 해가 깊이 잠길수록 핏빛·어둡게
     u.uDusk.value = glowK;
     if (morning) {
-      (u.uGlowA.value as THREE.Color).setRGB(lerp(0.55, 1.0, deep), lerp(0.18, 0.4, deep), lerp(0.2, 0.22, deep));
-      (u.uGlowB.value as THREE.Color).setRGB(lerp(0.5, 1.0, deep), lerp(0.34, 0.74, deep), lerp(0.4, 0.5, deep));
-      (u.uBelt.value as THREE.Color).setRGB(lerp(0.32, 0.8, deep), lerp(0.28, 0.64, deep), lerp(0.45, 0.8, deep));
+      (u.uGlowA.value as THREE.Color).setRGB(lerp(0.5, 0.95, deep), lerp(0.16, 0.33, deep), lerp(0.18, 0.16, deep));
+      (u.uGlowB.value as THREE.Color).setRGB(lerp(0.44, 0.92, deep), lerp(0.28, 0.6, deep), lerp(0.34, 0.36, deep));
+      (u.uBelt.value as THREE.Color).setRGB(lerp(0.28, 0.62, deep), lerp(0.24, 0.46, deep), lerp(0.4, 0.62, deep));
     } else {
-      (u.uGlowA.value as THREE.Color).setRGB(lerp(0.5, 1.0, deep), lerp(0.08, 0.26, deep), lerp(0.06, 0.05, deep));
-      (u.uGlowB.value as THREE.Color).setRGB(lerp(0.55, 1.0, deep), lerp(0.24, 0.58, deep), lerp(0.22, 0.24, deep));
-      (u.uBelt.value as THREE.Color).setRGB(lerp(0.34, 0.9, deep), lerp(0.24, 0.52, deep), lerp(0.4, 0.62, deep));
+      (u.uGlowA.value as THREE.Color).setRGB(lerp(0.42, 0.95, deep), lerp(0.06, 0.2, deep), lerp(0.05, 0.03, deep));
+      (u.uGlowB.value as THREE.Color).setRGB(lerp(0.45, 0.92, deep), lerp(0.18, 0.42, deep), lerp(0.18, 0.13, deep));
+      (u.uBelt.value as THREE.Color).setRGB(lerp(0.28, 0.62, deep), lerp(0.19, 0.33, deep), lerp(0.34, 0.46, deep));
     }
-    u.uSunSize.value = 1 + glowK * 1.8;
+    u.uSunSize.value = 1 + glowK * 1.1;
+    u.uFlash.value = flash;
     (u.uTop.value as THREE.Color)
-      .setRGB(lerp(0.28, 0.02, night), lerp(0.48, 0.03, night), lerp(0.78, 0.07, night))
+      .setRGB(lerp(0.12, 0.008, night), lerp(0.3, 0.014, night), lerp(0.7, 0.04, night))
       .lerp(this.tmpC.setRGB(0.42, 0.45, 0.5), cloud * (1 - night))
       .lerp(this.tmpC.setRGB(0.66, 0.69, 0.74), snowAmt * (1 - night) * 0.5)
       .lerp(this.tmpC.setRGB(0.17, 0.19, 0.22), storm * (1 - night) * 0.75)
       .lerp(this.tmpC.setRGB(0.75, 0.78, 0.95), flash * 0.8)
       .lerp(this.tmpC.setRGB(0.12, 0.14, 0.32), glowK * 0.45 * (1 - night * 0.5));
     (u.uHorizon.value as THREE.Color)
-      .setRGB(lerp(0.78, 0.06, night), lerp(0.8, 0.07, night), lerp(0.82, 0.11, night))
-      .lerp(this.tmpC.setRGB(0.95, 0.55, 0.32), dusk * 0.75 * (1 - storm))
+      .setRGB(lerp(0.66, 0.028, night), lerp(0.78, 0.038, night), lerp(0.92, 0.075, night))
+      .lerp(this.tmpC.setRGB(0.74, 0.38, 0.22), dusk * 0.75 * (1 - storm))
       .lerp(this.tmpC.setRGB(0.62, 0.64, 0.66), cloud * (1 - night) * 0.8)
       .lerp(this.tmpC.setRGB(0.86, 0.88, 0.91), snowAmt * (1 - night) * 0.6)
       .lerp(this.tmpC.setRGB(0.3, 0.33, 0.36), storm * (1 - night) * 0.7)
@@ -295,22 +340,32 @@ export class SkySystem {
     this.sky.position.copy(camPos);
     this.sky.scale.setScalar(this.skyScale);
 
+    // 대기: 안개·먼 산·물이 함께 쓰는 값
+    ATMO.uSkSun.value.copy(this.sunDir);
+    (ATMO.uSkGnd.value as THREE.Color).setRGB(lerp(0.36, 0.015, night), lerp(0.35, 0.018, night), lerp(0.33, 0.028, night)).lerp(this.tmpC.setRGB(0.5, 0.3, 0.22), glowK * 0.4);
+    ATMO.uSkMie.value.copy(u.uSunColor.value as THREE.Color);
+    const clear = (1 - cloud) * (1 - storm);
+    ATMO.uSkK.value.set(glowK, (0.34 + glowK * 0.3) * clear * smoothstep(-0.12, 0.02, elev), 1 - Math.max(cloud * 0.8, night * 0.5), night);
+    ATMO.uJpTime.value.set(this.t, clamp(tw.wind, 0, 3), storm, 0);
+
     // 조명
     const sunUp = smoothstep(-0.05, 0.25, elev);
     const sun = this.r.sun;
-    sun.color.setRGB(1, lerp(0.94, 0.62, dusk), lerp(0.84, 0.42, dusk));
+    sun.color.setRGB(1, lerp(0.93, 0.5, dusk), lerp(0.79, 0.2, dusk));
     // 겨울: 낮은 해의 차고 흰 빛
     sun.color.lerp(this.tmpC.setRGB(0.92, 0.95, 1.0), winter * 0.6 * (1 - dusk));
-    sun.intensity = 2.6 * sunUp * (1 - cloud * 0.65) * (1 - storm * 0.45);
+    sun.intensity = (WEBGPU_BUILD ? 2.6 : lerp(4.3, 3.9, dusk)) * sunUp * (1 - cloud * 0.86) * (1 - storm * 0.45);
     const lightDir = elev > -0.02 ? this.sunDir : moonDir;
     if (elev <= -0.02) {
       sun.color.setRGB(0.55, 0.62, 0.85);
-      sun.intensity = 0.32 * (1 - cloud * 0.7) * (1 + winter * 0.35);
+      sun.intensity = (WEBGPU_BUILD ? 0.32 : 0.85) * smoothstep(-0.02, -0.12, elev) * (1 - cloud * 0.7) * (1 + winter * 0.35);
     }
     this.r.updateSun(focus, lightDir);
     const hemi = this.r.hemi;
-    hemi.intensity = lerp(0.95, 0.38, night) * (1 - cloud * 0.15) * (1 - storm * 0.3) * (1 + winter * 0.18) + flash * 2.6;
-    hemi.color.setRGB(lerp(0.85, 0.32, night), lerp(0.88, 0.38, night), lerp(0.9, 0.6, night));
+    hemi.intensity = lerp(WEBGPU_BUILD ? 0.95 : 1.25, WEBGPU_BUILD ? 0.42 : 0.55, night) * (1 + cloud * 0.22) * (1 - storm * 0.45) * (1 + winter * 0.18) + flash * 2.6;
+    if (WEBGPU_BUILD) hemi.color.setRGB(lerp(0.85, 0.32, night), lerp(0.88, 0.38, night), lerp(0.9, 0.6, night));
+    // 그늘에는 푸른 하늘빛, 흐리면 고른 잿빛
+    else hemi.color.setRGB(lerp(0.62, 0.3, night), lerp(0.77, 0.38, night), lerp(1.0, 0.66, night)).lerp(this.tmpC.setRGB(0.84, 0.87, 0.92), cloud * (1 - night));
     hemi.color.lerp(this.tmpC.setRGB(0.82, 0.88, 1.0), winter * 0.45);
     hemi.color.lerp(this.tmpC.setRGB(0.86, 0.9, 1.0), flash);
     // 놀빛이 땅과 벽을 물들임
@@ -318,7 +373,7 @@ export class SkySystem {
     hemi.groundColor.setRGB(lerp(0.42, 0.1, night), lerp(0.36, 0.09, night), lerp(0.28, 0.1, night));
     // 눈 쌓인 땅의 반사광
     hemi.groundColor.lerp(this.tmpC.setRGB(lerp(0.75, 0.2, night), lerp(0.78, 0.22, night), lerp(0.84, 0.28, night)), cover * 0.7);
-    this.r.renderer.toneMappingExposure = lerp(1.0, 1.25, night) * (1 + winter * 0.05) + flash * 0.35;
+    this.r.renderer.toneMappingExposure = lerp(1.0, 1.25, night) * (1 - glowK * 0.16) * (1 + winter * 0.05) + flash * 0.35;
 
     // 안개
     const fog = this.r.fog;
@@ -330,7 +385,26 @@ export class SkySystem {
       .lerp(morning ? this.tmpC.setRGB(0.86, 0.7, 0.66) : this.tmpC.setRGB(0.86, 0.52, 0.38), glowK * 0.55 * deep);
     // 새벽 물안개 (해 뜰 무렵 낮게 깔렸다가 아침 햇살에 걷힘)
     const dawnMist = smoothstep(4.6, 5.8, h) * (1 - smoothstep(7.2, 9.0, h)) * (1 - tw.rain01);
-    fog.density = (lerp(0.0028, 0.0042, night) + tw.rain01 * 0.006 + storm * 0.006 + snowAmt * 0.0045 + tw.fog01 * 0.016 + dawnMist * 0.0032) * this.fogScale;
+    fog.density = (lerp(WEBGPU_BUILD ? 0.0028 : 0.0021, 0.0036, night) + tw.rain01 * 0.006 + storm * 0.006 + snowAmt * 0.0045 + tw.fog01 * 0.016 + dawnMist * 0.0014) * this.fogScale;
+
+    // 땅에 깔리는 물안개: 새벽·해 질 녘·비 온 뒤
+    const mist = dawnMist * 0.0045 + glowK * 0.0016 + tw.fog01 * 0.02 + tw.rain01 * 0.003 + night * 0.001;
+    ATMO.uFogH.value.set(focus.y - 1, 0.16, this.indoor ? 0 : mist * (0.5 + 0.5 * this.fogScale), this.indoor ? 0.35 : 1);
+    // 흘러가는 구름 그늘
+    const cs = ATMO.uCloudSh.value;
+    cs.x += dt * (0.008 + tw.wind * 0.006);
+    cs.y += dt * (0.003 + tw.wind * 0.002);
+    cs.z = this.indoor ? 0 : 0.5 * clear * sunUp * (1 - night);
+    const post = this.r.post;
+    if (post) {
+      post.sunDir.copy(this.sunDir);
+      post.rayTint.copy(sun.color).lerp(this.tmpC.setRGB(1, 0.86, 0.62), 0.3);
+      post.rays = this.indoor ? 0 : (0.08 + glowK * 0.17 + dawnMist * 0.2) * clear * smoothstep(-0.1, 0.03, elev);
+      post.night = night;
+      post.dusk = glowK;
+      post.saturation = 1.14 + glowK * 0.1 - night * 0.06;
+      post.bloom = 0.5 + night * 0.35 + glowK * 0.15;
+    }
 
     setNightGlow(night);
 

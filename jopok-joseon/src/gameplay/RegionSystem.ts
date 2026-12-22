@@ -139,6 +139,7 @@ export class RegionSystem {
       onIce: (x, z) => geo.onIce(x, z),
       floorAt: (x, z) => geo.floorAt(x, z),
       roadSurfaceAt: (x, z) => geo.roadSurfaceAt(x, z),
+      grassAt: (x, z) => this.chunks.grassAt(x, z),
     };
     this.region = { inHanyang: true, provinceId: 'gyeonggi', province: '경기도', provinceHanja: '경기도', place: '한양 도성', placeHanja: '한양', hubId: null, lawOrg: '좌·우포도청' };
   }

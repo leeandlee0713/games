@@ -6,6 +6,7 @@ import { StaticBatcher, mergeObject } from '../../engine/StaticBatcher';
 import type { NavGrid } from '../NavGrid';
 import type { HanyangWorld, Interactable, Door, LanternLight, Destructible } from '../HanyangWorld';
 import { localToWorld } from '../../core/MathUtil';
+import { TreeField, farTemplate } from '../TreeField';
 
 type AssetUD = {
   footprint?: [number, number];
@@ -218,6 +219,12 @@ export class Placer {
     for (const [id, list] of this.inst) {
       const tpl = this.template(id);
       if (!tpl || !list.length) continue;
+      const far = farTemplate(this.assets, id);
+      if (far) {
+        const f = new TreeField(tpl, far, list, id);
+        g.add(f.near, f.far);
+        continue;
+      }
       const mesh = new THREE.InstancedMesh(tpl.geometry, tpl.material, list.length);
       list.forEach((m, i) => mesh.setMatrixAt(i, m));
       mesh.instanceMatrix.needsUpdate = true;

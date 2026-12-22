@@ -159,13 +159,14 @@ export function mergeObject(obj: THREE.Object3D): { geometry: THREE.BufferGeomet
       g = ni;
     }
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color' && name !== 'uv') g.deleteAttribute(name);
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color' && name !== 'uv' && name !== 'aTex') g.deleteAttribute(name);
     if (!g.getAttribute('color')) {
       const n = g.getAttribute('position').count;
       const col = new Float32Array(n * 3).fill(1);
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     }
     if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
+    if (!g.getAttribute('aTex')) g.setAttribute('aTex', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3), 3));
     const list = byMat.get(m.material as THREE.Material) ?? [];
     list.push(g);
     byMat.set(m.material as THREE.Material, list);

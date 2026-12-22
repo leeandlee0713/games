@@ -54,20 +54,9 @@ function wallStone(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: number):
   const rng = ctx.rng;
   const copH = 0.34;
   const hb = h - copH;
-  const nC = Math.max(2, Math.round(hb / 0.42));
   const st = pal('stone', '#9a958b');
   const sd = pal('stoneDark', '#77736b');
-  for (let k = 0; k < nC; k++) {
-    const y0 = k === 0 ? -0.3 : (hb * k) / nC;
-    const y1 = (hb * (k + 1)) / nC;
-    const brk = -L / 4 + rng.next() * (L / 2);
-    const tA = t + (rng.next() - 0.5) * 0.06;
-    const tB = t + (rng.next() - 0.5) * 0.06;
-    const cA = shade(rng.chance(0.5) ? st : sd, 0.92 + rng.next() * 0.16);
-    const cB = shade(rng.chance(0.5) ? st : sd, 0.92 + rng.next() * 0.16);
-    S.boxUp(brk + L / 2, y1 - y0, tA, mul(M, T((-L / 2 + brk) / 2, y0, 0)), { color: cA, noise: 0.1 });
-    S.boxUp(L / 2 - brk, y1 - y0, tB, mul(M, T((brk + L / 2) / 2, y0, 0)), { color: cB, noise: 0.1 });
-  }
+  S.boxUp(L, hb + 0.3, t, mul(M, T(0, -0.3, 0)), { color: shade(rng.chance(0.5) ? st : sd, 1.0), noise: 0, surf: 'rubble', shadeBottom: 0.12 });
   coping(ctx, M, L, hb, t / 2 + 0.15, 0.3);
   ctx.col(M, [0, (hb - 1.2) / 2, 0], [L / 2, (hb + 1.2) / 2, t / 2], null, 'solid');
   ctx.col(M, [0, hb + 0.17, 0], [L / 2, 0.17, t / 2 + 0.15], null, 'ledge');
@@ -80,7 +69,7 @@ function wallMud(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: number): n
   const hb = h - 0.28;
   const mud = shade(pal('mud', '#b89466'), 0.95 + rng.next() * 0.08);
   const st = pal('stone', '#9a958b');
-  S.boxUp(L, 0.65, t + 0.06, mul(M, T(0, -0.3, 0)), { color: shade(st, 0.95), noise: 0.1 });
+  S.boxUp(L, 0.65, t + 0.06, mul(M, T(0, -0.3, 0)), { color: shade(st, 0.95), noise: 0, surf: 'rubble' });
   S.boxUp(L, hb - 0.35, t, mul(M, T(0, 0.35, 0)), { color: mud, noise: 0.06, shadeBottom: 0.15 });
   const n = Math.max(2, Math.round(L * 0.6));
   for (let i = 0; i < n; i++) {
@@ -105,7 +94,7 @@ function wallSari(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: number): 
     S.cylinder(0.05, 0.06, h + 0.25, 4, mul(M, T(x, (h + 0.25) / 2 - 0.15, 0)), { color: post, noise: 0.05 }, true);
   }
   const pw = Math.min(0.08, t * 0.7);
-  S.boxUp(L, h - 0.15, pw, mul(M, T(0, 0.08, 0)), { color: brush, noise: 0.1 });
+  S.boxUp(L, h - 0.15, pw, mul(M, T(0, 0.08, 0)), { color: brush, noise: 0.05, surf: 'thatch' });
   for (const y of [0.32, h - 0.3]) S.boxUp(L, 0.05, pw + 0.04, mul(M, T(0, y, 0)), { color: shade(brush, 0.7) });
   const m = Math.max(3, Math.round(L * 1.2));
   for (const sz of [1, -1]) {
@@ -122,7 +111,7 @@ function wallGwana(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: number):
   const S = ctx.std;
   const hb = h - 0.45;
   const st = pal('stone', '#9a958b');
-  S.boxUp(L, 0.9, t + 0.08, mul(M, T(0, -0.3, 0)), { color: st, noise: 0.08, shadeBottom: 0.2 });
+  S.boxUp(L, 0.9, t + 0.08, mul(M, T(0, -0.3, 0)), { color: st, noise: 0, shadeBottom: 0.2, surf: 'rubble' });
   S.boxUp(L, hb - 0.6, t, mul(M, T(0, 0.6, 0)), { color: pal('plaster', '#e6dfcc'), noise: 0.03, shadeBottom: 0.08 });
   S.boxUp(L, 0.1, t + 0.03, mul(M, T(0, hb - 0.12, 0)), { color: pal('woodDark', '#4a321d') });
   coping(ctx, M, L, hb, t / 2 + 0.25, 0.4);
@@ -221,7 +210,7 @@ function wallBasalt(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: number)
       const sx = sz * (0.9 + rng.next() * 0.35);
       const sy = sz * (0.75 + rng.next() * 0.25);
       const szz = (t / 2) * (0.85 + rng.next() * 0.25);
-      S.add(geo, mul(M, T(x + (rng.next() - 0.5) * 0.06, yc + (rng.next() - 0.5) * 0.05, (rng.next() - 0.5) * 0.05, rng.next() * 3, rng.next() * 3, rng.next() * 3, sx, sy, szz)), { color: shade(cols[Math.floor(rng.next() * cols.length)], 0.9 + rng.next() * 0.2), noise: 0.22 });
+      S.add(geo, mul(M, T(x + (rng.next() - 0.5) * 0.06, yc + (rng.next() - 0.5) * 0.05, (rng.next() - 0.5) * 0.05, rng.next() * 3, rng.next() * 3, rng.next() * 3, sx, sy, szz)), { color: shade(cols[Math.floor(rng.next() * cols.length)], 0.9 + rng.next() * 0.2), noise: 0.16, surf: 'granite' });
     }
   }
   geo.dispose();

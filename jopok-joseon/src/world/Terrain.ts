@@ -1,3 +1,5 @@
+import { makeWater, setDepth } from '../engine/Water';
+import { WEBGPU_BUILD } from '../engine/RendererAdapter';
 import * as THREE from 'three';
 import type { BlockDef, HanyangMapData, TerrainDef } from '../core/types';
 import type { PhysicsWorld } from '../engine/PhysicsWorld';
@@ -38,6 +40,7 @@ export class Terrain {
     onIce(x: number, z: number): boolean;
     floorAt(x: number, z: number): number;
     roadSurfaceAt(x: number, z: number): 'dirt' | 'stone' | 'none';
+    grassAt?(x: number, z: number): number;
   } | null = null;
   /** 높이장 정점 순서 (팔도 청크가 같은 순서를 씀) */
   hfTransposed = false;
@@ -68,8 +71,8 @@ export class Terrain {
     }
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, metalness: 0 });
     this.roadMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    enableSeasonShading(this.material);
-    enableSeasonShading(this.roadMaterial);
+    enableSeasonShading(this.material, { surface: 'ground' });
+    enableSeasonShading(this.roadMaterial, { surface: 'road' });
     this.group.name = 'terrain';
   }
 
@@ -146,6 +149,7 @@ export class Terrain {
         m.color.copy(this.iceColor);
         m.roughness = 0.35;
         m.opacity = 0.97;
+        if (m.userData.water) m.userData.water.uWk.value.y = 1;
         const p = river.geometry.getAttribute('position') as THREE.BufferAttribute;
         for (let i = 0; i < p.count; i++) p.setZ(i, 0);
         p.needsUpdate = true;
@@ -154,6 +158,7 @@ export class Terrain {
         m.color.copy(this.riverColor);
         m.roughness = 0.18;
         m.opacity = 0.9;
+        if (m.userData.water) m.userData.water.uWk.value.y = 0;
       }
     }
     if (f) {
@@ -170,8 +175,8 @@ export class Terrain {
     return Math.abs(z - this.streamZ) < this.def.stream.bankHalf && Math.abs(x) < this.half;
   }
 
-  /** 지면 종류 색 */
-  private groundColor(x: number, z: number, h: number, out: [number, number, number]): void {
+  /** 지면 종류 색 + 재질 무게 [흙, 풀, 자갈, 바위] */
+  private groundColor(x: number, z: number, h: number, out: [number, number, number], w: [number, number, number, number]): void {
     const noise = hash2(Math.floor(x / 3), Math.floor(z / 3), 11) * 0.5 + hash2(Math.floor(x / 11), Math.floor(z / 11), 12) * 0.5;
     let key = 'yard';
     let grassy = 0.25;
@@ -193,15 +198,24 @@ export class Terrain {
     const grass = hexToRgb(pal('grass', '#7d8a52'));
     const gmix = key === 'yard' ? smoothstep(0.55 - grassy * 0.4, 0.95, noise) * 0.6 : 0;
     c = [c[0] + (grass[0] - c[0]) * gmix, c[1] + (grass[1] - c[1]) * gmix, c[2] + (grass[2] - c[2]) * gmix];
+    if (key === 'field') { w[0] = 0.75; w[1] = 0.45; w[2] = 0; w[3] = 0; }
+    else if (key === 'yard') { w[0] = 1; w[1] = Math.min(1, gmix * 1.9); w[2] = 0.08; w[3] = 0; }
+    else { w[0] = 0.3; w[1] = 1; w[2] = 0; w[3] = 0; }
     if (key === 'field') {
       const stripe = Math.sin(x * 1.6) > 0 ? 1 : 0.86;
       c = [c[0] * stripe, c[1] * stripe, c[2] * stripe];
     }
-    if (this.inStreamChannel(x, z)) c = hexToRgb(pal('streamBed', '#7f7a6c'));
+    if (this.inStreamChannel(x, z)) {
+      c = hexToRgb(pal('streamBed', '#7f7a6c'));
+      w[0] = 0.25; w[1] = 0; w[2] = 1;
+    }
     if (z > this.def.river.bankZ - 4) {
       const sand: [number, number, number] = [0.72, 0.66, 0.52];
       const t = smoothstep(this.def.river.bankZ - 4, this.def.river.bankZ + 3, z);
       c = [c[0] + (sand[0] - c[0]) * t, c[1] + (sand[1] - c[1]) * t, c[2] + (sand[2] - c[2]) * t];
+      w[0] += (0.35 - w[0]) * t;
+      w[1] *= 1 - t;
+      w[2] += (0.9 - w[2]) * t;
       if (h < this.riverWaterY - 0.3) c = [c[0] * 0.7, c[1] * 0.72, c[2] * 0.75];
     }
     const v = 0.9 + noise * 0.18;
@@ -210,12 +224,52 @@ export class Terrain {
     out[2] = c[2] * v;
   }
 
+  private grassW: Float32Array | null = null;
+  /** 풀이 나지 않는 자리 (돌 깐 마당 등): 가운데 x, z, 반너비, 반깊이 */
+  readonly noGrass: [number, number, number, number][] = [];
+  /** 풀이 자라는 정도 (0..1) */
+  grassAt(x: number, z: number): number {
+    if (this.outer && !this.inside(x, z)) return this.outer.grassAt?.(x, z) ?? 0;
+    if (!this.grassW || !this.inside(x, z) || this.waterAt(x, z) !== null) return 0;
+    for (const r of this.noGrass) if (Math.abs(x - r[0]) < r[2] && Math.abs(z - r[1]) < r[3]) return 0;
+    const N = this.n + 1;
+    const xi = Math.min(this.n, Math.max(0, Math.round((x + this.half) / this.cell))), zi = Math.min(this.n, Math.max(0, Math.round((z + this.half) / this.cell)));
+    return this.grassW[xi * N + zi];
+  }
+
+  /** 길이 지나는 격자점 (0..1) — 길 밑 땅도 다져진 흙으로 */
+  private roadMask(): Float32Array {
+    const N = this.n + 1;
+    const mask = new Float32Array(N * N);
+    const paint = (pts: [number, number][], width: number): void => {
+      const r = width / 2 + 1.2;
+      for (let s = 0; s < pts.length - 1; s++) {
+        const [ax, az] = pts[s], [bx, bz] = pts[s + 1];
+        const g = (v: number): number => (v + this.half) / this.cell;
+        const i0 = Math.max(0, Math.floor(g(Math.min(ax, bx) - r))), i1 = Math.min(this.n, Math.ceil(g(Math.max(ax, bx) + r)));
+        const j0 = Math.max(0, Math.floor(g(Math.min(az, bz) - r))), j1 = Math.min(this.n, Math.ceil(g(Math.max(az, bz) + r)));
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+          const d = pointSegDist(-this.half + i * this.cell, -this.half + j * this.cell, ax, az, bx, bz).d;
+          const k = 1 - smoothstep(width / 2 - 1.4, r, d);
+          if (k > mask[i * N + j]) mask[i * N + j] = k;
+        }
+      }
+    };
+    for (const r of this.map.roads) paint(r.points, r.width);
+    for (const a of this.map.alleys) paint(a.points, a.width);
+    return mask;
+  }
+
   /** 렌더 메쉬 (청크) 생성 */
   buildMeshes(): void {
+    const mask = this.roadMask();
+    this.grassW = new Float32Array((this.n + 1) * (this.n + 1));
+    const roadC = hexToRgb(pal('road', '#b39a70'));
     const chunkCells = 50;
     const chunks = Math.ceil(this.n / chunkCells);
     const N = this.n + 1;
     const col: [number, number, number] = [0, 0, 0];
+    const gw: [number, number, number, number] = [1, 0, 0, 0];
     for (let cx = 0; cx < chunks; cx++) {
       for (let cz = 0; cz < chunks; cz++) {
         const x0 = cx * chunkCells, z0 = cz * chunkCells;
@@ -223,6 +277,7 @@ export class Terrain {
         const vcount = (nx + 1) * (nz + 1);
         const pos = new Float32Array(vcount * 3);
         const colors = new Float32Array(vcount * 3);
+        const weights = new Float32Array(vcount * 4);
         let k = 0;
         for (let i = 0; i <= nx; i++) {
           for (let j = 0; j <= nz; j++) {
@@ -232,7 +287,15 @@ export class Terrain {
             pos[k * 3] = x;
             pos[k * 3 + 1] = h;
             pos[k * 3 + 2] = z;
-            this.groundColor(x, z, h, col);
+            this.groundColor(x, z, h, col, gw);
+            const rk = this.inStreamChannel(x, z) ? 0 : mask[xi * N + zi];
+            if (rk > 0) {
+              for (let q = 0; q < 3; q++) col[q] += (roadC[q] * 0.97 - col[q]) * rk;
+              gw[0] += (1 - gw[0]) * rk;
+              gw[1] *= 1 - rk;
+            }
+            this.grassW[xi * N + zi] = gw[1];
+            weights.set(gw, k * 4);
             colors[k * 3] = col[0];
             colors[k * 3 + 1] = col[1];
             colors[k * 3 + 2] = col[2];
@@ -249,6 +312,7 @@ export class Terrain {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        g.setAttribute('aGround', new THREE.BufferAttribute(weights, 4));
         g.setIndex(idx);
         g.computeVertexNormals();
         g.computeBoundingSphere();
@@ -265,32 +329,39 @@ export class Terrain {
   private buildRoads(): void {
     const pos: number[] = [];
     const colors: number[] = [];
+    const edges: number[] = [];
     const idx: number[] = [];
     const roadC = hexToRgb(pal('road', '#b39a70'));
     const addLine = (pts: [number, number][], width: number, dark: number, stoneRoad: boolean): void => {
       for (let s = 0; s < pts.length - 1; s++) {
         const [ax, az] = pts[s], [bx, bz] = pts[s + 1];
         const len = Math.hypot(bx - ax, bz - az);
-        const steps = Math.max(1, Math.ceil(len / 4));
+        const steps = Math.max(1, Math.ceil(len / Math.max(2.5, this.cell)));
         const dx = (bx - ax) / len, dz = (bz - az) / len;
         const px = -dz, pz = dx; // 수직
+        // 넓은 길 가운데가 땅의 굴곡에 파묻히지 않게 가로로도 잘게 나눔
+        const inner = Math.max(1, Math.ceil((width * 0.76) / Math.max(2.5, this.cell)));
+        const across = [-0.5];
+        for (let q = 0; q <= inner; q++) across.push(-0.38 + (0.76 * q) / inner);
+        across.push(0.5);
+        const nA = across.length;
         let prevBase = -1;
         for (let i = 0; i <= steps; i++) {
           const t = i / steps;
           const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
           const skip = this.inStreamChannel(x, z) || Math.abs(z - this.streamZ) < this.def.stream.bankHalf + 0.6;
           const base = pos.length / 3;
-          const across = [-0.5, -0.32, 0.32, 0.5];
           for (const a of across) {
             const vx = x + px * width * a, vz = z + pz * width * a;
-            pos.push(vx, this.heightAt(vx, vz) + 0.035, vz);
+            pos.push(vx, this.heightAt(vx, vz) + 0.05, vz);
             const edge = Math.abs(a) > 0.4 ? 0.88 : 1;
+            edges.push(Math.abs(a) > 0.4 ? 1 : Math.abs(a) > 0.37 ? 0.35 : 0, 0, 0, 0);
             const n = 0.94 + hash2(Math.floor(vx * 2), Math.floor(vz * 2), 5) * 0.1;
             const k = edge * n * dark * (stoneRoad ? 1.04 : 1);
             colors.push(roadC[0] * k, roadC[1] * k, roadC[2] * k);
           }
           if (prevBase >= 0 && !skip) {
-            for (let q = 0; q < 3; q++) {
+            for (let q = 0; q < nA - 1; q++) {
               const a0 = prevBase + q, a1 = prevBase + q + 1, b0 = base + q, b1 = base + q + 1;
               idx.push(a0, b0, a1, a1, b0, b1);
             }
@@ -304,6 +375,7 @@ export class Terrain {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setAttribute('aGround', new THREE.Float32BufferAttribute(edges, 4));
     g.setIndex(idx);
     g.computeVertexNormals();
     // 법선을 위로 고정 (지형과 같은 음영)
@@ -322,14 +394,18 @@ export class Terrain {
   private buildWater(): void {
     const mkMat = (color: string, opacity: number): THREE.MeshStandardMaterial =>
       new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.18, metalness: 0.1, transparent: true, opacity, depthWrite: false });
-    const stream = new THREE.Mesh(new THREE.PlaneGeometry(this.def.size, this.streamInner * 2, 200, 4), mkMat(pal('water', '#4d7480'), 0.82));
+    const streamMat = WEBGPU_BUILD ? mkMat(pal('water', '#4d7480'), 0.82) : makeWater({ deep: '#1f4038', shallow: '#5f7a5c', wave: 0.55, flow: [0.55, 0] });
+    const stream = new THREE.Mesh(new THREE.PlaneGeometry(this.def.size, this.streamInner * 2, 200, 4), streamMat);
+    setDepth(stream.geometry, (x, y) => this.streamWaterY - this.heightAt(x, this.streamZ - y));
     stream.rotation.x = -Math.PI / 2;
     stream.position.set(0, this.streamWaterY, this.streamZ);
     stream.receiveShadow = true;
     stream.name = 'stream_water';
     const riverDepthZ = this.def.river.bankZ + 2;
     const riverLen = this.half - riverDepthZ;
-    const river = new THREE.Mesh(new THREE.PlaneGeometry(this.def.size, riverLen, 120, 20), mkMat(pal('river', '#587d86'), 0.9));
+    const riverMat = WEBGPU_BUILD ? mkMat(pal('river', '#587d86'), 0.9) : makeWater({ deep: '#17394a', shallow: '#5d8078', wave: 1, flow: [0.4, 0] });
+    const river = new THREE.Mesh(new THREE.PlaneGeometry(this.def.size, riverLen, 240, 80), riverMat);
+    setDepth(river.geometry, (x, y) => this.riverWaterY - this.heightAt(x, riverDepthZ + riverLen / 2 - y));
     river.rotation.x = -Math.PI / 2;
     river.position.set(0, this.riverWaterY, riverDepthZ + riverLen / 2);
     river.receiveShadow = true;
@@ -341,6 +417,7 @@ export class Terrain {
   /** 물결 (정점 흔들기) */
   update(dt: number, camX: number, camZ: number): void {
     this.waterT += dt;
+    if (!WEBGPU_BUILD) return; // 물결은 셰이더가 만듦
     for (const w of this.waterMeshes) {
       if (this.frozen && w.name === 'river_water') continue;
       const p = w.geometry.getAttribute('position') as THREE.BufferAttribute;

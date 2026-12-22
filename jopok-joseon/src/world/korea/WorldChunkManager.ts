@@ -1,3 +1,5 @@
+import { makeWater } from '../../engine/Water';
+import { WEBGPU_BUILD } from '../../engine/RendererAdapter';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from '../../engine/PhysicsWorld';
@@ -70,12 +72,12 @@ export class WorldChunkManager {
     this.group.name = 'korea_chunks';
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, metalness: 0 });
     this.roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    enableSeasonShading(this.material);
-    enableSeasonShading(this.roadMat);
+    enableSeasonShading(this.material, { surface: 'ground' });
+    enableSeasonShading(this.roadMat, { surface: 'road' });
     const mk = (c: string, o: number): THREE.MeshStandardMaterial =>
       new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.18, metalness: 0.1, transparent: true, opacity: o, depthWrite: false });
-    this.riverMat = mk(pal('river', '#587d86'), 0.88);
-    this.seaMat = mk('#3f6a7a', 0.92);
+    this.riverMat = WEBGPU_BUILD ? mk(pal('river', '#587d86'), 0.88) : makeWater({ deep: '#17394a', shallow: '#5d8078', wave: 0.95 });
+    this.seaMat = WEBGPU_BUILD ? mk('#3f6a7a', 0.92) : makeWater({ deep: '#0d3346', shallow: '#4f8f8c', wave: 1.7, sea: true });
     this.iceMat = new THREE.MeshStandardMaterial({ color: new THREE.Color('#dfe9ef'), roughness: 0.35, metalness: 0.05, transparent: true, opacity: 0.97 });
     nav.enableField();
   }
@@ -208,6 +210,8 @@ export class WorldChunkManager {
     const pos = new Float32Array(M * M * 3);
     const col = new Float32Array(M * M * 3);
     const nor = new Float32Array(M * M * 3);
+    const wgt = new Float32Array(M * M * 4);
+    const gw: [number, number, number, number] = [0, 1, 0, 0];
     // 가장자리는 이웃 청크의 실제 높이로 법선을 구해 이음매 음영을 없앤다
     const hAt = (xi: number, zi: number): number => (xi >= 0 && zi >= 0 && xi <= n && zi <= n ? H[xi * N + zi] : geo.heightAt(x0 + xi * cell, z0 + zi * cell));
     let k = 0;
@@ -228,7 +232,8 @@ export class WorldChunkManager {
         nor[k * 3 + 1] = (2 * cell) / nl;
         nor[k * 3 + 2] = -hz / nl;
         const slope = Math.hypot(hx, hz) / (cell * 2);
-        this.groundColor(x, z, h, slope, rgb);
+        this.groundColor(x, z, h, slope, rgb, gw);
+        wgt.set(gw, k * 4);
         col[k * 3] = rgb[0];
         col[k * 3 + 1] = rgb[1];
         col[k * 3 + 2] = rgb[2];
@@ -247,6 +252,7 @@ export class WorldChunkManager {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aGround', new THREE.BufferAttribute(wgt, 4));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.computeBoundingSphere();
@@ -280,7 +286,19 @@ export class WorldChunkManager {
     }
   }
 
-  private groundColor(x: number, z: number, h: number, slope: number, out: [number, number, number]): void {
+  private readonly tmpC: [number, number, number] = [0, 0, 0];
+  private readonly tmpW: [number, number, number, number] = [0, 0, 0, 0];
+  /** 풀이 자라는 정도 (0..1) — 길·물·고을 안은 0 */
+  grassAt(x: number, z: number): number {
+    const geo = this.geo;
+    if (geo.waterAt(x, z) !== null || geo.roadSurfaceAt(x, z) !== 'none') return 0;
+    const h = geo.heightAt(x, z);
+    const slope = Math.hypot(geo.heightAt(x + 2, z) - h, geo.heightAt(x, z + 2) - h) / 2;
+    this.groundColor(x, z, h, slope, this.tmpC, this.tmpW);
+    return Math.min(1, this.tmpW[1]);
+  }
+
+  private groundColor(x: number, z: number, h: number, slope: number, out: [number, number, number], w: [number, number, number, number]): void {
     const geo = this.geo;
     const n1 = vnoise(x / 23, z / 23, 41), n2 = vnoise(x / 90, z / 90, 43);
     const south = smoothstep(4000, 16000, z);
@@ -296,6 +314,10 @@ export class WorldChunkManager {
     r += (0.5 - r) * rock;
     g += (0.48 - g) * rock;
     b += (0.44 - b) * rock;
+    w[0] = 0.25 + forest * 0.2;
+    w[1] = 1 - rock * 0.75;
+    w[2] = 0;
+    w[3] = rock * 1.15;
     // 들판·논 (낮고 평평, 길·물가 근처)
     if (h > 0.6 && h < 30 && slope < 0.08) {
       const road = geo.nearestRoad(x, z, 320);
@@ -307,6 +329,8 @@ export class WorldChunkManager {
         r += (0.62 * stripe - r) * t;
         g += (0.58 * stripe - g) * t;
         b += (0.36 * stripe - b) * t;
+        w[0] += (0.8 - w[0]) * t;
+        w[1] += (0.5 - w[1]) * t;
       }
     }
     // 모래 (물가·바닷가)
@@ -315,6 +339,10 @@ export class WorldChunkManager {
     r += (0.73 - r) * sand;
     g += (0.67 - g) * sand;
     b += (0.52 - b) * sand;
+    w[0] += (0.45 - w[0]) * sand;
+    w[1] *= 1 - sand;
+    w[2] = sand * 0.85;
+    w[3] *= 1 - sand;
     // 물속 바닥
     if (h < geo.seaY - 0.3 || (rv && rv.d < rv.half)) {
       r *= 0.72;
@@ -336,7 +364,7 @@ export class WorldChunkManager {
     const lift = lod === 0 ? 0.05 : 0.35;
     const width = 6.2;
     const roadC = hexToRgb(pal('road', '#b39a70'));
-    const pos: number[] = [], colors: number[] = [], idx: number[] = [];
+    const pos: number[] = [], colors: number[] = [], edges: number[] = [], idx: number[] = [];
     for (const [ri, si] of segs) {
       const p = geo.data.roads[ri].path;
       const ax = p[si * 2], az = p[si * 2 + 1], bx = p[si * 2 + 2], bz = p[si * 2 + 3];
@@ -354,6 +382,7 @@ export class WorldChunkManager {
         for (const a of [-0.5, -0.3, 0.3, 0.5]) {
           const vx = x + px * width * a, vz = z + pz * width * a;
           pos.push(vx, geo.heightAt(vx, vz) + lift, vz);
+          edges.push(Math.abs(a) > 0.4 ? 1 : 0.1, 0, 0, 0);
           const k = (Math.abs(a) > 0.4 ? 0.86 : 1) * (0.94 + vnoise(vx * 0.6, vz * 0.6, 5) * 0.12);
           colors.push(roadC[0] * k, roadC[1] * k, roadC[2] * k);
         }
@@ -370,6 +399,7 @@ export class WorldChunkManager {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setAttribute('aGround', new THREE.Float32BufferAttribute(edges, 4));
     g.setIndex(idx);
     g.computeVertexNormals();
     const nrm = g.getAttribute('normal') as THREE.BufferAttribute;
@@ -407,7 +437,7 @@ export class WorldChunkManager {
     if (!any) return [];
     const out: THREE.Mesh[] = [];
     for (const river of [0, 1]) {
-      const pos: number[] = [], idx: number[] = [];
+      const pos: number[] = [], idx: number[] = [], dep: number[] = [];
       const vmap = new Int32Array(N * N).fill(-1);
       const vert = (a: number, b: number, fallback: number): number => {
         const k = a * N + b;
@@ -415,6 +445,7 @@ export class WorldChunkManager {
         const l = isNaN(lvl[k]) ? fallback : lvl[k];
         vmap[k] = pos.length / 3;
         pos.push(x0 + a * cell, l, z0 + b * cell);
+        dep.push(l - hgt[k]);
         return vmap[k];
       };
       for (let a = 0; a < n; a++) {
@@ -436,6 +467,7 @@ export class WorldChunkManager {
       if (!idx.length) continue;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 1));
       g.setIndex(idx);
       g.computeVertexNormals();
       g.computeBoundingSphere();
@@ -606,6 +638,7 @@ export class WorldChunkManager {
 
   /** 물결: 강물 색 살짝 흔들기 (정점은 그대로) */
   tick(t: number): void {
+    if (!WEBGPU_BUILD) return;
     _c.set(pal('river', '#587d86'));
     this.riverMat.color.copy(_c).offsetHSL(0, 0, Math.sin(t * 0.7) * 0.012);
   }

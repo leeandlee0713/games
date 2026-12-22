@@ -212,6 +212,8 @@ export interface IAssetRegistry {
   entry(assetId: string): AssetManifestEntry | undefined;
   /** 동기 생성: 절차적 생성 또는 이미 로드된 GLB 템플릿 복제 */
   create(assetId: string, params?: AssetParams): THREE.Object3D;
+  /** 먼 거리용 가벼운 모형 (없으면 null) */
+  createFar?(assetId: string): THREE.Object3D | null;
   /** IAssetProvider.getMesh 와 같은 의미의 비동기 생성 */
   getMesh(assetId: string, variant?: string, params?: AssetParams): Promise<THREE.Object3D>;
   createCharacter(assetId: string, variant?: number): CharacterRig;

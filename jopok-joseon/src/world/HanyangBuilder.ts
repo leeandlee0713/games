@@ -11,6 +11,7 @@ import { NF } from './NavGrid';
 import type { Destructible, HanyangWorld } from './HanyangWorld';
 import type { HideZone } from './Zones';
 import { HY_SCALE } from './HanyangScale';
+import { TreeField, farTemplate } from './TreeField';
 
 interface Placement {
   assetId: string;
@@ -687,9 +688,27 @@ export class HanyangBuilder {
     // 박석 마당과 품계석, 길
     const mb = new MeshBuilder({ seed: 1791 });
     const courtC = { lx: -40, lz: -2 };
+    let slabs = 0;
     const slab = (lx: number, lz: number, w: number, d: number, col = '#c9c3b5') => {
       const [x, z] = L(lx, lz);
-      mb.box(w, 0.12, d, T(x, t.heightAt(x, z) + 0.02, z), { color: col, noise: 0.06 });
+      // 땅의 기울기를 그대로 따라 깔아 발이 묻히거나 뜨지 않게 함 (겹치는 자리는 나중 것이 위)
+      const lift = 0.075 + slabs++ * 0.008;
+      const cuts = (lo: number, hi: number): number[] => {
+        const h = t.cell / 2;
+        const out = [lo];
+        for (let v = Math.ceil(lo / h + 0.05) * h; v < hi - h * 0.05; v += h) out.push(v);
+        out.push(hi);
+        return out;
+      };
+      const xs = cuts(x - w / 2, x + w / 2), zs = cuts(z - d / 2, z + d / 2);
+      const v: number[] = [];
+      const pt = (i: number, j: number): void => { v.push(xs[i], t.heightAt(xs[i], zs[j]) + lift, zs[j]); };
+      for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) {
+        pt(i, j); pt(i, j + 1); pt(i + 1, j + 1);
+        pt(i, j); pt(i + 1, j + 1); pt(i + 1, j);
+      }
+      mb.tris(v, T(), { color: col, noise: 0, surf: 'paving' });
+      t.noGrass.push([x, z, w / 2 + 0.3, d / 2 + 0.3]);
     };
     slab(gateLx, hd - 14, 8, 28);
     slab((gateLx + courtC.lx) / 2, 58, courtC.lx - gateLx + 8, 8);
@@ -1680,7 +1699,16 @@ export class HanyangBuilder {
         (cells.get(ck) ?? cells.set(ck, []).get(ck)!).push(e);
       }
       const far = instFar(assetId, he);
+      const farT = all.some((e) => e.destructible) ? null : farTemplate(this.assets, assetId);
       for (const [ck, list] of cells) {
+      if (farT) {
+        const ms = list.map((e) => new THREE.Matrix4().compose(new THREE.Vector3(e.x, e.y, e.z), q.setFromAxisAngle(up, e.yaw), new THREE.Vector3(e.scale, e.scale, e.scale)));
+        const f = new TreeField({ geometry: merged.geometry, material: mat }, farT, ms, `inst_${key}#${ck}`);
+        this.instancedMeshes.push(f.near, f.far);
+        this.world.staticRoot.add(f.near, f.far);
+        if (!rebuild) for (const e of list) if (e.collide) this.physics.addBoxLocal(new THREE.Vector3(e.x, e.y, e.z), e.yaw, [0, he[1] * e.scale, 0], [he[0] * e.scale, he[1] * e.scale, he[2] * e.scale], undefined, G.STATIC, assetId);
+        continue;
+      }
       const mesh = new THREE.InstancedMesh(merged.geometry, mat, list.length);
       mesh.castShadow = true;
       mesh.receiveShadow = true;

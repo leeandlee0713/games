@@ -6,6 +6,7 @@ import type {
 import { ProceduralAssetProvider } from './ProceduralAssetProvider';
 import { AstraGLBAssetProvider } from './AstraGLBAssetProvider';
 import { GLBRig } from './GLBRig';
+import { NatureKit } from './NatureKit';
 import { BODY_HEIGHT, type BodyType } from './procedural/CharacterFactory';
 import { setPalette, setSeasonState, type Season } from './procedural/Materials';
 
@@ -67,6 +68,7 @@ export class AssetRegistry implements IAssetRegistry {
   mode: AssetProviderMode = 'procedural-lowpoly';
   readonly procedural = new ProceduralAssetProvider();
   private glb: AstraGLBAssetProvider | null = null;
+  private nature: NatureKit | null = null;
   private renderer: THREE.WebGLRenderer | null = null;
   private readonly byId = new Map<string, AssetManifestEntry>();
   private fallbacks = 0;
@@ -101,8 +103,52 @@ export class AssetRegistry implements IAssetRegistry {
       const obj = this.createFromGLB(assetId, params);
       if (obj) return obj;
     }
+    if (this.nature?.has(assetId)) return this.createFromNature(assetId, params);
     if (this.mode === 'astra-glb-pbr') this.fallbacks++;
     return this.procedural.build(assetId, params);
+  }
+
+  /** 블렌더로 만든 나무·풀·바위 묶음 (실패하면 절차적 모형을 그대로 씀) */
+  async loadNature(base: string): Promise<void> {
+    try {
+      const kit = new NatureKit();
+      await kit.load(base);
+      this.nature = kit;
+    } catch (err) {
+      console.warn('나무 모형을 읽지 못해 간단한 모형을 쓴다', err);
+    }
+  }
+
+  createFar(assetId: string): THREE.Object3D | null {
+    return this.glbReady(assetId) ? null : this.nature?.build(`${assetId}_far`) ?? null;
+  }
+
+  private createFromNature(assetId: string, params: AssetParams): THREE.Object3D {
+    const g = this.nature!.build(assetId)!;
+    const root = new THREE.Group();
+    root.name = assetId;
+    root.add(g);
+    const seed = typeof params.seed === 'number' ? params.seed : 0;
+    g.rotation.y = (seed * 0.7391) % 6.283;
+    g.scale.setScalar(typeof params.scale === 'number' ? params.scale : 1 + (((seed * 0.6180339) % 1) - 0.5) * 0.2 * (seed ? 1 : 0));
+    this.copyGameplay(assetId, params, root);
+    root.userData.assetId = assetId;
+    root.userData.source = 'glb';
+    return root;
+  }
+
+  /** 충돌·문·조명 등은 같은 id+params 의 절차적 빌드에서 그대로 복사 → 게임플레이 동일 */
+  private copyGameplay(assetId: string, params: AssetParams, to: THREE.Object3D): void {
+    const proc = this.procedural.build(assetId, params);
+    for (const k of GAMEPLAY_KEYS) {
+      const v = proc.userData[k];
+      if (v !== undefined) to.userData[k] = JSON.parse(JSON.stringify(v));
+    }
+    proc.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry && !m.geometry.userData.shared) m.geometry.dispose();
+    });
+    proc.removeFromParent();
   }
 
   private createFromGLB(assetId: string, params: AssetParams): THREE.Object3D | null {
@@ -123,19 +169,9 @@ export class AssetRegistry implements IAssetRegistry {
       const avg = given.length ? given.reduce((a, b) => a + b, 0) / given.length : e?.astraUpgrade.scale ?? 1;
       clone.scale.set(sx ?? avg, sy ?? avg, sz ?? avg);
     }
-    // 충돌·문·조명 등은 같은 id+params 의 절차적 빌드에서 그대로 복사 → 게임플레이 동일
-    const proc = this.procedural.build(assetId, params);
-    for (const k of GAMEPLAY_KEYS) {
-      const v = proc.userData[k];
-      if (v !== undefined) clone.userData[k] = JSON.parse(JSON.stringify(v));
-    }
+    this.copyGameplay(assetId, params, clone);
     clone.userData.assetId = assetId;
     clone.userData.source = 'glb';
-    proc.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh && m.geometry && !m.geometry.userData.shared) m.geometry.dispose();
-    });
-    proc.removeFromParent();
     return clone;
   }
 

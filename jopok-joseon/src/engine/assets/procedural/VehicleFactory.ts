@@ -77,64 +77,104 @@ function buildHorseGeo(colors: Record<string, string>, dims: HorseDims = HORSE_D
   const light = new THREE.Color(body).multiplyScalar(1.12).getStyle();
 
   // 몸통 (타원 원통) + 가슴 + 엉덩이 + 기갑 + 안장·언치·등자
-  const b = new MeshBuilder({ seed: 21 });
-  b.cylinder(0.3, 0.3, 1.25, 10, T(0, 1.16, -0.05, Math.PI / 2, 0, 0, 0.92, 1, 1.1), { color: body, noise: 0.04, shadeBottom: 0.2 });
-  b.sphere(0.33, 8, 5, T(0, 1.18, 0.55, 0, 0, 0, 0.9, 1.0, 0.85), { color: body, noise: 0.04, shadeBottom: 0.2 });
-  b.sphere(0.34, 8, 5, T(0, 1.2, -0.62, 0, 0, 0, 0.95, 1.0, 0.9), { color: body, noise: 0.04, shadeBottom: 0.2 });
-  b.box(0.14, 0.12, 0.35, T(0, 1.46, 0.42, -0.25, 0, 0), { color: body, noise: 0.03 });
-  // 언치(안장 깔개)와 안장
-  b.box(0.66, 0.025, 0.6, T(0, 1.445, 0.02), { color: '#2b3d63', noise: 0.02 });
-  b.box(0.38, 0.06, 0.46, T(0, 1.49, 0.02), { color: saddle, noise: 0.03 });
-  b.box(0.3, 0.08, 0.06, T(0, 1.53, 0.24), { color: saddle, noise: 0.02 });
-  b.box(0.32, 0.07, 0.06, T(0, 1.52, -0.2), { color: saddle, noise: 0.02 });
+  const b = new MeshBuilder({ seed: 21, soft: true, surface: 'none' });
+  const barrel: [number, number, number, number][] = [
+    [1.2, -0.99, 0.05, 0.08], [1.2, -0.93, 0.17, 0.2], [1.19, -0.8, 0.25, 0.285], [1.19, -0.6, 0.285, 0.325], [1.165, -0.35, 0.27, 0.3],
+    [1.14, -0.05, 0.285, 0.31], [1.155, 0.2, 0.275, 0.315], [1.19, 0.42, 0.255, 0.33], [1.2, 0.62, 0.235, 0.29], [1.19, 0.78, 0.18, 0.21], [1.19, 0.87, 0.07, 0.09],
+  ];
+  /** 몸통 단면을 z 에서 읽어 조금 띄운 띠 (언치·뱃대끈·가슴걸이) */
+  const band = (z0: number, z1: number, off: number, color: string, arc?: [number, number], surf?: 'cloth'): void => {
+    const pts: [number, number, number, number][] = [];
+    const k = Math.max(1, Math.round((z1 - z0) / 0.12));
+    for (let i = 0; i <= k; i++) {
+      const z = z0 + ((z1 - z0) * i) / k;
+      let j = 0;
+      while (j < barrel.length - 2 && barrel[j + 1][1] < z) j++;
+      const A = barrel[j], B = barrel[j + 1], t = (z - A[1]) / (B[1] - A[1]);
+      pts.push([A[0] + (B[0] - A[0]) * t, z, A[2] + (B[2] - A[2]) * t + off, A[3] + (B[3] - A[3]) * t + off]);
+    }
+    b.sweep(pts, 18, T(), { color, noise: 0.03, surf }, { arc, caps: false });
+  };
+  b.sweep(barrel, 18, T(), { color: body, noise: 0.03, shadeBottom: 0.22 });
+  // 앞가슴 근육
+  for (const sx of [-1, 1]) b.sphere(0.13, 10, 7, T(sx * 0.1, 1.12, 0.74, 0.2, 0, 0, 0.85, 1.25, 0.8), { color: body, noise: 0.03, shadeBottom: 0.15 });
+  // 언치(안장 깔개)·다래(흙받이)·뱃대끈
+  band(-0.3, 0.32, 0.014, '#2b3d63', [-1.55, 1.55], 'cloth');
+  band(-0.27, 0.29, 0.02, '#c9a24a', [-1.62, -1.5]);
+  band(-0.27, 0.29, 0.02, '#c9a24a', [1.5, 1.62]);
+  band(-0.16, 0.24, 0.026, '#4a2f1e', [0.75, 1.95]);
+  band(-0.16, 0.24, 0.026, '#4a2f1e', [-1.95, -0.75]);
+  band(0.06, 0.12, 0.012, '#3a2a1a');
+  // 안장: 앞가리개와 뒷가리개가 솟은 자리
+  b.sweep([[1.5, -0.24, 0.17, 0.05], [1.475, -0.16, 0.19, 0.045], [1.46, 0.0, 0.17, 0.045], [1.475, 0.15, 0.17, 0.045], [1.505, 0.25, 0.13, 0.05]], 14, T(), { color: saddle, noise: 0.02 });
+  b.sweep([[1.44, 0.23, 0.17, 0.05], [1.5, 0.255, 0.15, 0.03], [1.565, 0.285, 0.09, 0.02], [1.58, 0.29, 0.03, 0.01]], 12, T(), { color: saddle, noise: 0.02 });
+  b.sweep([[1.44, -0.22, 0.19, 0.05], [1.5, -0.245, 0.18, 0.03], [1.55, -0.275, 0.12, 0.02], [1.565, -0.28, 0.04, 0.01]], 12, T(), { color: saddle, noise: 0.02 });
   for (const sx of [-1, 1]) {
-    b.box(0.015, 0.5, 0.03, T(sx * 0.3, 1.2, 0.08, 0, 0, sx * 0.12), { color: '#3a2a1a', noise: 0 });
-    b.box(0.07, 0.03, 0.1, T(sx * 0.33, 0.93, 0.08), { color: '#5d5f62', noise: 0 });
-    // 다래(흙받이)
-    b.box(0.012, 0.32, 0.4, T(sx * 0.31, 1.25, 0.02, 0, 0, sx * 0.1), { color: '#4a2f1e', noise: 0.03 });
+    b.box(0.016, 0.5, 0.034, T(sx * 0.315, 1.18, 0.08, 0, 0, sx * 0.05), { color: '#3a2a1a', noise: 0 });
+    b.torus(0.055, 0.011, 5, 10, T(sx * 0.33, 0.93, 0.08, 0, Math.PI / 2, 0), { color: '#5d5f62', noise: 0 });
+    b.box(0.07, 0.016, 0.1, T(sx * 0.33, 0.885, 0.08), { color: '#5d5f62', noise: 0 });
   }
-  // 가슴걸이·후걸이 (붉은 끈)
-  b.box(0.6, 0.04, 0.02, T(0, 1.22, 0.78), { color: saddle, noise: 0 });
-  b.box(0.62, 0.04, 0.02, T(0, 1.18, -0.9, 0.3, 0, 0), { color: saddle, noise: 0 });
+  // 가슴걸이·후걸이 (붉은 끈)와 늘어뜨린 술
+  band(0.58, 0.62, 0.012, saddle);
+  band(-0.74, -0.7, 0.012, saddle, [-2.0, 2.0]);
+  for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) b.cone(0.022, 0.09, 6, T(Math.sin(a) * 0.2, 1.02 - Math.cos(a) * 0.05, 0.62 + Math.cos(a) * 0.17, 0.12, 0, 0), { color: saddle, noise: 0.05 });
 
   // 목·머리 (피벗: 기갑 앞, y 1.35, z 0.62)
-  const n = new MeshBuilder({ seed: 22 });
-  const neckAng = -0.65;
-  n.cylinder(0.13, 0.2, 0.7, 8, T(0, 0.26, 0.16, neckAng, 0, 0, 0.75, 1, 1.1), { color: body, noise: 0.04 });
-  n.box(0.05, 0.55, 0.12, T(0, 0.32, 0.06, neckAng, 0, 0), { color: mane, noise: 0.06 });
-  // 머리: 목 끝 (0, 0.55, 0.38) 에서 앞아래로
-  n.box(0.18, 0.2, 0.3, T(0, 0.55, 0.44, 0.55, 0, 0), { color: body, noise: 0.04 });
-  n.box(0.14, 0.14, 0.3, T(0, 0.43, 0.62, 0.85, 0, 0), { color: light, noise: 0.04 });
+  const n = new MeshBuilder({ seed: 22, soft: true, surface: 'none' });
+  const crest: [number, number, number, number][] = [
+    [-0.16, -0.14, 0.17, 0.25], [0.03, 0.05, 0.135, 0.215], [0.22, 0.19, 0.098, 0.168], [0.4, 0.3, 0.08, 0.13], [0.53, 0.37, 0.073, 0.108], [0.62, 0.42, 0.055, 0.075],
+  ];
+  n.sweep(crest, 14, T(), { color: body, noise: 0.03 });
+  // 머리: 정수리에서 볼을 지나 콧등으로 좁아짐
+  n.sweep([[0.665, 0.33, 0.03, 0.035], [0.635, 0.375, 0.07, 0.085], [0.565, 0.45, 0.084, 0.115], [0.475, 0.54, 0.071, 0.095], [0.385, 0.625, 0.055, 0.07]], 14, T(), { color: body, noise: 0.03 });
+  n.sweep([[0.39, 0.62, 0.0555, 0.0705], [0.325, 0.68, 0.052, 0.063], [0.275, 0.725, 0.052, 0.058], [0.245, 0.752, 0.034, 0.038]], 14, T(), { color: light, noise: 0.03 });
   for (const sx of [-1, 1]) {
-    n.cone(0.035, 0.1, 4, T(sx * 0.06, 0.7, 0.36, -0.2, 0, -sx * 0.2), { color: body, noise: 0 });
-    n.box(0.02, 0.025, 0.025, T(sx * 0.09, 0.58, 0.5), { color: '#111111', noise: 0 });
+    n.sweep([[0.6, 0.35, 0.022, 0.022], [0.665, 0.34, 0.027, 0.02], [0.715, 0.342, 0.022, 0.015], [0.755, 0.35, 0.003, 0.003]], 8, T(sx * 0.042, 0, 0, 0, 0, 0), { color: body, noise: 0 });
+    n.sphere(0.02, 8, 6, T(sx * 0.074, 0.585, 0.475, 0, 0, 0, 0.6, 1, 1.1), { color: '#120d0a', noise: 0 });
+    n.box(0.012, 0.012, 0.05, T(sx * 0.078, 0.61, 0.475, 0.8, 0, 0), { color: shadeHex(body, 0.7), noise: 0 });
+    n.sphere(0.011, 7, 5, T(sx * 0.034, 0.285, 0.763, 0, 0, 0, 0.8, 1.3, 0.6), { color: '#1a1210', noise: 0 });
   }
+  // 갈기: 목덜미를 따라 한쪽으로 늘어진 가닥
+  const locks = 9;
+  for (let i = 0; i < locks; i++) {
+    const t = (i / (locks - 1)) * 3.7 + 1.0;
+    const j = Math.min(crest.length - 2, Math.floor(t)), f = t - j;
+    const A = crest[j], B = crest[j + 1];
+    const y = A[0] + (B[0] - A[0]) * f, z = A[1] + (B[1] - A[1]) * f, h = A[3] + (B[3] - A[3]) * f;
+    const cy = y + h * 0.62, cz = z - h * 0.8;
+    const L = (pony ? 0.24 : 0.17) + 0.03 * Math.sin(i * 2.1);
+    for (const sx of pony ? [-1, 1] : [1]) {
+      n.sweep([[-L, 0.055, 0.004, 0.012], [-L * 0.6, 0.035, 0.016, 0.045], [-L * 0.2, 0.012, 0.022, 0.058], [0.035, -0.005, 0.02, 0.05]], 8, T(sx * 0.03, cy, cz, 0, 0, sx * (0.36 - i * 0.012)), { color: mane, noise: 0.1 });
+    }
+    n.box(0.036, 0.07, 0.09, T(0, cy + 0.01, cz, -0.6, 0, 0), { color: mane, noise: 0.08 });
+  }
+  n.sweep([[0.52, 0.53, 0.004, 0.006], [0.59, 0.49, 0.022, 0.014], [0.66, 0.43, 0.034, 0.022], [0.7, 0.36, 0.026, 0.02]], 8, T(), { color: mane, noise: 0.08 });
   // 굴레 (붉은 끈) + 고삐
-  n.box(0.2, 0.03, 0.03, T(0, 0.45, 0.63, 0.85, 0, 0), { color: saddle, noise: 0 });
-  n.box(0.2, 0.03, 0.03, T(0, 0.6, 0.36, 0.3, 0, 0), { color: saddle, noise: 0 });
-  n.box(0.012, 0.012, 0.6, T(0, 0.38, 0.1, 0.5, 0, 0), { color: '#3a2a1a', noise: 0 });
-
-  if (pony) {
-    // 조랑말: 덥수룩한 갈기 (목 양옆으로 늘어짐) + 앞머리털
-    for (const sx of [-1, 1]) n.box(0.05, 0.55, 0.16, T(sx * 0.05, 0.28, 0.04, neckAng, 0, sx * 0.25), { color: mane, noise: 0.1 });
-    n.box(0.12, 0.12, 0.06, T(0, 0.64, 0.42, 0.9, 0, 0), { color: mane, noise: 0.1 });
+  n.sweep([[0.40, 0.612, 0.061, 0.077], [0.375, 0.635, 0.059, 0.074]], 14, T(), { color: saddle, noise: 0 }, { caps: false });
+  n.sweep([[0.625, 0.385, 0.08, 0.098], [0.605, 0.405, 0.083, 0.107]], 14, T(), { color: saddle, noise: 0 }, { caps: false });
+  for (const sx of [-1, 1]) {
+    n.box(0.012, 0.03, 0.27, T(sx * 0.079, 0.5, 0.51, 0.8, 0, 0), { color: saddle, noise: 0 });
+    n.box(0.012, 0.014, 0.68, T(sx * 0.1, 0.27, 0.33, -0.2, sx * 0.1, 0), { color: '#3a2a1a', noise: 0 });
   }
 
   // 꼬리 (피벗: 엉덩이 뒤, y 1.32, z -0.92)
-  const t = new MeshBuilder({ seed: 23 });
-  t.cylinder(0.05, pony ? 0.13 : 0.09, pony ? 0.8 : 0.7, 6, T(0, pony ? -0.38 : -0.33, -0.08, -0.25, 0, 0), { color: mane, noise: 0.08 });
+  const t = new MeshBuilder({ seed: 23, soft: true, surface: 'none' });
+  const tk = pony ? 1.35 : 1;
+  t.sweep([[-0.82, -0.17, 0.006, 0.008], [-0.7, -0.19, 0.045 * tk, 0.05 * tk], [-0.48, -0.2, 0.066 * tk, 0.075 * tk], [-0.24, -0.17, 0.058 * tk, 0.066 * tk], [-0.07, -0.09, 0.042, 0.048], [0.02, 0.02, 0.034, 0.036]], 11, T(), { color: mane, noise: 0.1 });
 
   // 다리 (피벗 아래로 -Y): 위(넓적다리/팔뚝), 아래(정강이+발굽)
   const legUpper = (front: boolean): THREE.BufferGeometry => {
-    const m = new MeshBuilder({ seed: front ? 24 : 25 });
-    m.cylinder(front ? 0.075 : 0.09, front ? 0.05 : 0.055, UPPER_LEN, 6, T(0, -UPPER_LEN / 2, front ? 0.0 : -0.03), { color: body, noise: 0.04 });
+    const m = new MeshBuilder({ seed: front ? 24 : 25, soft: true, surface: 'none' });
+    m.sweep(front
+      ? [[0.12, 0, 0.06, 0.1], [0.0, 0.0, 0.083, 0.125], [-0.16, 0.0, 0.073, 0.092], [-0.32, 0.004, 0.052, 0.06], [-0.44, 0.004, 0.046, 0.053], [-0.49, 0, 0.042, 0.047]]
+      : [[0.16, 0.02, 0.07, 0.16], [0.02, 0.01, 0.103, 0.195], [-0.14, 0.01, 0.092, 0.145], [-0.29, -0.012, 0.06, 0.082], [-0.41, -0.032, 0.046, 0.06], [-0.49, -0.032, 0.04, 0.05]],
+    12, T(), { color: body, noise: 0.03 });
     return geoOf(m);
   };
   const legLower = (front: boolean): THREE.BufferGeometry => {
-    const m = new MeshBuilder({ seed: front ? 26 : 27 });
-    m.sphere(0.05, 5, 3, T(0, 0, 0), { color: body, noise: 0.02 });
-    m.cylinder(0.04, 0.035, LOWER_LEN - 0.08, 6, T(0, -(LOWER_LEN - 0.08) / 2, 0), { color: body, noise: 0.04 });
-    m.cylinder(0.045, 0.055, 0.05, 6, T(0, -LOWER_LEN + 0.105, 0.005), { color: mane, noise: 0.03 });
+    const m = new MeshBuilder({ seed: front ? 26 : 27, soft: true, surface: 'none' });
+    m.sweep([[0.045, 0, 0.038, 0.044], [0, 0.004, 0.044, 0.051], [-0.07, 0, 0.038, 0.044], [-0.16, -0.003, 0.029, 0.036], [-0.32, -0.003, 0.027, 0.033], [-0.4, -0.002, 0.034, 0.041], [-0.445, 0.006, 0.031, 0.035], [-0.485, 0.012, 0.04, 0.045]], 11, T(), { color: body, noise: 0.03 });
+    m.sweep([[-0.49, -0.03, 0.03, 0.02], [-0.45, -0.036, 0.036, 0.026], [-0.4, -0.02, 0.026, 0.024]], 9, T(), { color: mane, noise: 0.06 });
     m.cylinder(0.05, 0.06, 0.08, 6, T(0, -LOWER_LEN + 0.04, 0.01), { color: hoof, noise: 0.02 });
     return geoOf(m);
   };
@@ -180,16 +220,16 @@ class HorseRig implements MountRig {
     this.body = new THREE.Group();
     this.body.name = 'body';
     this.root.add(this.body);
-    this.body.add(meshOf(geo.body, MAT.character, 'torso'));
+    this.body.add(meshOf(geo.body, MAT.body, 'torso'));
     this.neck = new THREE.Group();
     this.neck.name = 'neck';
     this.neck.position.set(0, 1.35 * s + dy, 0.62 * HORSE_Z * s);
-    this.neck.add(meshOf(geo.neck, MAT.character, 'head'));
+    this.neck.add(meshOf(geo.neck, MAT.body, 'head'));
     this.body.add(this.neck);
     this.tail = new THREE.Group();
     this.tail.name = 'tail';
     this.tail.position.set(0, 1.32 * s + dy, -0.92 * HORSE_Z * s);
-    this.tail.add(meshOf(geo.tail, MAT.character, 'tail'));
+    this.tail.add(meshOf(geo.tail, MAT.body, 'tail'));
     this.body.add(this.tail);
     // 다리: LF, RF, LH, RH — 평보 4박 (LH 0, LF .25, RH .5, RF .75), 횡습보 (RH 0, LH .1, RF .5, LF .6)
     const defs: [number, number, boolean, number, number][] = [
@@ -201,10 +241,10 @@ class HorseRig implements MountRig {
     for (const [x, z, front, wo, go] of defs) {
       const upper = new THREE.Group();
       upper.position.set(x * s, LEG_TOP_Y * kL, z * HORSE_Z * s);
-      upper.add(meshOf(front ? geo.upperF : geo.upperH, MAT.character, 'legUpper'));
+      upper.add(meshOf(front ? geo.upperF : geo.upperH, MAT.body, 'legUpper'));
       const lower = new THREE.Group();
       lower.position.set(0, -UPPER_LEN * kL, front ? 0 : -0.03 * s);
-      lower.add(meshOf(front ? geo.lowerF : geo.lowerH, MAT.character, 'legLower'));
+      lower.add(meshOf(front ? geo.lowerF : geo.lowerH, MAT.body, 'legLower'));
       upper.add(lower);
       this.body.add(upper);
       this.legs.push({ upper, lower, front, walkOff: wo, gallopOff: go });
@@ -426,11 +466,11 @@ function buildOxGeo(colors: Record<string, string>): OxGeo {
   const light = new THREE.Color(body).multiplyScalar(1.18).getStyle();
 
   // 몸통 (소 로컬: 원점 = 몸 아래 바닥, +Z 머리)
-  const b = new MeshBuilder({ seed: 51 });
-  b.cylinder(0.36, 0.36, 1.4, 10, T(0, 1.0, 0, Math.PI / 2, 0, 0, 0.95, 1, 1), { color: body, noise: 0.04, shadeBottom: 0.2 });
-  b.sphere(0.38, 8, 5, T(0, 1.02, 0.6, 0, 0, 0, 0.9, 1.0, 0.8), { color: body, noise: 0.04, shadeBottom: 0.2 });
-  b.sphere(0.37, 8, 5, T(0, 1.04, -0.64, 0, 0, 0, 0.95, 1.0, 0.85), { color: body, noise: 0.04, shadeBottom: 0.2 });
-  b.sphere(0.34, 7, 4, T(0, 0.86, 0, 0, 0, 0, 1, 0.7, 1.6), { color: body, noise: 0.04, shadeBottom: 0.25 });
+  const b = new MeshBuilder({ seed: 51, soft: true, surface: 'none' });
+  b.sweep([
+    [1.08, -1.03, 0.07, 0.1], [1.07, -0.95, 0.21, 0.25], [1.05, -0.8, 0.31, 0.34], [1.03, -0.58, 0.345, 0.375], [0.98, -0.2, 0.37, 0.4],
+    [0.97, 0.15, 0.365, 0.405], [1.02, 0.45, 0.325, 0.385], [1.04, 0.7, 0.275, 0.33], [1.03, 0.88, 0.19, 0.24], [1.03, 0.97, 0.07, 0.1],
+  ], 18, T(), { color: body, noise: 0.03, shadeBottom: 0.24 });
   b.sphere(0.2, 6, 4, T(0, 1.3, 0.48, 0, 0, 0, 0.85, 0.65, 1.3), { color: body, noise: 0.04 });
   b.box(0.08, 0.3, 0.34, T(0, 0.78, 0.86, 0.15, 0, 0), { color: body, noise: 0.03 });
   // 멍에(목에 거는 굽은 나무) + 양옆 고정 막대 + 뱃대끈
@@ -442,7 +482,7 @@ function buildOxGeo(colors: Record<string, string>): OxGeo {
   b.box(0.8, 0.04, 0.04, T(0, 0.98, 0.88), { color: '#5a4630', noise: 0 });
 
   // 머리·목 (피벗 = 목뿌리 (0, 1.15, 0.8))
-  const h = new MeshBuilder({ seed: 52 });
+  const h = new MeshBuilder({ seed: 52, soft: true, surface: 'none' });
   h.cylinder(0.16, 0.22, 0.46, 8, T(0, -0.02, 0.18, 1.2, 0, 0, 0.85, 1, 1), { color: body, noise: 0.04 });
   h.box(0.27, 0.27, 0.42, T(0, -0.1, 0.46, 0.5, 0, 0), { color: body, noise: 0.04 });
   h.box(0.23, 0.18, 0.16, T(0, -0.26, 0.66, 0.5, 0, 0), { color: light, noise: 0.03 });
@@ -461,16 +501,16 @@ function buildOxGeo(colors: Record<string, string>): OxGeo {
   h.box(0.012, 0.012, 0.5, T(0.05, -0.2, 0.45, -0.45, 0, 0.05), { color: '#5a4630', noise: 0 });
 
   // 꼬리 (피벗 = 엉덩이 뒤 (0, 1.18, -0.98))
-  const t = new MeshBuilder({ seed: 53 });
+  const t = new MeshBuilder({ seed: 53, soft: true, surface: 'none' });
   t.cylinder(0.025, 0.035, 0.7, 5, T(0, -0.35, -0.03, -0.08, 0, 0), { color: body, noise: 0.04 });
   t.cone(0.06, 0.18, 5, T(0, -0.78, -0.06, Math.PI, 0, 0), { color: dark, noise: 0.05 });
 
   const upper = (front: boolean): THREE.BufferGeometry => {
-    const m = new MeshBuilder({ seed: front ? 54 : 55 });
+    const m = new MeshBuilder({ seed: front ? 54 : 55, soft: true, surface: 'none' });
     m.cylinder(front ? 0.085 : 0.1, 0.065, OX_UP, 6, T(0, -OX_UP / 2, front ? 0 : -0.02), { color: body, noise: 0.04 });
     return geoOf(m);
   };
-  const lo = new MeshBuilder({ seed: 56 });
+  const lo = new MeshBuilder({ seed: 56, soft: true, surface: 'none' });
   lo.sphere(0.062, 5, 3, T(0, 0, 0), { color: body, noise: 0.02 });
   lo.cylinder(0.055, 0.045, OX_LO - 0.08, 6, T(0, -(OX_LO - 0.08) / 2, 0), { color: body, noise: 0.04 });
   lo.cylinder(0.055, 0.065, 0.08, 6, T(0, -OX_LO + 0.04, 0.01), { color: dark, noise: 0.02 });
@@ -557,14 +597,14 @@ class OxCartRig implements MountRig {
       this.wheels.push(wg);
     }
     this.ox = pivot(frame, 'ox', 0, 0, OX_Z);
-    this.oxBody = pivot(this.ox, 'oxBody', 0, 0, 0, geo.body, MAT.character);
-    this.head = pivot(this.oxBody, 'oxHead', 0, 1.15, 0.8, geo.head, MAT.character);
-    this.tail = pivot(this.oxBody, 'oxTail', 0, 1.18, -0.98, geo.tail, MAT.character);
+    this.oxBody = pivot(this.ox, 'oxBody', 0, 0, 0, geo.body, MAT.body);
+    this.head = pivot(this.oxBody, 'oxHead', 0, 1.15, 0.8, geo.head, MAT.body);
+    this.tail = pivot(this.oxBody, 'oxTail', 0, 1.18, -0.98, geo.tail, MAT.body);
     // 평보 4박: LH 0, LF .25, RH .5, RF .75
     const defs: [number, number, boolean, number][] = [[0.2, 0.55, true, 0.25], [-0.2, 0.55, true, 0.75], [0.2, -0.6, false, 0], [-0.2, -0.6, false, 0.5]];
     for (const [x, z, front, off] of defs) {
-      const upper = pivot(this.oxBody, 'legUpper', x, OX_LEG_TOP, z, front ? geo.upperF : geo.upperH, MAT.character);
-      const lower = pivot(upper, 'legLower', 0, -OX_UP, front ? 0 : -0.02, geo.lower, MAT.character);
+      const upper = pivot(this.oxBody, 'legUpper', x, OX_LEG_TOP, z, front ? geo.upperF : geo.upperH, MAT.body);
+      const lower = pivot(upper, 'legLower', 0, -OX_UP, front ? 0 : -0.02, geo.lower, MAT.body);
       this.legs.push({ upper, lower, front, off });
     }
     this.saddle = pivot(frame, 'saddle', OXCART_SADDLE[0], OXCART_SADDLE[1], OXCART_SADDLE[2]);

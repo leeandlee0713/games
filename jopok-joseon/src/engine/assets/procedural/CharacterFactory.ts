@@ -205,9 +205,36 @@ function tube(
   o: { sx?: number; sz?: number; open?: boolean; x?: number; z?: number; noise?: number; shadeBottom?: number } = {},
 ): void {
   const h = y1 - y0;
+  if (o.open && h > 0.35 && rBot - rTop > 0.03) {
+    // 도포·두루마기·치마 자락: 아래로 갈수록 깊어지는 주름과 부푼 옆선
+    const sx = o.sx ?? 1, sz = o.sz ?? 0.72;
+    const full = rBot - rTop > 0.18;
+    const n = full ? 6 : 4;
+    const pts: [number, number, number, number][] = [];
+    for (let i = 0; i <= n; i++) {
+      const t = 1 - i / n;
+      const r = rTop + (rBot - rTop) * (t + (full ? 0.75 : 0.3) * t * t * (1 - t));
+      pts.push([y0 + (h * i) / n, o.z ?? 0, r * sx, r * sz]);
+    }
+    cx.mb.sweep(pts, full ? 44 : 36, T(o.x ?? 0, 0, 0), { color, bone, noise: o.noise ?? 0.04, shadeBottom: o.shadeBottom }, { caps: false, folds: full ? [11, 0.055] : [8, 0.05] });
+    return;
+  }
   cx.mb.cylinder(rTop, rBot, h, seg, T(o.x ?? 0, (y0 + y1) / 2, o.z ?? 0, 0, 0, 0, o.sx ?? 1, 1, o.sz ?? 0.72), {
     color, bone, noise: o.noise ?? 0.04, shadeBottom: o.shadeBottom,
   }, o.open ?? false);
+}
+
+/** 어깨: 목에서 팔로 비스듬히 흘러내리는 선 */
+function shoulders(cx: Ctx, w: number, h: number, d: number, y: number, color: string, noise = 0.03): void {
+  const r = w / 2;
+  cx.mb.sweep([
+    [y - h * 1.6, 0, r * 0.74, d * 0.68],
+    [y - h * 0.7, 0, r * 0.85, d * 0.64],
+    [y - h * 0.05, 0, r * 0.89, d * 0.55],
+    [y + h * 0.28, 0, r * 0.77, d * 0.49],
+    [y + h * 0.62, 0, r * 0.46, d * 0.42],
+    [y + h * 0.95, 0, r * 0.24, d * 0.36],
+  ], 16, T(), { color, bone: BI.chest, noise });
 }
 
 /** 의복: fn 으로 추가한 정점을 몸통/다리 혼합 가중치로 다시 칠함 */
@@ -271,15 +298,40 @@ function panel(cx: Ctx, wTop: number, wBot: number, yTop: number, yBot: number, 
 function buildHead(cx: Ctx): void {
   const { mb, c, spec } = cx;
   const skin = c.skin;
-  mb.sphere(HR, 7, 5, T(0, HC, 0.004, 0, 0, 0, 0.94, 1.08, 1.0), { color: skin, bone: BI.head, noise: 0.02 });
-  mb.box(0.024, 0.034, 0.03, T(0, HC - 0.014, 0.094), { color: shade(skin, 0.9), bone: BI.head, noise: 0 });
-  for (const sx of [-1, 1]) mb.box(0.024, 0.011, 0.01, T(sx * 0.034, HC + 0.012, 0.088), { color: '#1a1410', bone: BI.head, noise: 0 });
+  const dark = shade(skin, 0.84);
+  // 턱에서 정수리까지 이어지는 얼굴
+  const slim = spec.body === 'female' ? 0.93 : 1;
+  mb.sweep([
+    [HC - 0.112, 0.044, 0.02 * slim, 0.018],
+    [HC - 0.1, 0.034, 0.042 * slim, 0.042],
+    [HC - 0.076, 0.02, 0.062 * slim, 0.066],
+    [HC - 0.044, 0.01, 0.077 * slim, 0.083],
+    [HC - 0.008, 0.005, 0.087, 0.093],
+    [HC + 0.028, 0.002, 0.0895, 0.0965],
+    [HC + 0.06, -0.002, 0.078, 0.083],
+    [HC + 0.086, -0.008, 0.053, 0.057],
+    [HC + 0.1, -0.01, 0.022, 0.026],
+  ], 16, T(), { color: skin, bone: BI.head, noise: 0.015 });
+  // 코: 콧대에서 콧방울로 넓어짐
+  mb.sweep([[HC - 0.034, 0.1, 0.0145, 0.012], [HC - 0.024, 0.104, 0.013, 0.0145], [HC + 0.002, 0.097, 0.008, 0.011], [HC + 0.022, 0.09, 0.006, 0.007]], 8, T(), { color: shade(skin, 0.96), bone: BI.head, noise: 0 });
+  // 입
+  mb.box(0.034, 0.007, 0.012, T(0, HC - 0.058, 0.086), { color: shade(skin, 0.62), bone: BI.head, noise: 0 });
+  mb.box(0.026, 0.008, 0.012, T(0, HC - 0.066, 0.083), { color: spec.body === 'female' ? '#b0554a' : shade(skin, 0.8), bone: BI.head, noise: 0 });
+  for (const sx of [-1, 1]) {
+    // 눈두덩·눈·눈썹·귀
+    mb.sphere(0.0135, 8, 6, T(sx * 0.034, HC + 0.009, 0.0835, 0, sx * 0.3, 0, 1.25, 0.72, 0.8), { color: '#e9e2d6', bone: BI.head, noise: 0 });
+    mb.sphere(0.0068, 7, 5, T(sx * 0.033, HC + 0.009, 0.0925, 0, 0, 0, 1, 1.05, 0.6), { color: '#1a1410', bone: BI.head, noise: 0 });
+    mb.box(0.032, 0.0055, 0.01, T(sx * 0.034, HC + 0.0195, 0.0915, 0, sx * 0.3, -sx * 0.06), { color: dark, bone: BI.head, noise: 0 });
+    mb.box(0.034, 0.006, 0.01, T(sx * 0.036, HC + 0.034, 0.0915, 0, sx * 0.32, -sx * 0.1), { color: shade(c.hair, 0.9), bone: BI.head, noise: 0 });
+    mb.sphere(0.019, 8, 6, T(sx * 0.09, HC - 0.008, -0.004, 0.12, sx * 0.4, 0, 0.42, 1.3, 0.85), { color: shade(skin, 0.94), bone: BI.head, noise: 0 });
+  }
   mb.cylinder(0.042, 0.047, 0.13, 6, T(0, 1.47, 0), { color: skin, bone: BI.neck, noise: 0.02 });
 
   // 수염: 갓·초립·탕건 쓴 사내 (양반·별감·상인)
   const autoBeard = spec.hat === 'heuknip' || spec.hat === 'heuknip_worn' || spec.hat === 'choirip' || spec.hat === 'choirip_grand' || spec.hat === 'tangeon' || spec.outfit === 'cheollik';
   if (spec.body !== 'female' && (spec.beard ?? autoBeard)) {
-    mb.cone(0.032, 0.075, 4, T(0, HC - 0.115, 0.07, Math.PI, 0, 0), { color: c.hair, bone: BI.head, noise: 0 });
+    mb.sweep([[HC - 0.17, 0.082, 0.004, 0.004], [HC - 0.145, 0.078, 0.016, 0.011], [HC - 0.112, 0.068, 0.03, 0.019], [HC - 0.088, 0.066, 0.03, 0.022]], 9, T(), { color: c.hair, bone: BI.head, noise: 0 });
+    for (const sx of [-1, 1]) mb.box(0.026, 0.0065, 0.012, T(sx * 0.017, HC - 0.0475, 0.0875, 0, sx * 0.25, -sx * 0.32), { color: c.hair, bone: BI.head, noise: 0 });
   }
 
   if (spec.gear.includes('scar')) {
@@ -601,9 +653,10 @@ function buildArms(cx: Ctx, style: SleeveStyle, sleeveColor: string, cuffColor?:
     const upperC = style === 'bare' ? c.skin : sleeveColor;
     const foreC = style === 'bare' || style === 'rolled' ? c.skin : sleeveColor;
     // 어깨 + 위팔
-    mb.sphere(pad ? 0.072 : style === 'bare' ? 0.062 : 0.058, 6, 4, T(x, 1.41, 0), { color: upperC, bone: up, noise: 0.03 });
-    mb.cylinder(pad ? 0.07 : wide ? 0.06 : style === 'bare' ? 0.056 : 0.052, pad ? 0.064 : wide ? 0.066 : 0.047, 0.29, 6, T(x, 1.275, 0), { color: upperC, bone: up, noise: 0.04 });
-    // 아래팔
+    mb.sphere(pad ? 0.072 : style === 'bare' ? 0.062 : 0.058, 6, 4, T(x * 0.95, 1.366, 0, 0, 0, side * 0.5, 0.95, 1.12, 1.04), { color: upperC, bone: up, noise: 0.03 });
+    mb.cylinder(pad ? 0.07 : wide ? 0.06 : style === 'bare' ? 0.056 : 0.052, pad ? 0.064 : wide ? 0.066 : 0.047, 0.23, 6, T(x, 1.243, 0), { color: upperC, bone: up, noise: 0.04 });
+    // 팔꿈치 + 아래팔
+    mb.sphere(pad ? 0.063 : style === 'rolled' ? 0.047 : 0.049, 8, 6, T(x, 1.13, 0), { color: foreC, bone: lo, noise: 0.03 });
     mb.cylinder(pad ? 0.062 : 0.046, pad ? 0.054 : 0.04, 0.25, 6, T(x, 1.005, 0), { color: foreC, bone: lo, noise: 0.04 });
     if (style === 'rolled') {
       // 팔꿈치 위로 걷어붙인 소매 뭉치
@@ -626,7 +679,8 @@ function buildArms(cx: Ctx, style: SleeveStyle, sleeveColor: string, cuffColor?:
     }
     if (cuffColor) mb.cylinder(0.044, 0.044, 0.035, 6, T(x, 0.895, 0), { color: cuffColor, bone: lo, noise: 0 });
     // 손 (주먹)
-    mb.box(0.065, 0.09, 0.08, T(x, 0.83, 0.005), { color: c.skin, bone: hand, noise: 0.02 });
+    mb.sweep([[0.775, 0.012, 0.02, 0.026], [0.79, 0.012, 0.03, 0.04], [0.825, 0.008, 0.033, 0.043], [0.86, 0.003, 0.028, 0.034], [0.892, 0, 0.024, 0.027]], 10, T(x, 0, 0), { color: c.skin, bone: hand, noise: 0.02 });
+    mb.box(0.022, 0.05, 0.024, T(x - side * 0.022, 0.835, 0.04, -0.3, 0, -side * 0.25), { color: shade(c.skin, 0.95), bone: hand, noise: 0 });
   }
 }
 
@@ -658,6 +712,7 @@ function buildLegs(cx: Ctx, style: LegStyle, trouserColor: string): void {
     }
     if (style !== 'skirt') {
       const baggy = style === 'baji';
+      mb.sphere(baggy ? 0.077 : 0.069, 10, 7, T(x, 0.485, 0), { color: trouserColor, bone: lo, noise: 0.03 });
       mb.cylinder(baggy ? 0.1 : 0.085, baggy ? 0.078 : 0.07, 0.43, 6, T(x, 0.695, 0), { color: trouserColor, bone: up, noise: 0.04 });
     }
     if (style === 'boots') {
@@ -683,7 +738,7 @@ function buildLegs(cx: Ctx, style: LegStyle, trouserColor: string): void {
 function jacketTorso(cx: Ctx, color: string, y0: number, rBot = 0.175): void {
   garment(cx, 0, () => {
     tube(cx, 0.15, rBot, y0, 1.455, 8, color, BI.chest, { shadeBottom: 0.1 });
-    cx.mb.box(0.43, 0.075, 0.15, T(0, 1.415, 0), { color, bone: BI.chest, noise: 0.03 });
+    shoulders(cx, 0.43, 0.075, 0.15, 1.415, color);
   });
 }
 
@@ -735,7 +790,7 @@ function buildOutfit(cx: Ctx): void {
       garment(cx, 0.45, () => tube(cx, 0.135, 0.37, 0.015, 1.27, 10, c.bottom, BI.hips, { open: true, sz: 0.85, shadeBottom: 0.15 }));
       garment(cx, 0, () => {
         tube(cx, 0.135, 0.148, 1.18, 1.44, 8, c.top, BI.chest, { shadeBottom: 0.05 });
-        mb.box(0.38, 0.06, 0.13, T(0, 1.405, 0), { color: c.top, bone: BI.chest, noise: 0.03 });
+        shoulders(cx, 0.38, 0.06, 0.13, 1.405, c.top, 0.03);
       });
       collarV(cx, WHITE_COLLAR, 1.37);
       goreum(cx, c.accent, 0.26, 1.13);
@@ -761,7 +816,7 @@ function buildOutfit(cx: Ctx): void {
     case 'jeonbok': {
       // 소매 있는 저고리 + 소매 없는 긴 전복 (옆트임)
       jacketTorso(cx, c.sleeve, 0.9);
-      garment(cx, 0, () => mb.box(0.42, 0.08, 0.16, T(0, 1.42, 0), { color: c.top, bone: BI.chest, noise: 0.03 }));
+      garment(cx, 0, () => shoulders(cx, 0.42, 0.08, 0.16, 1.42, c.top, 0.03));
       garment(cx, 0.45, () => {
         panel(cx, 0.3, 0.36, 1.45, 0.48, 0.125, 0.2, 0.02, c.top);
         panel(cx, 0.3, 0.36, 1.45, 0.48, -0.125, -0.19, 0.02, c.top);
@@ -776,7 +831,7 @@ function buildOutfit(cx: Ctx): void {
       // 두정갑: 무릎길이 갑옷 외투 + 두정(징)
       garment(cx, 0, () => {
         tube(cx, 0.165, 0.19, 0.92, 1.455, 8, c.top, BI.chest, { sz: 0.76, shadeBottom: 0.08 });
-        mb.box(0.45, 0.08, 0.16, T(0, 1.415, 0), { color: c.top, bone: BI.chest, noise: 0.03 });
+        shoulders(cx, 0.45, 0.08, 0.16, 1.415, c.top, 0.03);
         mb.cylinder(0.07, 0.075, 0.05, 6, T(0, 1.43, 0), { color: c.bottom, bone: BI.chest, noise: 0 }, true);
       });
       garment(cx, 0.5, () => {
@@ -814,7 +869,7 @@ function buildOutfit(cx: Ctx): void {
     case 'kwaeja': {
       // 쾌자: 화려한 소매 없는 긴 겉옷(옆트임) + 금빛 테두리 — 왈자 협객
       jacketTorso(cx, c.sleeve, 0.9);
-      garment(cx, 0, () => mb.box(0.42, 0.08, 0.16, T(0, 1.42, 0), { color: c.top, bone: BI.chest, noise: 0.03 }));
+      garment(cx, 0, () => shoulders(cx, 0.42, 0.08, 0.16, 1.42, c.top, 0.03));
       garment(cx, 0.45, () => {
         panel(cx, 0.3, 0.38, 1.45, 0.42, 0.125, 0.21, 0.02, c.top);
         panel(cx, 0.3, 0.38, 1.45, 0.42, -0.125, -0.2, 0.02, c.top);
@@ -865,7 +920,7 @@ function buildOutfit(cx: Ctx): void {
       // 솜옷: 두툼한 누비 저고리·바지 (채빙 인부)
       garment(cx, 0, () => {
         tube(cx, 0.168, 0.2, 0.86, 1.455, 8, c.top, BI.chest, { shadeBottom: 0.1 });
-        mb.box(0.47, 0.09, 0.18, T(0, 1.41, 0), { color: c.top, bone: BI.chest, noise: 0.03 });
+        shoulders(cx, 0.47, 0.09, 0.18, 1.41, c.top, 0.03);
         for (const yy of [1.3, 1.16, 1.02]) tube(cx, 0.182 + (1.3 - yy) * 0.06, 0.182 + (1.3 - yy) * 0.06, yy - 0.006, yy + 0.006, 8, shade(c.top, 0.72), BI.chest, { open: true, noise: 0 });
       });
       collarV(cx, shade(c.top, 1.2));
@@ -879,7 +934,7 @@ function buildOutfit(cx: Ctx): void {
       // 면갑(속오군): 솜을 누빈 무릎길이 갑옷 — 가로 누빔 줄, 깃·앞여밈 테, 징 없음
       garment(cx, 0, () => {
         tube(cx, 0.168, 0.196, 0.92, 1.455, 8, c.top, BI.chest, { sz: 0.76, shadeBottom: 0.08, noise: 0.06 });
-        mb.box(0.46, 0.085, 0.17, T(0, 1.415, 0), { color: c.top, bone: BI.chest, noise: 0.04 });
+        shoulders(cx, 0.46, 0.085, 0.17, 1.415, c.top, 0.04);
         mb.cylinder(0.075, 0.08, 0.05, 6, T(0, 1.43, 0), { color: c.trim, bone: BI.chest, noise: 0 }, true);
         for (const yy of [1.33, 1.2, 1.07]) tube(cx, 0.18 + (1.33 - yy) * 0.05, 0.18 + (1.33 - yy) * 0.05, yy - 0.007, yy + 0.007, 8, shade(c.top, 0.7), BI.chest, { open: true, noise: 0, sz: 0.78 });
       });
@@ -938,7 +993,7 @@ function buildOutfit(cx: Ctx): void {
       // 잠녀 물옷: 흰 무명 물적삼(긴소매) + 넓적다리까지 몸을 가리는 물소중이
       garment(cx, 0, () => {
         tube(cx, 0.136, 0.152, 0.92, 1.44, 8, c.top, BI.chest, { shadeBottom: 0.05 });
-        mb.box(0.37, 0.06, 0.13, T(0, 1.405, 0), { color: c.top, bone: BI.chest, noise: 0.03 });
+        shoulders(cx, 0.37, 0.06, 0.13, 1.405, c.top, 0.03);
       });
       collarV(cx, shade(c.top, 0.85), 1.37);
       garment(cx, 0.55, () => tube(cx, 0.155, 0.19, 0.55, 0.99, 8, c.bottom, BI.hips, { open: true, sz: 0.8, shadeBottom: 0.1 }));
@@ -1189,7 +1244,7 @@ function buildGearM4(cx: Ctx, g: Set<string>, waistY: number, waistR: number): v
     garment(cx, 0.1, () => {
       tube(cx, 0.176, 0.205, 0.9, 1.44, 8, fc, BI.chest, { open: true, noise: 0.1, sz: 0.78 });
       tube(cx, 0.208, 0.21, 0.88, 0.93, 8, shade(fc, 1.25), BI.chest, { open: true, noise: 0.1, sz: 0.78 });
-      mb.box(0.44, 0.07, 0.18, T(0, 1.43, 0), { color: shade(fc, 1.2), bone: BI.chest, noise: 0.1 });
+      shoulders(cx, 0.44, 0.07, 0.18, 1.43, shade(fc, 1.2), 0.1);
     });
   }
   if (g.has('tatters')) {
@@ -1249,7 +1304,7 @@ export interface CharacterTemplate {
 }
 
 function buildCharacterGeometry(spec: CharSpec): THREE.BufferGeometry {
-  const mb = new MeshBuilder({ skin: true, seed: 11 });
+  const mb = new MeshBuilder({ skin: true, seed: 11, soft: true, surface: 'cloth', bare: [spec.colors.skin, spec.colors.hair] });
   const cx: Ctx = { mb, marks: [], c: spec.colors, spec };
   buildHead(cx);
   buildHat(cx);
@@ -1285,10 +1340,10 @@ export function buildCharacterTemplate(entry: AssetManifestEntry, variant = 0): 
     bones[i].position.set((r[0] - pr[0]) * s * w, (r[1] - pr[1]) * s, (r[2] - pr[2]) * s * zs);
     if (p >= 0) bones[p].add(bones[i]);
   }
-  const mesh = new THREE.SkinnedMesh(geo, MAT.character);
+  const mesh = new THREE.SkinnedMesh(geo, MAT.body);
   mesh.name = 'body';
   mesh.castShadow = true;
-  mesh.receiveShadow = false;
+  mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   mesh.add(bones[0]);
   const root = new THREE.Group();
@@ -1305,7 +1360,7 @@ export function buildCharacterTemplate(entry: AssetManifestEntry, variant = 0): 
 // ───────────────────────── 임포스터 (정적, ≤220 삼각형) ─────────────────────────
 
 function buildImpostorGeometry(spec: CharSpec): THREE.BufferGeometry {
-  const mb = new MeshBuilder({ seed: 5 });
+  const mb = new MeshBuilder({ seed: 5, surface: 'none' });
   const c = spec.colors;
   const o = (color: string) => ({ color, noise: 0.03 });
   const robe = spec.outfit === 'dopo' || spec.outfit === 'durumagi' || spec.outfit === 'jeogori_chima' || spec.outfit === 'cheollik' || spec.outfit === 'qing_robe' || spec.outfit === 'haori_hakama';
@@ -1583,7 +1638,7 @@ export class CharacterFactory {
     let r = this.impostors.get(key);
     if (!r) {
       const spec = resolveCharSpec(entry, v);
-      r = { geometry: buildImpostorGeometry(spec), material: MAT.character, height: BODY_HEIGHT[spec.body] };
+      r = { geometry: buildImpostorGeometry(spec), material: MAT.body, height: BODY_HEIGHT[spec.body] };
       this.impostors.set(key, r);
     }
     return r;

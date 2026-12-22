@@ -202,7 +202,7 @@ export function latheGeo(key: string, pts: [number, number][], seg: number): THR
     g = lg.toNonIndexed();
     lg.dispose();
     g.deleteAttribute('uv');
-    g.computeVertexNormals();
+    // 법선은 LatheGeometry 의 이어지는 법선을 그대로 씀
     latheCache.set(k, g);
   }
   return g;
@@ -211,9 +211,10 @@ export function latheGeo(key: string, pts: [number, number][], seg: number): THR
 /** 옹기 단지 (높이 h, 최대 반지름 r) */
 export function jarGeo(h: number, r: number, seg = 8, lo = false): THREE.BufferGeometry {
   const hh = r4(h), rr = r4(r);
+  seg = Math.max(seg, 12);
   if (lo) {
     return latheGeo(`jarlo${hh}|${rr}`, [
-      [0, 0], [rr * 0.62, 0], [rr, hh * 0.5], [rr * 0.55, hh * 0.93], [rr * 0.42, hh], [0, hh * 0.97],
+      [0, 0], [rr * 0.6, 0], [rr * 0.9, hh * 0.27], [rr, hh * 0.53], [rr * 0.84, hh * 0.8], [rr * 0.5, hh * 0.94], [rr * 0.54, hh], [0, hh * 0.97],
     ], seg);
   }
   return latheGeo(`jar${hh}|${rr}`, [

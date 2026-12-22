@@ -8,6 +8,8 @@ import { G } from '../engine/PhysicsWorld';
 import { clamp, formatMoney, localToWorld } from '../core/MathUtil';
 import { rng } from '../core/Random';
 import { openJumak } from './Interaction';
+import { surfaceOf } from '../engine/SurfaceTextures';
+import { enableSeasonShading } from '../engine/assets/procedural/Materials';
 
 /**
  * 건물 실내: 문 앞에서 E 로 들어가면 그 건물 위 높은 곳에 건물 크기에 맞춘 방(여러 칸)을 지어 옮겨 놓음.
@@ -119,6 +121,8 @@ function mat(color: string, emissive?: string, rough = 0.88): THREE.MeshStandard
   let m = matCache.get(k);
   if (!m) {
     m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, emissive: emissive ?? '#000000', emissiveIntensity: emissive ? 1 : 0 });
+    const s = emissive ? null : surfaceOf(m.color);
+    if (s === 'wood' || s === 'plaster' || s === 'granite') enableSeasonShading(m, { snow: false, wet: false, surface: 'part', box: s });
     matCache.set(k, m);
   }
   return m;

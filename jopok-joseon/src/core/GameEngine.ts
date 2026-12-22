@@ -1,6 +1,9 @@
 import { loadKorea } from '../world/korea/KoreaGeo';
 import { RegionSystem } from '../gameplay/RegionSystem';
 import * as THREE from 'three';
+import { loadSurfaces } from '../engine/SurfaceTextures';
+import { toTemplate, updateTreeFields } from '../world/TreeField';
+import { GrassField } from '../world/GrassField';
 import { EventBus } from './EventBus';
 import { Input } from './Input';
 import { loadGameData } from './DataLoader';
@@ -8,7 +11,7 @@ import { TimeWeatherSystem, INJEONG_HOUR, PARU_HOUR } from './TimeWeatherSystem'
 import { SaveSystem, type SaveData } from './SaveSystem';
 import type { GameContext } from './GameContext';
 import { formatMoney, angleDiff } from './MathUtil';
-import { RendererAdapter } from '../engine/RendererAdapter';
+import { RendererAdapter, WEBGPU_BUILD } from '../engine/RendererAdapter';
 import { PhysicsWorld } from '../engine/PhysicsWorld';
 import { AudioSynth } from '../engine/AudioSynth';
 import { CameraRig } from '../engine/CameraRig';
@@ -64,6 +67,8 @@ export class GameEngine {
   private ctx!: GameContext;
   private builder!: HanyangBuilder;
   private sky!: SkySystem;
+  private grass: GrassField | null = null;
+  private grassT = 0;
   private hud: HUDManager;
   private running = false;
   private paused = true;
@@ -95,6 +100,8 @@ export class GameEngine {
     assets.setRenderer(renderer.renderer);
     hud.setLoading(0.2, '에셋 목록을 읽는 중');
     await assets.init(data.manifest, 'procedural-lowpoly');
+    hud.setLoading(0.21, '흙과 기와를 고르는 중');
+    await Promise.all([loadSurfaces(import.meta.env.BASE_URL || './'), WEBGPU_BUILD ? null : assets.loadNature(import.meta.env.BASE_URL || './')]);
     const input = new Input(this.canvas);
     const time = new TimeWeatherSystem(bus, data.npc);
     const terrain = new Terrain(data.map);
@@ -117,6 +124,11 @@ export class GameEngine {
     this.builder = new HanyangBuilder(data.map, assets, world, (p, l) => hud.setLoading(0.26 + p * 0.6, l));
     await this.builder.build();
     renderer.scene.add(world.staticRoot, world.dynamicRoot);
+    const tuft = toTemplate(assets.createFar('grass_field'));
+    if (tuft) {
+      this.grass = new GrassField(tuft, (x, z) => terrain.heightAt(x, z), (x, z) => (nav.walkable(x, z) ? terrain.grassAt(x, z) : 0));
+      renderer.scene.add(this.grass.mesh);
+    }
     hud.setLoading(0.88, '사람들을 깨우는 중');
     await new Promise((r) => setTimeout(r, 0));
     this.sky = new SkySystem(renderer, time);
@@ -305,6 +317,8 @@ export class GameEngine {
     const realDt = Math.min(0.1, Math.max(0.0005, (t - this.last) / 1000));
     this.last = t;
     this.fps = this.fps * 0.94 + (1 / realDt) * 0.06;
+    if (this.started && !document.hidden) this.ctx?.renderer.tuneQuality(realDt, this.fps);
+    if (this.ctx) updateTreeFields(this.ctx.renderer.camera.position);
     const t0 = performance.now();
     try {
       this.tick(realDt);
@@ -375,6 +389,15 @@ export class GameEngine {
       ctx.region.chunks.tick(ctx.now);
     }
     this.sky.indoor = ctx.interiors.inside;
+    if (this.grass) {
+      const p = ctx.player.actor.pos;
+      this.grassT += dt;
+      if (this.grassT > 5 && !ctx.terrain.inside(p.x, p.z)) {
+        this.grassT = 0;
+        this.grass.refresh();
+      }
+      this.grass.update(cam.position.x, cam.position.z, !ctx.interiors.inside);
+    }
     this.sky.update(dt, cam.position, ctx.player.actor.pos);
     ctx.terrain.update(dt, cam.position.x, cam.position.z);
     // 소리

@@ -449,7 +449,7 @@ export class ProceduralRig implements CharacterRig {
       head: mk(B[BI.head], 'socket_head', 0, 0.17 * s, 0),
       chest: mk(B[BI.chest], 'socket_chest', 0, 0.05 * s, 0.14 * s),
     };
-    this.mesh.material = MAT.character;
+    this.mesh.material = MAT.body;
   }
 
   // ───────────────────────── 공개 API ─────────────────────────
@@ -584,7 +584,7 @@ export class ProceduralRig implements CharacterRig {
       this.attached[k] = null;
     }
     this.bowString = null;
-    this.mesh.material = MAT.character;
+    this.mesh.material = MAT.body;
     if (this.flashMat) {
       this.flashMat.dispose();
       this.flashMat = null;
@@ -1822,7 +1822,7 @@ export class ProceduralRig implements CharacterRig {
   private updateFlash(dt: number): void {
     if (this.flashT > 0) {
       if (!this.flashMat) {
-        this.flashMat = (MAT.character as THREE.MeshStandardMaterial).clone();
+        this.flashMat = (MAT.body as THREE.MeshStandardMaterial).clone();
         this.flashMat.name = 'proc_flash';
       }
       this.flashT = Math.max(0, this.flashT - dt);
@@ -1830,7 +1830,7 @@ export class ProceduralRig implements CharacterRig {
       this.flashMat.emissive.setRGB(1, 0.55 + 0.45 * k, 0.5 + 0.5 * k);
       this.flashMat.emissiveIntensity = 1.6 * k;
       if (this.mesh.material !== this.flashMat) this.mesh.material = this.flashMat;
-      if (this.flashT <= 0) this.mesh.material = MAT.character;
+      if (this.flashT <= 0) this.mesh.material = MAT.body;
     }
   }
 }
