@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GROUND_GLSL, LAYERS, LAYER_SIZE, PART_GLSL, SURF, type SurfaceName } from '../../SurfaceTextures';
+import { GROUND_GLSL, KIT_GLSL, KIT_TEX, LAYERS, LAYER_SIZE, PART_GLSL, SURF, type KitSheet, type SurfaceName } from '../../SurfaceTextures';
 
 /**
  * 절차적 에셋이 공유하는 머티리얼.
@@ -32,6 +32,11 @@ export const MAT = {
   ice: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.05, flatShading: true, transparent: true, opacity: 0.8 }),
   /** 금속 — 환도 날, 조총 총열, 투구, 대종 */
   metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.65, flatShading: true }),
+  /** 블렌더로 빚은 인물·짐승 — 옷감 결 + 주름·이목구비 그림판(aKit) */
+  figure: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0 }),
+  beast: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 }),
+  /** 블렌더로 만든 쇠붙이 — 이어지는 음영 */
+  steel: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.7 }),
   /** 초롱·등 — 밤에 emissiveIntensity 가 올라갑니다 */
   lantern: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, emissive: new THREE.Color(0xffa850), emissiveIntensity: 0, flatShading: true }),
   /** 창호지 창 — 밤에 은은하게 빛납니다 */
@@ -212,6 +217,8 @@ export interface SeasonShadingOpts {
   surface?: 'part' | 'ground' | 'road';
   /** 잎 그림판 카드: 바람에 흔들리고, 볕이 비쳐 듦 */
   card?: 'tree' | 'grass';
+  /** 블렌더로 구운 주름·채색 그림판 (정점 속성 aKit) */
+  kit?: KitSheet;
 }
 
 /**
@@ -228,7 +235,7 @@ export function enableSeasonShading(material: THREE.Material, opts: SeasonShadin
   const leaf = !!opts.leaf;
   const surf = opts.surface;
   const card = opts.card;
-  const key = `jpSeason|${snow ? 's' : ''}${wet ? 'w' : ''}${leaf ? 'l' : ''}|${surf ?? ''}|${card ?? ''}|${opts.box ?? ''}`;
+  const key = `jpSeason|${snow ? 's' : ''}${wet ? 'w' : ''}${leaf ? 'l' : ''}|${surf ?? ''}|${card ?? ''}|${opts.box ?? ''}|${opts.kit ?? ''}`;
   m.userData.jpSeason = key;
   // 이 모듈은 렌더러보다 먼저 읽히므로, 대기 값을 붙이는 공통 처리(원형 메서드)는 컴파일할 때 찾아 씀
   const own = Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') ? m.onBeforeCompile : null;
@@ -275,7 +282,16 @@ export function enableSeasonShading(material: THREE.Material, opts: SeasonShadin
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${G.fragPars}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${G.color}`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${G.rough}`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${G.normal}`);
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${opts.kit ? KIT_GLSL.normal : ''}${G.normal}`);
+      if (opts.kit) {
+        Object.assign(shader.uniforms, KIT_TEX[opts.kit]);
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute vec2 aKit;\nvarying vec2 vKit;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKit = aKit;');
+        fs = fs
+          .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${KIT_GLSL.pars}`)
+          .replace('#include <roughnessmap_fragment>', `${KIT_GLSL.color}\n#include <roughnessmap_fragment>`);
+      }
     }
     shader.fragmentShader = fs;
   };
@@ -291,6 +307,8 @@ enableSeasonShading(MAT.everCard, { card: 'tree' });
 enableSeasonShading(MAT.grassCard, { card: 'grass' });
 enableSeasonShading(MAT.ice, { wet: false });
 enableSeasonShading(MAT.body, { snow: false, wet: false, surface: 'part' });
+enableSeasonShading(MAT.figure, { snow: false, wet: false, surface: 'part', kit: 'people' });
+enableSeasonShading(MAT.beast, { snow: false, wet: false, surface: 'part', kit: 'animals' });
 
 interface LeafPalette { a: string; b: string; bloom: string; bloomFrac: number; grass: [number, number, number] }
 const LEAF: Record<Season, LeafPalette> = {

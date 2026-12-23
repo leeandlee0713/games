@@ -9,7 +9,7 @@ import { clamp, hexToRgb, pointInRect, pointSegDist, smoothstep } from '../core/
 import { pal } from '../engine/assets/procedural/Materials';
 
 /**
- * DEM 지형: 2m 격자 높이장(Rapier heightfield) + 100m 청크 렌더 메쉬(정점 색상) + 도로 띠 + 물.
+ * DEM 지형: 2m 격자 높이장(Rapier heightfield) + 150m 청크 렌더 메쉬(정점 색상, 멀면 성긴 그물) + 도로 띠 + 물.
  * 좌표: x=동, z=남(북쪽이 -z), 1 = 1m.
  */
 export class Terrain {
@@ -261,11 +261,79 @@ export class Terrain {
   }
 
   /** 렌더 메쉬 (청크) 생성 */
+  private chunks: { mesh: THREE.Mesh; full: THREE.BufferGeometry; far: THREE.BufferGeometry; x0: number; x1: number; z0: number; z1: number }[] = [];
+  private lodX = 1e9;
+  private lodZ = 1e9;
+
+  /** 주인공 둘레만 촘촘한 땅, 나머지는 성긴 땅 (4 m 넘게 움직였을 때만 다시 고름) */
+  updateLod(x: number, z: number): void {
+    if (Math.abs(x - this.lodX) < 4 && Math.abs(z - this.lodZ) < 4) return;
+    this.lodX = x;
+    this.lodZ = z;
+    for (const c of this.chunks) {
+      const d = Math.hypot(Math.max(c.x0 - x, x - c.x1, 0), Math.max(c.z0 - z, z - c.z1, 0));
+      if (d < 70) c.mesh.geometry = c.full;
+      else if (d > 90) c.mesh.geometry = c.far;
+    }
+  }
+
+  /**
+   * 먼 조각의 성긴 그물: 5칸씩 한 묶음으로 그리되, 높이가 12 cm 넘게 어긋나는 묶음(둑·골짜기)은 그대로 둠.
+   * 조각 가장자리와 촘촘한 묶음 옆은 원래 꼭짓점을 모두 써서 틈이 생기지 않음.
+   */
+  private coarseIndex(x0: number, z0: number, nx: number, nz: number): number[] {
+    const B = 5, c = 2, N = this.n + 1, bx = nx / B, bz = nz / B;
+    const H = (i: number, j: number): number => this.heights[(x0 + i) * N + z0 + j];
+    const at = (i: number, j: number): number => i * (nz + 1) + j;
+    const fine = new Uint8Array(bx * bz);
+    for (let p = 0; p < bx; p++) for (let q = 0; q < bz; q++) {
+      const i0 = p * B, j0 = q * B;
+      const hc = H(i0 + c, j0 + c), h = [H(i0, j0 + B), H(i0 + B, j0 + B), H(i0 + B, j0), H(i0, j0)];
+      const cx = [-c, B - c, B - c, -c], cz = [B - c, B - c, -c, -c];
+      let worst = 0;
+      for (let i = 0; i <= B; i++) for (let j = 0; j <= B; j++) {
+        const x = i - c, z = j - c;
+        for (let k = 0; k < 4; k++) {
+          const l = (k + 1) & 3, det = cx[k] * cz[l] - cx[l] * cz[k];
+          const u = (x * cz[l] - cx[l] * z) / det, v = (cx[k] * z - x * cz[k]) / det;
+          if (u < -1e-6 || v < -1e-6) continue;
+          worst = Math.max(worst, Math.abs(H(i0 + i, j0 + j) - (hc + (h[k] - hc) * u + (h[l] - hc) * v)));
+          break;
+        }
+      }
+      fine[p * bz + q] = worst > 0.12 ? 1 : 0;
+    }
+    const idx: number[] = [];
+    const isFine = (p: number, q: number): boolean => p < 0 || q < 0 || p >= bx || q >= bz || fine[p * bz + q] === 1;
+    for (let p = 0; p < bx; p++) for (let q = 0; q < bz; q++) {
+      const i0 = p * B, j0 = q * B;
+      if (fine[p * bz + q]) {
+        for (let i = i0; i < i0 + B; i++) for (let j = j0; j < j0 + B; j++) {
+          const a = at(i, j), b = at(i + 1, j), d = at(i, j + 1), e = at(i + 1, j + 1);
+          idx.push(a, d, b, b, d, e);
+        }
+        continue;
+      }
+      // 가운데 꼭짓점에서 부채꼴로: 위(+z) → 오른쪽(+x) → 아래 → 왼쪽
+      const ring: number[] = [];
+      const side = (dense: boolean, f: (t: number) => number): void => {
+        for (let t = 0; t < B; t += dense ? 1 : B) ring.push(f(t));
+      };
+      side(isFine(p, q + 1), (t) => at(i0 + t, j0 + B));
+      side(isFine(p + 1, q), (t) => at(i0 + B, j0 + B - t));
+      side(isFine(p, q - 1), (t) => at(i0 + B - t, j0));
+      side(isFine(p - 1, q), (t) => at(i0, j0 + t));
+      const m = at(i0 + c, j0 + c);
+      for (let k = 0; k < ring.length; k++) idx.push(m, ring[k], ring[(k + 1) % ring.length]);
+    }
+    return idx;
+  }
+
   buildMeshes(): void {
     const mask = this.roadMask();
     this.grassW = new Float32Array((this.n + 1) * (this.n + 1));
     const roadC = hexToRgb(pal('road', '#b39a70'));
-    const chunkCells = 50;
+    const chunkCells = 75;
     const chunks = Math.ceil(this.n / chunkCells);
     const N = this.n + 1;
     const col: [number, number, number] = [0, 0, 0];
@@ -316,10 +384,16 @@ export class Terrain {
         g.setIndex(idx);
         g.computeVertexNormals();
         g.computeBoundingSphere();
-        const m = new THREE.Mesh(g, this.material);
+        const far = new THREE.BufferGeometry();
+        for (const name of ['position', 'color', 'aGround', 'normal']) far.setAttribute(name, g.getAttribute(name));
+        far.setIndex(this.coarseIndex(x0, z0, nx, nz));
+        far.boundingSphere = g.boundingSphere;
+        const m = new THREE.Mesh(far, this.material);
         m.receiveShadow = true;
         m.matrixAutoUpdate = false;
         this.group.add(m);
+        const px = -this.half + x0 * this.cell, pz = -this.half + z0 * this.cell;
+        this.chunks.push({ mesh: m, full: g, far, x0: px, x1: px + nx * this.cell, z0: pz, z1: pz + nz * this.cell });
       }
     }
     this.buildRoads();

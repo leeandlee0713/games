@@ -315,7 +315,7 @@ export class CitizenAI implements Brain {
     }
     this.leader = null;
     // 이번 프레임 길찾기 예산이 바닥났으면 잠깐 뒤 다시 (실패해서 멍하니 서 있지 않게)
-    if (ctx.nav.searchesThisFrame > 6) {
+    if (ctx.nav.busy) {
       this.state = 'idle';
       this.t = 0.15 + rng.next() * 0.5;
       return;
@@ -333,7 +333,7 @@ export class CitizenAI implements Brain {
       const d = Math.hypot(p.x - n.pos.x, p.z - n.pos.z);
       if (d < 8 || d > 90) continue;
       if (n.goTo(p.x + rng.range(-1.5, 1.5), p.z + rng.range(-1.5, 1.5), n.def2.walk)) return;
-      if (ctx.nav.searchesThisFrame > 6) {
+      if (ctx.nav.busy) {
         this.state = 'idle';
         this.t = 0.2 + rng.next() * 0.5;
         return;
@@ -415,7 +415,7 @@ export class CitizenAI implements Brain {
         this.state = 'wander';
         return true;
       }
-      if (ctx.nav.searchesThisFrame > 6) {
+      if (ctx.nav.busy) {
         this.state = 'idle';
         this.t = 0.2 + rng.next() * 0.5;
         return true;

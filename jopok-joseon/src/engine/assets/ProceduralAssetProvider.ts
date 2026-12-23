@@ -129,6 +129,12 @@ export class ProceduralAssetProvider implements IAssetProvider {
     return new ProceduralRig(inst.root, inst.mesh, inst.height, assetId);
   }
 
+  /** 몸 도형만 미리 만들어 둠 */
+  warmCharacter(assetId: string, variant = 0): void {
+    const e = this.byId.get(assetId);
+    if (e?.procedural.builder === 'character') this.characters.getTemplate(e, variant);
+  }
+
   buildMount(assetId: string): MountRig {
     let e = this.byId.get(assetId);
     if (!e || !MOUNT_BUILDERS.has(String(e.procedural.builder))) {

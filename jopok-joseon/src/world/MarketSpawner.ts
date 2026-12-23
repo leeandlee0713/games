@@ -243,7 +243,7 @@ export class MarketSpawner {
       this.spots.push({ role: 'crowd', type: crowdTypes[i % crowdTypes.length], x, z, yaw: 0, npc: null, coolUntil: 0 });
     }
     // 장터 깃발
-    add('banner_jumak', x0 + 2, midZ - 10, 0, { text: '송파장' });
+    add('prop_banner_jumak', x0 + 2, midZ - 10, 0, { text: '송파장' });
     if (this.ctx.player.actor.pos.distanceTo(new THREE.Vector3((x0 + x1) / 2, 0, midZ)) < 400) {
       ctx.hud.notify(`${this.def.name}(${this.def.hanja})이 섰다 — 칠패 동쪽 들판`, 'info', 4);
     }

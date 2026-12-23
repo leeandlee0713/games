@@ -515,6 +515,22 @@ export class Screens {
         w.append(inp, out);
         return w;
       };
+      const choice = <K extends 'graphics'>(k: K, options: [SettingsValues[K], string][]): HTMLElement => {
+        const w = make('span', 'jp-menu__seg');
+        const btns = options.map(([val, label]) => {
+          const b = make('button', 'jp-menu__toggle', label);
+          b.type = 'button';
+          b.classList.toggle('is-on', v[k] === val);
+          b.addEventListener('click', () => {
+            acc.set(k, val);
+            btns.forEach((x) => x.classList.toggle('is-on', x === b));
+          });
+          return b;
+        });
+        w.append(...btns);
+        return w;
+      };
+      row('화질', choice('graphics', [['auto', '자동'], ['high', '높음'], ['medium', '보통'], ['low', '낮음']]), '자동은 화면이 끊기지 않게 스스로 맞춥니다.');
       row('시점 조작', toggle('freeLook', '마우스로 둘러보기', '이동 방향 따라가기'), '게임 중 좌클릭으로도 바꿉니다.');
       row('보는 방식', toggle('firstPerson', '1인칭', '3인칭'), 'V 키로도 바꿉니다.');
       row('카메라 거리', slider('camDistance', 3, 14, 0.5, (n) => `${n.toFixed(1)}m`));

@@ -5,6 +5,8 @@ import type { NavGrid } from './NavGrid';
 import type { Terrain } from './Terrain';
 import type { Zones } from './Zones';
 import { damp } from '../core/MathUtil';
+import { Lamps, type Lamp } from '../engine/Lamps';
+import { freezeChildren } from '../engine/MeshTools';
 
 export type InteractKind = 'jumak' | 'stones' | 'pickup' | 'hide' | 'well' | 'hyeminseo' | 'gyeokjaeng';
 
@@ -75,14 +77,7 @@ export interface Barricade {
   obj: THREE.Object3D;
 }
 
-export interface LanternLight {
-  x: number;
-  y: number;
-  z: number;
-  color: number;
-  intensity: number;
-  distance: number;
-}
+export type LanternLight = Lamp;
 
 export interface Door {
   x: number;
@@ -136,7 +131,10 @@ export class HanyangWorld {
   private gateAnim = 1;
   marketOpen = true;
   barricadesActive = false;
-  private pointLights: THREE.PointLight[] = [];
+  private readonly lamps: Lamps;
+  /** 들어가 있는 방의 등불 (있으면 거리 초롱은 끔) */
+  roomLamps: Lamp[] = [];
+  private nearLamps: { l: Lamp; d: number }[] = [];
   private nextId = 1;
 
   constructor(
@@ -147,12 +145,9 @@ export class HanyangWorld {
   ) {
     this.staticRoot.name = 'world_static';
     this.dynamicRoot.name = 'world_dynamic';
-    for (let i = 0; i < 6; i++) {
-      const l = new THREE.PointLight(0xffb566, 0, 14, 1.6);
-      l.visible = false;
-      this.pointLights.push(l);
-      this.dynamicRoot.add(l);
-    }
+    freezeChildren(this.staticRoot);
+    freezeChildren(this.terrain.group);
+    this.lamps = new Lamps(this.dynamicRoot);
   }
 
   newId(): number {
@@ -222,8 +217,15 @@ export class HanyangWorld {
     p.mesh.instanceMatrix.needsUpdate = true;
   }
 
+  private propMap = new Map<number, Destructible>();
+  private propMapOf: Destructible[] | null = null;
   propById(id: number): Destructible | undefined {
-    return this.props.find((p) => p.id === id);
+    // 목록이 바뀌었을 때만 다시 만듦
+    if (this.propMapOf !== this.props || this.propMap.size !== this.props.length) {
+      this.propMapOf = this.props;
+      this.propMap = new Map(this.props.map((p) => [p.id, p]));
+    }
+    return this.propMap.get(id);
   }
 
   /** 근처 파괴물 (원기둥 판정) */
@@ -239,8 +241,7 @@ export class HanyangWorld {
     if (visible) p.mesh.setMatrixAt(p.index, p.matrix);
     else p.mesh.setMatrixAt(p.index, ZERO);
     p.mesh.instanceMatrix.needsUpdate = true;
-    p.collider?.setEnabled(visible);
-    this.physics.markDirty();
+    this.physics.setSolid(p.collider, visible);
     if (p.noNav) return;
     if (visible && !p.navBlocked) {
       this.nav.markOBB(p.x, p.z, p.half[0], p.half[2], p.yaw, 0.25, 1);
@@ -280,8 +281,7 @@ export class HanyangWorld {
 
   setGate(open: boolean): void {
     this.gateOpen = open;
-    this.gateCollider?.setEnabled(!open);
-    this.physics.markDirty();
+    this.physics.setSolid(this.gateCollider, !open);
   }
 
   setBarricades(on: boolean): void {
@@ -290,8 +290,7 @@ export class HanyangWorld {
     for (const b of this.barricades) {
       b.active = on;
       b.obj.visible = on;
-      b.collider?.setEnabled(on);
-      this.physics.markDirty();
+      this.physics.setSolid(b.collider, on);
       this.nav.markOBB(b.x, b.z, 2.0, 0.45, b.yaw, 0.3, on ? 1 : -1);
     }
   }
@@ -311,31 +310,29 @@ export class HanyangWorld {
       }
       if (it.marker && it.enabled) it.marker.rotation.y += dt * 1.2;
     }
-    // 밤 초롱 점광원: 가까운 6개만
-    const lit = night01 > 0.35;
-    if (!lit) {
-      for (const l of this.pointLights) l.visible = false;
-      return;
-    }
-    const near: { l: LanternLight; d: number }[] = [];
-    for (const l of this.lights) {
-      const d = (l.x - focus.x) ** 2 + (l.z - focus.z) ** 2;
-      if (d < 70 * 70) near.push({ l, d });
-    }
-    near.sort((a, b) => a.d - b.d);
-    for (let i = 0; i < this.pointLights.length; i++) {
-      const pl = this.pointLights[i];
-      const n = near[i];
-      if (!n) {
-        pl.visible = false;
-        continue;
+    this.updateLamps(focus, Math.min(1, (night01 - 0.35) * 3), now);
+  }
+
+  /** 등불: 방 안이면 방의 등잔, 밤거리면 가까운 초롱 몇 개만 */
+  private updateLamps(focus: THREE.Vector3, night: number, now: number): void {
+    this.lamps.begin();
+    for (const l of this.roomLamps) this.lamps.add(l);
+    if (night > 0 && !this.roomLamps.length) {
+      // 하나 더 골라 그 거리에서 서서히 꺼지게 함 (걷다가 불이 갑자기 켜지고 꺼지지 않게)
+      const max = this.lamps.max + 1, near = this.nearLamps;
+      near.length = 0;
+      for (const l of this.lights) {
+        const d = Math.hypot(l.x - focus.x, l.z - focus.z);
+        if (d > 70 || (near.length === max && d >= near[max - 1].d)) continue;
+        if (near.length === max) near.pop();
+        let i = near.length;
+        while (i > 0 && near[i - 1].d > d) i--;
+        near.splice(i, 0, { l, d });
       }
-      pl.visible = true;
-      pl.position.set(n.l.x, n.l.y, n.l.z);
-      pl.color.setHex(n.l.color);
-      pl.distance = n.l.distance;
-      pl.intensity = n.l.intensity * Math.min(1, (night01 - 0.35) * 3) * (0.92 + Math.sin(now * 9 + i) * 0.04);
+      const edge = near.length === max ? near[max - 1].d : 70;
+      for (const { l, d } of near) this.lamps.add(l, night * Math.min(1, (edge - d) / 5) * (0.92 + Math.sin(now * 9 + l.x * 1.7 + l.z) * 0.04));
     }
+    this.lamps.end();
   }
 }
 

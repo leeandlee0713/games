@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AssetManifestEntry } from '../../../core/types';
 import type { ImpostorResource } from '../IAssetProvider';
+import { weld } from '../../MeshTools';
 import { MeshBuilder, T } from './MeshBuilder';
 import { MAT } from './Materials';
 
@@ -1323,7 +1324,8 @@ function buildCharacterGeometry(spec: CharSpec): THREE.BufferGeometry {
 
 export function buildCharacterTemplate(entry: AssetManifestEntry, variant = 0): CharacterTemplate {
   const spec = resolveCharSpec(entry, variant);
-  const geo = buildCharacterGeometry(spec);
+  const raw = buildCharacterGeometry(spec);
+  const geo = weld(raw, true);
   const s = BODY_HEIGHT[spec.body] / 1.68;
   const w = BODY_WIDTH[spec.body];
   const zs = BODY_DEPTH[spec.body];
@@ -1354,7 +1356,7 @@ export function buildCharacterTemplate(entry: AssetManifestEntry, variant = 0): 
   mesh.bind(skeleton);
   const height = BODY_HEIGHT[spec.body];
   root.userData = { assetId: entry.assetId, source: 'procedural', height, body: spec.body, variant };
-  return { root, mesh, height, triangles: geo.getAttribute('position').count / 3 };
+  return { root, mesh, height, triangles: raw.getAttribute('position').count / 3 };
 }
 
 // ───────────────────────── 임포스터 (정적, ≤220 삼각형) ─────────────────────────

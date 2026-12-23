@@ -1,6 +1,9 @@
 import type { GameContext } from './GameContext';
 
-/** 브라우저에 저장되는 플레이 설정 (시점·감도·소리) */
+export type GraphicsMode = 'auto' | 'high' | 'medium' | 'low';
+const QUALITY = { auto: 'auto', high: 2, medium: 1, low: 0 } as const;
+
+/** 브라우저에 저장되는 플레이 설정 (시점·감도·소리·화질) */
 export interface SettingsData {
   freeLook: boolean;
   firstPerson: boolean;
@@ -12,6 +15,8 @@ export interface SettingsData {
   volume: number;
   /** 화면 안내문 */
   hints: boolean;
+  /** 화질 */
+  graphics: GraphicsMode;
 }
 
 const KEY = 'jopok_settings_v1';
@@ -25,6 +30,7 @@ const DEFAULTS: SettingsData = {
   invertY: false,
   volume: 1,
   hints: true,
+  graphics: 'auto',
 };
 
 export class Settings {
@@ -41,7 +47,7 @@ export class Settings {
 
   /** 저장된 값을 게임에 반영 */
   apply(): void {
-    const { camera, input, audio } = this.ctx;
+    const { camera, input, audio, renderer } = this.ctx;
     const d = this.data;
     camera.freeLook = d.freeLook;
     camera.firstPerson = d.firstPerson;
@@ -50,6 +56,8 @@ export class Settings {
     input.invertY = d.invertY;
     audio.setUserVolume(d.volume);
     this.ctx.hud.hintsEnabled = d.hints;
+    renderer.qualityMode = QUALITY[d.graphics] ?? 'auto';
+    renderer.applyQuality();
     this.ctx.engineRelock?.();
   }
 

@@ -9,7 +9,8 @@ import { CitizenAI } from '../ai/CitizenAI';
 import { KoreaGeo, type HubDef } from '../world/korea/KoreaGeo';
 import { WorldChunkManager } from '../world/korea/WorldChunkManager';
 import { Placer } from '../world/korea/Placer';
-import { buildHub, type HubAct, type HubRuntime, type HubZone } from '../world/korea/TownBuilder';
+import { hubSteps, type HubAct, type HubRuntime, type HubZone } from '../world/korea/TownBuilder';
+import { advance, finish } from '../core/Steps';
 import { formatMoney } from '../core/MathUtil';
 import { rng } from '../core/Random';
 import { HY_HALF } from '../world/HanyangScale';
@@ -94,6 +95,9 @@ const SHOPS: Record<string, RShop> = {
 };
 
 
+/** 한 프레임에 땅 조각과 고을을 짓는 데 쓰는 시간 (ms) */
+const HUB_MS = 3.5;
+
 /**
  * M4 팔도: 지형 흘려 읽기, 거점 세우기, 지역·법령 판정, 역참 파발 이동, 나루, 어음, 지방 관헌, 지역 규칙.
  */
@@ -106,6 +110,8 @@ export class RegionSystem {
   visited = new Set<string>();
   private rules: RegionalRulesData | null = null;
   private hubs = new Map<string, LoadedHub>();
+  /** 다가오는 중이라 조금씩 짓고 있는 고을 */
+  private hubJob: { hub: HubDef; placer: Placer; steps: Generator<void>; hurry: boolean } | null = null;
   private hubT = 0;
   private trackT = 0;
   private region: HudRegion;
@@ -144,13 +150,17 @@ export class RegionSystem {
     this.region = { inHanyang: true, provinceId: 'gyeonggi', province: '경기도', provinceHanja: '경기도', place: '한양 도성', placeHanja: '한양', hubId: null, lawOrg: '좌·우포도청' };
   }
 
-  async loadRules(base: string): Promise<void> {
+  static async loadRules(base: string): Promise<RegionalRulesData | null> {
     try {
       const r = await fetch(base + 'data/regions/regional_rules.json');
-      if (r.ok) this.rules = (await r.json()) as RegionalRulesData;
+      return r.ok ? ((await r.json()) as RegionalRulesData) : null;
     } catch {
-      this.rules = null;
+      return null;
     }
+  }
+
+  setRules(rules: RegionalRulesData | null): void {
+    this.rules = rules;
   }
 
   init(): void {
@@ -223,6 +233,8 @@ export class RegionSystem {
     this.outsideK += ((e > HY_HALF + 20 ? 1 : 0) - this.outsideK) * Math.min(1, dt * 0.8);
     if (ctx.terrain.frozen !== this.geo.ice) this.chunks.setFrozen(ctx.terrain.frozen);
     this.chunks.update(p.x, p.z);
+    // 땅 조각을 짓고 남은 시간만큼 고을을 이어 지음
+    if (this.hubJob && advance(this.hubJob.steps, HUB_MS - this.chunks.stats.ms)) this.hubJob = null;
     this.updateJourney(dt);
     this.hubT -= dt;
     if (this.hubT <= 0) {
@@ -446,17 +458,47 @@ export class RegionSystem {
       const d = Math.hypot(hub.x - p.x, hub.z - p.z);
       const loaded = this.hubs.get(hub.id);
       const near = hub.auto ? 560 : 900;
-      if (!loaded && d < near) this.loadHub(hub);
-      else if (loaded && d > near + 300) this.unloadHub(loaded);
+      if (loaded) {
+        if (d > near + 300) this.unloadHub(loaded);
+      } else if (d < hub.r + 180) this.finishHub(hub);
+      else if (d < near) this.hubJob ??= this.startHub(hub);
+      else if (this.hubJob?.hub === hub && d > near + 100) this.dropHubJob();
     }
     for (const h of this.hubs.values()) this.populateHub(h, Math.hypot(h.hub.x - p.x, h.hub.z - p.z));
   }
 
-  private loadHub(hub: HubDef): void {
+  private startHub(hub: HubDef): NonNullable<RegionSystem['hubJob']> {
+    const placer = new Placer(this.ctx.assets, this.ctx.physics, this.ctx.world, (x, z) => this.geo.heightAt(x, z));
+    return { hub, placer, steps: this.raiseHub(hub, placer), hurry: false };
+  }
+
+  /** 코앞에 있는 고을은 (순간 이동 직후 등) 곧바로 끝까지 지음 */
+  private finishHub(hub: HubDef): void {
+    const mine = this.hubJob?.hub === hub;
+    const job = mine ? this.hubJob! : this.startHub(hub);
+    const other = mine ? null : this.hubJob;
+    job.hurry = true;
+    this.hubJob = job;
+    finish(job.steps);
+    this.hubJob = other;
+  }
+
+  private dropHubJob(): void {
+    const job = this.hubJob;
+    if (!job) return;
+    this.hubJob = null;
+    job.steps.return(undefined);
+    job.placer.dispose(null, false);
+  }
+
+  private *raiseHub(hub: HubDef, p: Placer): Generator<void> {
     const ctx = this.ctx;
-    const p = new Placer(ctx.assets, ctx.physics, ctx.world, (x, z) => this.geo.heightAt(x, z));
-    const rt = buildHub(this.geo, hub, p, ctx.physics);
-    p.commit(this.chunks.group, `hub_${hub.id}`);
+    const rt = yield* hubSteps(this.geo, hub, p);
+    yield* p.commitSteps(this.chunks.group, `hub_${hub.id}`);
+    // 처음 쓰는 재질은 멀리 있을 때 뒤에서 준비해 두고 나타남
+    const g = p.group!;
+    if (!this.hubJob?.hurry) ctx.renderer.reveal(g);
+    yield;
     // 내비 막힘 (들판 층이 덮을 때만 의미)
     for (const m of p.nav) ctx.nav.markOBB(m.x, m.z, m.hw, m.hd, m.rot, 0, 1);
     const lh: LoadedHub = { ...rt, npcList: [], vehList: [], stallIdx: [] };
@@ -477,7 +519,10 @@ export class RegionSystem {
       }
     }
     this.hubs.set(hub.id, lh);
-    for (const v of rt.vehicles) this.spawnHubVehicle(lh, v);
+    for (const v of rt.vehicles) {
+      yield;
+      this.spawnHubVehicle(lh, v);
+    }
   }
 
   private spawnHubVehicle(h: LoadedHub, s: HubRuntime['vehicles'][number]): void {

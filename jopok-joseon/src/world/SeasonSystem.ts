@@ -111,12 +111,7 @@ export class SeasonSystem {
     const m = ctx.time.month;
     const freeze = s === 'winter' && (m === 12 || m <= 2);
     ctx.terrain.setFrozen(freeze, ctx.physics);
-    if (freeze) {
-      // 얼음 위에 서 있던 탈것·사람이 빠지지 않게
-      ctx.physics.markDirty();
-    } else {
-      this.clearCutters();
-    }
+    if (!freeze) this.clearCutters();
     if (!first) ctx.time.setWeather(this.pickWeather());
     if (!silent && !first) {
       const [n, h] = NAMES[s];

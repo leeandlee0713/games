@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { AssetManifestEntry } from '../../../core/types';
 import { MeshBuilder, T } from './MeshBuilder';
 import { MAT } from './Materials';
+import { KITS, classMaterial } from '../KitLib';
 
 /**
  * 무기·투사체.
@@ -430,6 +431,23 @@ const BUILDERS: Record<string, () => THREE.Group> = {
   stone, bow, jochong, lantern, arrow, shell, waegeom, pickaxe, torch,
 };
 
+/** 블렌더 모형이 있으면 겉모습을 갈아 끼움 (활시위·불빛 자리 같은 값은 그대로) */
+function sculpted(kind: string, g: THREE.Group): THREE.Group {
+  const geos = KITS.weapons?.geometries(kind) ?? [];
+  if (!geos.length) return g;
+  for (const o of [...g.children]) {
+    if (o.name.startsWith('bowString')) continue;
+    o.removeFromParent();
+    (o as THREE.Mesh).geometry?.dispose();
+  }
+  for (const { cls, geometry } of geos) {
+    const m = new THREE.Mesh(geometry, classMaterial(cls, MAT.body));
+    m.name = cls === 'M' ? 'metal' : cls === 'L' ? 'paper' : 'wood';
+    g.add(m);
+  }
+  return g;
+}
+
 export function weaponKinds(): string[] {
   return Object.keys(BUILDERS);
 }
@@ -444,7 +462,7 @@ export class WeaponFactory {
     if (!t) {
       const fn = BUILDERS[kind];
       if (!fn) return null;
-      t = finish(fn(), entry.assetId);
+      t = finish(sculpted(kind, fn()), entry.assetId);
       this.templates.set(entry.assetId, t);
     }
     const c = t.clone(true);

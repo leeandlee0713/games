@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { KoreaGeo, HubDef, HubFeature } from './KoreaGeo';
 import { BRK, type Placer } from './Placer';
-import { G, type PhysicsWorld } from '../../engine/PhysicsWorld';
 import { localToWorld } from '../../core/MathUtil';
 
 export interface HubAct {
@@ -72,8 +71,8 @@ export function onRoad(geo: KoreaGeo, x: number, z: number, yaw: number, w: numb
 let streetMat: THREE.MeshStandardMaterial | null = null;
 let pierMat: THREE.MeshStandardMaterial | null = null;
 
-/** hubs.json 의 거점 하나를 세움 */
-export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: PhysicsWorld): HubRuntime {
+/** hubs.json 의 거점 하나를 세움 — 집·담 한 채마다 쉬어 가는 걸음들 */
+export function* hubSteps(geo: KoreaGeo, hub: HubDef, p: Placer): Generator<void, HubRuntime> {
   const rt: HubRuntime = { hub, placer: p, acts: [], zones: [], npcs: [], vehicles: [], docks: [], wander: [], gates: [], streets: [], stalls: [] };
   const W = (lx: number, lz: number): [number, number] => [hub.x + lx, hub.z + lz];
   const taken: { x: number; z: number; r: number }[] = [];
@@ -107,7 +106,7 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
   }
 
   const landmarks = taken.slice();
-  const rectWalls = (asset: string, r: [number, number, number, number], h: number, gateSide: string | null, gap: number): void => {
+  const rectWalls = function* (asset: string, r: [number, number, number, number], h: number, gateSide: string | null, gap: number): Generator<void> {
     const [ax, az, bx, bz] = r;
     const sides: [string, number, number, number, number][] = [
       ['N', ax, az, bx, az],
@@ -141,16 +140,17 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
       }
       let at = 0;
       for (const [o0, o1] of merged) {
-        if (o0 - at > 1) p.wallLine(asset, wx0 + ux * at, wz0 + uz * at, wx0 + ux * o0, wz0 + uz * o0, h);
+        if (o0 - at > 1) yield* p.wallSteps(asset, wx0 + ux * at, wz0 + uz * at, wx0 + ux * o0, wz0 + uz * o0, h);
         const m = (o0 + o1) / 2;
         rt.gates.push({ x: wx0 + ux * m, z: wz0 + uz * m });
         at = o1;
       }
-      if (L - at > 1) p.wallLine(asset, wx0 + ux * at, wz0 + uz * at, wx1, wz1, h);
+      if (L - at > 1) yield* p.wallSteps(asset, wx0 + ux * at, wz0 + uz * at, wx1, wz1, h);
     }
   };
 
   for (const f of hub.features) {
+    yield;
     switch (f.t) {
       case 'eupseong': {
         const w = num(f.w, 200), d = num(f.d, 200), h = num(f.h, 6);
@@ -190,7 +190,7 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
           }
           let from = 0;
           for (const [o0, o1] of merged) {
-            if (o0 - from > 1) p.wallLine(wall, wx0 + ux * from, wz0 + uz * from, wx0 + ux * o0, wz0 + uz * o0, h, 14);
+            if (o0 - from > 1) yield* p.wallSteps(wall, wx0 + ux * from, wz0 + uz * from, wx0 + ux * o0, wz0 + uz * o0, h, 14);
             // 문루는 터진 구간 가운데에 (길면 양끝은 무너진 성벽처럼 그냥 트임)
             const c = (o0 + o1) / 2;
             const gx = wx0 + ux * c, gz = wz0 + uz * c;
@@ -201,8 +201,9 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
             rt.gates.push({ x: gx, z: gz });
             taken.push({ x: gx, z: gz, r: 12 });
             from = o1;
+            yield;
           }
-          if (L - from > 1) p.wallLine(wall, wx0 + ux * from, wz0 + uz * from, wx1, wz1, h, 14);
+          if (L - from > 1) yield* p.wallSteps(wall, wx0 + ux * from, wz0 + uz * from, wx1, wz1, h, 14);
         }
         break;
       }
@@ -215,13 +216,13 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
       }
       case 'palisade': {
         const r = f.rect as [number, number, number, number];
-        rectWalls('prop_palisade', r, 2.6, (f.gate as string) ?? null, 8);
+        yield* rectWalls('prop_palisade', r, 2.6, (f.gate as string) ?? null, 8);
         break;
       }
       case 'wall': {
         const r = f.rect as [number, number, number, number];
         const g = f.gate as { side: string; asset?: string } | undefined;
-        rectWalls((f.a as string) ?? 'wall_stone', r, num(f.h, 3), g?.side ?? null, 7);
+        yield* rectWalls((f.a as string) ?? 'wall_stone', r, num(f.h, 3), g?.side ?? null, 7);
         if (g?.asset) {
           const gg = rt.gates[rt.gates.length - 1];
           const horiz = g.side === 'N' || g.side === 'S';
@@ -253,7 +254,8 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
         streetRibbon(geo, p, pts, width);
         const houses = (f.houses as string) ?? 'mixed';
         rt.streets.push({ points: pts, width });
-        streetLife(geo, hub, p, rt, pts, width, rt.streets.length === 1, landmarks);
+        yield;
+        yield* streetLife(geo, hub, p, rt, pts, width, rt.streets.length === 1, landmarks);
         for (let s = 0; s < pts.length - 1; s++) {
           const [ax, az] = pts[s], [bx, bz] = pts[s + 1];
           const L = Math.hypot(bx - ax, bz - az);
@@ -273,6 +275,7 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
               if (onRoad(geo, x, z, yaw, spacing - 1.2, dep)) continue;
               p.place(id, x, z, yaw, { w: spacing - 1.2, d: dep });
               taken.push({ x, z, r: 6 });
+              yield;
             }
           }
         }
@@ -284,6 +287,7 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
         for (let x = ax; x <= bx; x += sx) for (let z = az; z <= bz; z += sz) {
           const [wx, wz] = W(x, z);
           if (dry(wx, wz) && !onRoad(geo, wx, wz, num(f.rot, 0), 4, 4)) p.place(f.a as string, wx, wz, num(f.rot, 0));
+          yield;
         }
         break;
       }
@@ -341,7 +345,7 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
           }
         }
         const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-        p.colliders.push(physics.addBox({ x: cx, y: y - 0.2, z: cz }, { x: 2, y: 0.2, z: len / 2 }, q, G.STATIC, 'floor'));
+        p.solid({ x: cx, y: y - 0.2, z: cz }, { x: 2, y: 0.2, z: len / 2 }, q, 'floor');
         rt.docks.push({ x: hub.x + sx * (startD + len + 3), z: hub.z + sz * (startD + len + 3), yaw });
         rt.wander.push({ x: hub.x + sx * (startD + 2), z: hub.z + sz * (startD + 2) });
         break;
@@ -369,7 +373,7 @@ export function buildHub(geo: KoreaGeo, hub: HubDef, p: Placer, physics: Physics
 }
 
 /** 고을 길가의 짐·독·수레와 장터 좌판 */
-function streetLife(
+function* streetLife(
   geo: KoreaGeo,
   hub: HubDef,
   p: Placer,
@@ -378,7 +382,7 @@ function streetLife(
   width: number,
   mainStreet: boolean,
   landmarks: { x: number; z: number; r: number }[],
-): void {
+): Generator<void> {
   let seed = 0;
   for (const ch of hub.id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   seed += rt.streets.length * 977;
@@ -415,6 +419,7 @@ function streetLife(
     }
     // 길가 살림살이
     for (let t = 5; t < L - 5; t += 4.5) {
+      yield;
       for (const side of [-1, 1]) {
         if (rnd() > (mainStreet ? 0.42 : 0.3)) continue;
         const off = width / 2 - 0.8;

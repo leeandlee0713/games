@@ -158,7 +158,7 @@ export class NPC extends Actor {
       this.pathI = 0;
       return true;
     }
-    if (ctx.nav.searchesThisFrame > 6) {
+    if (ctx.nav.busy) {
       this.path = null;
       return false;
     }

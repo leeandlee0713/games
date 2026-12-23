@@ -6,6 +6,7 @@ import { StaticBatcher, mergeObject } from '../../engine/StaticBatcher';
 import type { NavGrid } from '../NavGrid';
 import type { HanyangWorld, Interactable, Door, LanternLight, Destructible } from '../HanyangWorld';
 import { localToWorld } from '../../core/MathUtil';
+import { finish } from '../../core/Steps';
 import { TreeField, farTemplate } from '../TreeField';
 
 type AssetUD = {
@@ -60,6 +61,8 @@ export class Placer {
   private brk = new Map<string, { params: AssetParams; list: { x: number; y: number; z: number; yaw: number; scale: number; spec: BreakSpec }[] }>();
   readonly props: Destructible[] = [];
   private brkMeshes: THREE.InstancedMesh[] = [];
+  /** 충돌체는 마지막에 한꺼번에 만듦 (여러 프레임에 나눠 짓는 동안 질의 구조를 자꾸 새로 만들지 않게) */
+  private solids: (() => RAPIER.Collider)[] = [];
   group: THREE.Group | null = null;
 
   constructor(
@@ -93,9 +96,10 @@ export class Placer {
     obj.rotation.y = yaw;
     this.batcher.add(obj);
     if (opts.collide !== false) {
+      const at = new THREE.Vector3(x, y, z);
       for (const c of ud.colliders ?? []) {
         if (c.tag === 'gate') continue;
-        this.colliders.push(this.physics.addBoxLocal(obj.position, yaw, c.center, c.half, c.rot, G.STATIC, c.tag));
+        this.solids.push(() => this.physics.addBoxLocal(at, yaw, c.center, c.half, c.rot, G.STATIC, c.tag));
         const tilted = c.rot && (Math.abs(c.rot[0]) > 0.01 || Math.abs(c.rot[2]) > 0.01);
         const tag = c.tag ?? 'solid';
         if (tilted || (tag !== 'solid' && tag !== 'floor')) continue;
@@ -114,13 +118,23 @@ export class Placer {
     }
     for (const l of ud.lights ?? []) {
       const [wx, wz] = localToWorld(l.x, l.z, x, z, yaw);
-      this.lights.push({ x: wx, y: y + l.y, z: wz, color: l.color, intensity: l.intensity, distance: l.distance });
+      this.lights.push({ x: wx, y: y + l.y, z: wz, color: l.color, intensity: l.intensity, distance: l.distance, decay: 1.6 });
     }
     return obj;
   }
 
+  /** 바닥·벽 충돌 상자 하나 */
+  solid(center: THREE.Vector3Like, half: THREE.Vector3Like, quat: THREE.Quaternion | undefined, tag: string): void {
+    this.solids.push(() => this.physics.addBox(center, half, quat, G.STATIC, tag));
+  }
+
   /** 담장 선 */
   wallLine(assetId: string, ax: number, az: number, bx: number, bz: number, h?: number, maxSeg = 12): void {
+    finish(this.wallSteps(assetId, ax, az, bx, bz, h, maxSeg));
+  }
+
+  /** 담장 선을 토막마다 쉬어 가며 놓음 */
+  *wallSteps(assetId: string, ax: number, az: number, bx: number, bz: number, h?: number, maxSeg = 12): Generator<void> {
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.6) return;
     const n = Math.max(1, Math.ceil(len / maxSeg));
@@ -132,6 +146,7 @@ export class Placer {
       const mx = (sx + ex) / 2, mz = (sz + ez) / 2;
       const y = Math.min(this.heightAt(sx, sz), this.heightAt(ex, ez), this.heightAt(mx, mz)) - 0.15;
       this.place(assetId, mx, mz, yaw, { length: len / n + 0.02, h }, { y, homes: false });
+      yield;
     }
   }
 
@@ -146,7 +161,8 @@ export class Placer {
     e.list.push({ x, y, z, yaw, scale, spec });
   }
 
-  private commitBreakables(g: THREE.Object3D): void {
+  /** 부서지는 물건의 모양을 종류마다 하나씩 만듦 */
+  private *breakableMeshes(g: THREE.Object3D): Generator<void> {
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     for (const [key, e] of this.brk) {
@@ -162,23 +178,25 @@ export class Placer {
         const m4 = new THREE.Matrix4().compose(new THREE.Vector3(it.x, it.y, it.z), q, new THREE.Vector3(it.scale, it.scale, it.scale));
         mesh.setMatrixAt(i, m4);
         const half: [number, number, number] = [he[0] * it.scale, he[1] * it.scale, he[2] * it.scale];
-        const collider = this.physics.addBoxLocal(new THREE.Vector3(it.x, it.y, it.z), it.yaw, [0, half[1], 0], half, undefined, G.PROP, assetId);
-        this.colliders.push(collider);
-        const d: Destructible = {
-          id: this.world.newId(), assetId, x: it.x, y: it.y, z: it.z, yaw: it.yaw, half,
-          hp: it.spec.hp, hpMax: it.spec.hp, alive: true, material: it.spec.material, color: it.spec.color,
-          collider, mesh, index: i, matrix: m4, market: false, hidden: false, navBlocked: false, noNav: true,
-        };
-        this.physics.setOwner(collider, { kind: 'prop', id: d.id });
-        this.props.push(d);
+        this.solids.push(() => {
+          const collider = this.physics.addBoxLocal(new THREE.Vector3(it.x, it.y, it.z), it.yaw, [0, half[1], 0], half, undefined, G.PROP, assetId);
+          const d: Destructible = {
+            id: this.world.newId(), assetId, x: it.x, y: it.y, z: it.z, yaw: it.yaw, half,
+            hp: it.spec.hp, hpMax: it.spec.hp, alive: true, material: it.spec.material, color: it.spec.color,
+            collider, mesh, index: i, matrix: m4, market: false, hidden: false, navBlocked: false, noNav: true,
+          };
+          this.physics.setOwner(collider, { kind: 'prop', id: d.id });
+          this.props.push(d);
+          return collider;
+        });
       });
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
       this.brkMeshes.push(mesh);
       g.add(mesh);
+      yield;
     }
     this.brk.clear();
-    this.world.props.push(...this.props);
   }
 
   /** 인스턴스 (나무·바위). collide = 줄기 충돌 */
@@ -192,7 +210,7 @@ export class Placer {
     if (collide) {
       const tpl = this.template(assetId);
       const r = Math.min(0.6, (tpl?.half[0] ?? 0.4) * 0.25 * scale + 0.15);
-      this.colliders.push(this.physics.addBox({ x, y: y + 1.5, z }, { x: r, y: 1.5, z: r }, undefined, G.STATIC, 'tree'));
+      this.solid({ x, y: y + 1.5, z }, { x: r, y: 1.5, z: r }, undefined, 'tree');
       this.nav.push({ x, z, hw: r + 0.2, hd: r + 0.2, rot: 0 });
     }
   }
@@ -215,14 +233,20 @@ export class Placer {
 
   /** 모은 것을 장면·월드에 붙임 */
   commit(parent: THREE.Object3D, name: string): void {
-    const g = this.batcher.build(name);
+    finish(this.commitSteps(parent, name));
+  }
+
+  /** commit 을 덩어리마다 쉬어 가며 함 — 장면·월드에 붙이는 일은 마지막 걸음에 한꺼번에 */
+  *commitSteps(parent: THREE.Object3D, name: string): Generator<void> {
+    const g = yield* this.batcher.buildSteps(name);
     for (const [id, list] of this.inst) {
       const tpl = this.template(id);
       if (!tpl || !list.length) continue;
       const far = farTemplate(this.assets, id);
       if (far) {
         const f = new TreeField(tpl, far, list, id);
-        g.add(f.near, f.far);
+        g.add(f.group);
+        yield;
         continue;
       }
       const mesh = new THREE.InstancedMesh(tpl.geometry, tpl.material, list.length);
@@ -233,10 +257,15 @@ export class Placer {
       mesh.computeBoundingSphere();
       mesh.userData.sharedGeometry = true;
       g.add(mesh);
+      yield;
     }
     this.inst.clear();
-    this.commitBreakables(g);
+    yield* this.breakableMeshes(g);
     for (const e of this.extras) g.add(e);
+    // 여기서부터는 한 번에
+    for (const make of this.solids) this.colliders.push(make());
+    this.solids.length = 0;
+    this.world.props.push(...this.props);
     this.group = g;
     parent.add(g);
     this.world.doors.push(...this.doors);
@@ -247,6 +276,7 @@ export class Placer {
   dispose(nav: NavGrid | null, navMarked: boolean): void {
     for (const c of this.colliders) this.physics.removeCollider(c);
     this.colliders.length = 0;
+    this.solids.length = 0;
     if (nav && navMarked) for (const m of this.nav) nav.markOBB(m.x, m.z, m.hw, m.hd, m.rot, 0, -1);
     const w = this.world;
     if (this.props.length) {

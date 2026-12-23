@@ -10,6 +10,9 @@ import * as THREE from 'three';
  * three 의 ShaderChunk 를 바꾸고 Material.prototype.onBeforeCompile 로 유니폼 참조를 나눠 주므로,
  * 머티리얼마다 따로 손댈 것이 없습니다. WebGPU 빌드(노드 머티리얼)에는 적용되지 않습니다.
  */
+/** 한 번에 비추는 등불 수 (Lamps 가 채움) */
+export const LAMP_MAX = 8;
+
 export const ATMO = {
   uSkTop: { value: new THREE.Color(0.2, 0.42, 0.8) },
   uSkHor: { value: new THREE.Color(0.78, 0.84, 0.9) },
@@ -28,6 +31,11 @@ export const ATMO = {
   uCloudSh: { value: new THREE.Vector4(0, 0, 0, 1 / 260) },
   /** x 시각(초) · y 바람 */
   uJpTime: { value: new THREE.Vector4(0, 0.3, 0, 0) },
+  /** 등불: xyz 자리(세계 좌표) · w 닿는 거리 */
+  uLampP: { value: new Float32Array(LAMP_MAX * 4) },
+  /** 등불: rgb 빛깔×세기 · w 감쇠 */
+  uLampC: { value: new Float32Array(LAMP_MAX * 4) },
+  uLampN: { value: 0 },
 };
 
 /** 하늘·안개·물이 함께 쓰는 하늘빛 (해·별·구름은 빼고 색 바탕만) */
@@ -166,7 +174,29 @@ float jpSunShadow(sampler2D map, vec2 size, float bias, vec3 c, vec3 dx, vec3 dy
 `;
 
 const DIR_OLD_HEAD = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )';
+const LAMP_PARS = /* glsl */ `
+uniform vec4 uLampP[${LAMP_MAX}];
+uniform vec4 uLampC[${LAMP_MAX}];
+uniform int uLampN;
+`;
 const DIR_NEW = /* glsl */ `
+#ifdef RE_Direct
+  /* 등불 (초롱·등잔): 켜진 개수가 바뀌어도 셰이더는 그대로 */
+  if ( uLampN > 0 ) {
+    vec3 jpLW = cameraPosition + ( vec4( - vViewPosition, 0.0 ) * viewMatrix ).xyz;
+    for ( int i = 0; i < uLampN; i ++ ) {
+      vec3 jpLD = uLampP[ i ].xyz - jpLW;
+      float jpL2 = dot( jpLD, jpLD ), jpLR = uLampP[ i ].w;
+      if ( jpL2 < jpLR * jpLR ) {
+        float jpL = sqrt( jpL2 );
+        directLight.direction = ( viewMatrix * vec4( jpLD / max( jpL, 1e-3 ), 0.0 ) ).xyz;
+        directLight.color = uLampC[ i ].rgb * getDistanceAttenuation( jpL, jpLR, uLampC[ i ].w );
+        directLight.visible = true;
+        RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      }
+    }
+  }
+#endif
 #if ( NUM_DIR_LIGHTS > 1 ) && defined( RE_Direct ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
   /* 해: 가까운 그림자 지도(0)와 먼 그림자 지도(1)를 이어 씀. 1번 빛은 그림자만 빌려줌 */
   {
@@ -213,6 +243,7 @@ export function installAtmosphere(): void {
   C.fog_pars_fragment = FOG_PARS_FRAG;
   C.fog_fragment = FOG_FRAG;
   C.shadowmap_pars_fragment = C.shadowmap_pars_fragment + SHADOW_PARS;
+  C.lights_pars_begin = C.lights_pars_begin + LAMP_PARS;
   if (!C.lights_fragment_begin.includes(DIR_OLD_HEAD)) console.warn('[Atmosphere] three 의 조명 셰이더 형식이 달라 그림자 이음을 건너뜀');
   C.lights_fragment_begin = C.lights_fragment_begin.replace(DIR_OLD_HEAD, DIR_NEW);
   THREE.Material.prototype.onBeforeCompile = function (shader: { uniforms: Record<string, THREE.IUniform> }): void {

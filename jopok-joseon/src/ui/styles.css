@@ -4594,6 +4594,14 @@ html {
   background: var(--ink);
   color: var(--hanji);
 }
+.jp-menu__seg {
+  display: flex;
+  gap: 0.3rem;
+}
+.jp-menu__seg .jp-menu__toggle {
+  min-width: 3.4rem;
+  padding: 0.2rem 0.5rem;
+}
 .jp-menu__slider {
   display: flex;
   align-items: center;

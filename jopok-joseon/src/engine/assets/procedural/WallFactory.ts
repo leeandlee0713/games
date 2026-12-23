@@ -3,7 +3,7 @@ import type { AssetManifestEntry } from '../../../core/types';
 import type { AssetParams } from '../IAssetProvider';
 import { T } from './MeshBuilder';
 import { pal } from './Materials';
-import { Ctx, TriSink, hashStr, mul, num, shade } from './BuildingFactory';
+import { Ctx, TriSink, blend, hashStr, mul, num, shade } from './BuildingFactory';
 
 /*
  * 담장·성벽 구간 생성기.
@@ -26,6 +26,16 @@ function coping(ctx: Ctx, M: THREE.Matrix4, L: number, yb: number, hw: number, r
   const ts = new TriSink();
   const a = pal('giwa', '#3e4248');
   const b = pal('giwaDark', '#2b2e33');
+  if (ctx.far) {
+    // 골 없이 두 면 + 처마 두께
+    const c = blend(a, b), yr = yb + rise + 0.09;
+    for (const sz of [1, -1]) {
+      ts.quad(c, [-L / 2, yb + 0.02, sz * hw], [L / 2, yb + 0.02, sz * hw], [L / 2, yr, 0], [-L / 2, yr, 0], [0, 1, 0]);
+      ts.quad(shade(b, 0.9), [-L / 2, yb + 0.02, sz * hw], [L / 2, yb + 0.02, sz * hw], [L / 2, yb - 0.08, sz * hw], [-L / 2, yb - 0.08, sz * hw], [0, 0, sz]);
+    }
+    ts.flush(ctx.std, M, 0.03);
+    return;
+  }
   const n = Math.max(2, 2 * Math.round(L / 1.1));
   const ya = yb + rise;
   const tk = 0.08;
@@ -56,7 +66,7 @@ function wallStone(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: number):
   const hb = h - copH;
   const st = pal('stone', '#9a958b');
   const sd = pal('stoneDark', '#77736b');
-  S.boxUp(L, hb + 0.3, t, mul(M, T(0, -0.3, 0)), { color: shade(rng.chance(0.5) ? st : sd, 1.0), noise: 0, surf: 'rubble', shadeBottom: 0.12 });
+  S.boxUp(L, hb + 0.3, t, mul(M, T(0, -0.3, 0)), { color: shade(rng.chance(0.5) ? st : sd, 1.0), noise: 0, surf: 'rubble', shadeBottom: 0.12, sides: true });
   coping(ctx, M, L, hb, t / 2 + 0.15, 0.3);
   ctx.col(M, [0, (hb - 1.2) / 2, 0], [L / 2, (hb + 1.2) / 2, t / 2], null, 'solid');
   ctx.col(M, [0, hb + 0.17, 0], [L / 2, 0.17, t / 2 + 0.15], null, 'ledge');
@@ -69,9 +79,9 @@ function wallMud(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: number): n
   const hb = h - 0.28;
   const mud = shade(pal('mud', '#b89466'), 0.95 + rng.next() * 0.08);
   const st = pal('stone', '#9a958b');
-  S.boxUp(L, 0.65, t + 0.06, mul(M, T(0, -0.3, 0)), { color: shade(st, 0.95), noise: 0, surf: 'rubble' });
-  S.boxUp(L, hb - 0.35, t, mul(M, T(0, 0.35, 0)), { color: mud, noise: 0.06, shadeBottom: 0.15 });
-  const n = Math.max(2, Math.round(L * 0.6));
+  S.boxUp(L, 0.65, t + 0.06, mul(M, T(0, -0.3, 0)), { color: shade(st, 0.95), noise: 0, surf: 'rubble', sides: true });
+  S.boxUp(L, hb - 0.35, t, mul(M, T(0, 0.35, 0)), { color: ctx.far ? blend(mud, st, 0.08) : mud, noise: 0.06, shadeBottom: 0.15, sides: true });
+  const n = ctx.far ? 0 : Math.max(2, Math.round(L * 0.6));
   for (let i = 0; i < n; i++) {
     const x = -L / 2 + 0.35 + rng.next() * (L - 0.7);
     const y = 0.5 + rng.next() * (hb - 0.8);
@@ -88,6 +98,12 @@ function wallSari(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: number): 
   const rng = ctx.rng;
   const brush = '#8a7048';
   const post = pal('wood', '#6b4a2b');
+  if (ctx.far) {
+    // 섶과 살대의 평균색 두 면
+    for (const sz of [1, -1]) S.plane(L, h, mul(M, T(0, h / 2 + 0.05, sz * 0.04, 0, sz > 0 ? 0 : Math.PI, 0)), { color: shade(brush, 0.9), noise: 0.05, surf: 'thatch' });
+    ctx.col(M, [0, (h - 0.2) / 2, 0], [L / 2, (h + 0.2) / 2, Math.max(0.08, t / 2)], null, 'solid');
+    return h + 0.1;
+  }
   const n = Math.max(1, Math.round(L / 1.5));
   for (let i = 0; i <= n; i++) {
     const x = -L / 2 + (L * i) / n;
@@ -111,9 +127,9 @@ function wallGwana(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: number):
   const S = ctx.std;
   const hb = h - 0.45;
   const st = pal('stone', '#9a958b');
-  S.boxUp(L, 0.9, t + 0.08, mul(M, T(0, -0.3, 0)), { color: st, noise: 0, shadeBottom: 0.2, surf: 'rubble' });
-  S.boxUp(L, hb - 0.6, t, mul(M, T(0, 0.6, 0)), { color: pal('plaster', '#e6dfcc'), noise: 0.03, shadeBottom: 0.08 });
-  S.boxUp(L, 0.1, t + 0.03, mul(M, T(0, hb - 0.12, 0)), { color: pal('woodDark', '#4a321d') });
+  S.boxUp(L, 0.9, t + 0.08, mul(M, T(0, -0.3, 0)), { color: st, noise: 0, shadeBottom: 0.2, surf: 'rubble', sides: true });
+  S.boxUp(L, hb - 0.6, t, mul(M, T(0, 0.6, 0)), { color: pal('plaster', '#e6dfcc'), noise: 0.03, shadeBottom: 0.08, sides: true });
+  if (!ctx.far) S.boxUp(L, 0.1, t + 0.03, mul(M, T(0, hb - 0.12, 0)), { color: pal('woodDark', '#4a321d') });
   coping(ctx, M, L, hb, t / 2 + 0.25, 0.4);
   ctx.col(M, [0, (hb - 1.2) / 2, 0], [L / 2, (hb + 1.2) / 2, t / 2], null, 'solid');
   ctx.col(M, [0, hb + 0.2, 0], [L / 2, 0.2, t / 2 + 0.25], null, 'ledge');
@@ -193,10 +209,18 @@ function wallEmbankment(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: num
 function wallBasalt(ctx: Ctx, M: THREE.Matrix4, L: number, h: number, t: number): number {
   const S = ctx.std;
   const rng = ctx.rng;
+  if (ctx.far) {
+    S.boxUp(L, h, t * 0.9, mul(M, T(0, 0, 0)), { color: '#383632', noise: 0.1, surf: 'granite' });
+    ctx.col(M, [0, (h - 0.2) / 2, 0], [L / 2, (h + 0.2) / 2, t / 2], null, 'solid');
+    return h;
+  }
   const geo = new THREE.IcosahedronGeometry(1, 0);
   const cols = ['#35332f', '#2b2a27', '#403d38', '#4a4640'];
-  const nRow = Math.max(2, Math.round(h / 0.36));
+  // 밭담은 주먹돌, 높은 성벽은 큰 돌로 (작은 돌로 6m 를 쌓으면 한 토막이 만 개 가까운 삼각형)
+  const nRow = Math.max(2, Math.round(h / Math.min(0.62, 0.36 + Math.max(0, h - 2) * 0.07)));
   const rowH = h / nRow;
+  // 성벽은 속을 채워 돌 틈으로 건너편이 비치지 않게 (밭담은 바람구멍이 제 모습)
+  if (h > 2) S.boxUp(L, h - rowH * 0.45, t * 0.32, mul(M, T(0, 0, 0)), { color: '#2d2b27', noise: 0.12, surf: 'granite' });
   for (let k = 0; k < nRow; k++) {
     const yc = rowH * (k + 0.5);
     const top = k === nRow - 1;

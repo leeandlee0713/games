@@ -39,8 +39,14 @@ export class PhysicsWorld {
   private owners = new Map<number, Owner>();
   readonly fixedDt = 1 / 60;
   private debris: { mesh: THREE.Object3D; pos: THREE.Vector3; vel: THREE.Vector3; spin: THREE.Vector3; half: number; life: number; rest: boolean }[] = [];
-  /** 충돌체가 바뀌어 장면 질의 구조를 다시 만들어야 함 */
+  /** 충돌체가 새로 생겨 장면 질의 구조를 다시 만들어야 함 (지우거나 setSolid 로 끄고 켜는 것은 그냥 통함) */
   private dirty = true;
+  /** setSolid 로 꺼 둔 충돌체의 원래 묶음 */
+  private readonly muted = new Map<number, number>();
+  /** 도성의 정적 충돌체 — 주인공이 멀리 나가면 재워서 질의 구조를 가볍게 함 */
+  private city: RAPIER.Collider[] = [];
+  private cityHalf = 0;
+  private cityOn = true;
 
   private constructor() {
     this.world = new RAPIER.World({ x: 0, y: -20, z: 0 });
@@ -134,8 +140,49 @@ export class PhysicsWorld {
 
   removeCollider(c: RAPIER.Collider): void {
     this.owners.delete(c.handle);
+    this.muted.delete(c.handle);
     this.world.removeCollider(c, false);
+  }
+
+  /** 충돌체를 켜고 끔. 충돌 묶음만 바꾸므로 질의 구조를 다시 만들지 않아도 곧바로 통함 */
+  setSolid(c: RAPIER.Collider | null | undefined, on: boolean): void {
+    if (!c) return;
+    const kept = this.muted.get(c.handle);
+    if (on && kept !== undefined) {
+      c.setCollisionGroups(kept);
+      this.muted.delete(c.handle);
+    } else if (!on && kept === undefined) {
+      this.muted.set(c.handle, c.collisionGroups());
+      c.setCollisionGroups(0);
+    }
+  }
+
+  /** 도성을 다 지은 뒤: 지금까지의 충돌체(땅 빼고)를 도성 것으로 묶어 둠 */
+  sealCity(half: number): void {
+    this.cityHalf = half;
+    this.city = [];
+    this.world.colliders.forEach((c) => {
+      const o = this.owners.get(c.handle);
+      if (!(o?.kind === 'static' && o.tag === 'terrain')) this.city.push(c);
+    });
+  }
+
+  /** 주인공 자리에 따라 도성 충돌체 (수만 개) 를 재우거나 깨움 */
+  focus(x: number, z: number): void {
+    if (!this.city.length) return;
+    const d = Math.max(Math.abs(x), Math.abs(z)) - this.cityHalf;
+    const on = this.cityOn ? d < 260 : d < 200;
+    if (on === this.cityOn) return;
+    this.cityOn = on;
+    for (const c of this.city) if (c.isValid()) c.setEnabled(on);
     this.dirty = true;
+  }
+
+  /** 바뀐 것이 있으면 질의 구조를 지금 바로 맞춤 */
+  flush(): void {
+    if (!this.dirty) return;
+    this.world.updateSceneQueries();
+    this.dirty = false;
   }
 
   /** 레이캐스트. dir 은 정규화되어 있어야 함. filterMask: 맞힐 그룹들 */
@@ -201,11 +248,6 @@ export class PhysicsWorld {
     return this.rayDist(a, _dir, len - 0.05, filterMask) === Infinity;
   }
 
-  /** 충돌체 활성/비활성 변경 후 호출 */
-  markDirty(): void {
-    this.dirty = true;
-  }
-
   /** 파편 (작은 상자) — 가벼운 자체 탄도 계산, 일정 시간 후 제거 */
   spawnDebris(mesh: THREE.Object3D, pos: THREE.Vector3, vel: THREE.Vector3, half: number, life = 6): void {
     if (this.debris.length > 80) {
@@ -226,13 +268,10 @@ export class PhysicsWorld {
 
   /**
    * 정적 세계만 있으므로 Rapier step 은 돌리지 않음 (수만 개 정적 충돌체의 광역 단계 비용 회피).
-   * 캐릭터 컨트롤러·레이캐스트용 장면 질의 구조는 충돌체가 바뀐 프레임에만 갱신.
+   * 캐릭터 컨트롤러·레이캐스트용 장면 질의 구조는 충돌체가 새로 생긴 프레임에만 갱신.
    */
   step(dt: number): void {
-    if (this.dirty) {
-      this.world.updateSceneQueries();
-      this.dirty = false;
-    }
+    this.flush();
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const d = this.debris[i];
       d.life -= dt;

@@ -49,7 +49,17 @@ export class NavGrid {
   private heap: Int32Array;
   private heapF: Float32Array;
   private heapN = 0;
-  searchesThisFrame = 0;
+  /** 이번 프레임에 길 찾기에 쓴 횟수와 시간 */
+  private searches = 0;
+  private searchMs = 0;
+  /** 이번 프레임 몫의 길 찾기를 다 썼나 (다음 생각할 때 다시 시도) */
+  get busy(): boolean {
+    return this.searches > 6 || this.searchMs > 2.5;
+  }
+  beginFrame(): void {
+    this.searches = 0;
+    this.searchMs = 0;
+  }
 
   constructor(size = 1000, minX = -500, minZ = -500) {
     this.W = size;
@@ -288,9 +298,11 @@ export class NavGrid {
     this.sel(sx, sz);
     if (this.layers.length > 1 && this.cur === 1 && !this.layers[1].active) return null;
     this.locked = true;
+    const t0 = performance.now();
     try {
       return this.findPathIn(sx, sz, tx, tz, opts);
     } finally {
+      this.searchMs += performance.now() - t0;
       this.locked = false;
     }
   }
@@ -304,7 +316,7 @@ export class NavGrid {
     if (!s0 || !t0) return null;
     const start = this.idx(s0.x, s0.z), goal = this.idx(t0.x, t0.z);
     if (start < 0 || goal < 0) return null;
-    this.searchesThisFrame++;
+    this.searches++;
     if (start === goal) return [t0.x, t0.z];
     if (this.lineWalkable(s0.x, s0.z, t0.x, t0.z, wide) && Math.hypot(t0.x - s0.x, t0.z - s0.z) < 60) return [t0.x, t0.z];
 

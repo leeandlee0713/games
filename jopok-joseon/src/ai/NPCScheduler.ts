@@ -13,6 +13,8 @@ import { Impostors } from './Impostors';
 
 const POP_SCALE = 1;
 const MAX_NEAR_RIGS = 34;
+/** 한 프레임에 사람 몸을 새로 만드는 데 쓸 시간 (ms) */
+const RIG_MS = 1.5;
 const _scr = { x: 0, y: 0 };
 const _v = new THREE.Vector3();
 
@@ -36,6 +38,7 @@ export class NPCScheduler {
   private stallMerchant = new Map<number, number>();
   private patrolSet: 'day' | 'night' | null = null;
   private corpseT = 0;
+  private toWarm: [string, number][] | null = null;
   counts = { near: 0, mid: 0, far: 0 };
 
   constructor(private ctx: GameContext) {
@@ -89,6 +92,28 @@ export class NPCScheduler {
     if (i >= 0) this.npcs.splice(i, 1);
     if (n.stallIndex >= 0 && this.stallMerchant.get(n.stallIndex) === n.id) this.stallMerchant.delete(n.stallIndex);
     if (this.ctx.wanted.binderId === n.id) this.ctx.wanted.binderId = -1;
+  }
+
+  /** 거리에서 마주칠 사람들의 몸을 미리 하나씩 만들어 둠 (다 만들었으면 false) */
+  warmUp(): boolean {
+    const { data, assets } = this.ctx;
+    if (!this.toWarm) {
+      const types = data.npc.types;
+      const seen = new Map<string, number>();
+      const add = (type: string, w: number): void => {
+        const a = types[type]?.asset;
+        if (a) seen.set(a, Math.max(seen.get(a) ?? 0, w));
+      };
+      for (const w of Object.values(data.npc.spawnWeights)) for (const [t, v] of Object.entries(w)) add(t, v);
+      for (const h of Object.values(HANGOUT)) for (const [t, v] of Object.entries(h.types)) add(t, v);
+      add('merchant', 50);
+      for (const [t, d] of Object.entries(types)) if (d.faction === 'law' && !d.army) add(t, 0.5);
+      this.toWarm = [...seen].sort((a, b) => a[1] - b[1]).flatMap(([a]) => Array.from({ length: assets.variantCount(a) }, (_, i) => [a, i] as [string, number]));
+    }
+    const next = this.toWarm.pop();
+    if (!next) return false;
+    assets.warmCharacter?.(next[0], next[1]);
+    return true;
   }
 
   /** 화면 밖·멀리일 때 제거 */
@@ -515,7 +540,7 @@ export class NPCScheduler {
     const now = ctx.now;
     const player = ctx.player.actor;
     const lodCfg = ctx.data.npc.lod;
-    ctx.nav.searchesThisFrame = 0;
+    ctx.nav.beginFrame();
 
     // 인구 관리
     this.spawnT -= dt;
@@ -537,7 +562,7 @@ export class NPCScheduler {
     const radius = ctx.data.npc.population.radius;
     const sorted = this.npcs.map((n) => ({ n, d: n.distToPlayer() }));
     sorted.sort((a, b) => a.d - b.d);
-    let nearCount = 0;
+    let nearCount = 0, spent = 0;
     this.counts = { near: 0, mid: 0, far: 0 };
     this.corpseT -= dt;
     const checkCorpse = this.corpseT <= 0;
@@ -561,6 +586,15 @@ export class NPCScheduler {
       if (d < lodCfg.near - (n.lod === 0 ? -h : 0) && nearCount < MAX_NEAR_RIGS) lod = 0;
       else if (d < lodCfg.mid + (n.lod <= 1 ? h : 0)) lod = 1;
       else lod = 2;
+      // 정밀한 몸을 새로 만드는 데 쓰는 시간을 프레임마다 묶어 둠 (여럿이 한꺼번에 다가와도 끊기지 않게). 코앞이면 바로
+      if (lod === 0 && n.lod !== 0) {
+        if (d > 9 && spent > RIG_MS) lod = n.lod === 2 && d < lodCfg.mid ? 1 : n.lod;
+        else {
+          const t = performance.now();
+          n.setLod(0);
+          spent += performance.now() - t;
+        }
+      }
       if (lod === 0) nearCount++;
       n.setLod(lod);
       this.counts[lod === 0 ? 'near' : lod === 1 ? 'mid' : 'far']++;

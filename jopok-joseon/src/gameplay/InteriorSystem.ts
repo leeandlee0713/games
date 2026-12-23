@@ -5,6 +5,7 @@ import type { InteractOffer } from './PlayerController';
 import type { NPC } from '../ai/NPC';
 import type { RigLocomotion } from '../engine/assets/IAssetProvider';
 import { G } from '../engine/PhysicsWorld';
+import type { Lamp } from '../engine/Lamps';
 import { clamp, formatMoney, localToWorld } from '../core/MathUtil';
 import { rng } from '../core/Random';
 import { openJumak } from './Interaction';
@@ -95,6 +96,7 @@ interface Room {
   dX: number;
   root: THREE.Group;
   colliders: Collider[];
+  lamps: Lamp[];
   spots: Spot[];
   members: Member[];
   awake: boolean;
@@ -286,7 +288,7 @@ export class InteriorSystem {
     root.updateMatrixWorld(true);
     const night = this.isNight();
     const room: Room = {
-      door, kind, def, key: this.doorKey(door), name: door.label ?? def.label, ox, oz, yaw: door.yaw, W, D, dX: -cx, root, colliders: [], spots: [], members: [],
+      door, kind, def, key: this.doorKey(door), name: door.label ?? def.label, ox, oz, yaw: door.yaw, W, D, dX: -cx, root, colliders: [], lamps: [], spots: [], members: [],
       awake: !night || def.nightOwner, night, floorY, windows: [], stormT: 0, sheltered: false, sleepers: [], cutShell: [], cutParts: [],
     };
     this.room = room;
@@ -296,6 +298,7 @@ export class InteriorSystem {
     this.classifyShell(room, n0);
     this.furnish(room);
     ctx.renderer.scene.add(root);
+    ctx.world.roomLamps = room.lamps;
     const [px, pz] = this.W(room, room.dX, -1.7);
     ctx.player.teleport(px, pz, floorY + 0.02);
     ctx.player.actor.yaw = door.yaw + Math.PI;
@@ -332,10 +335,7 @@ export class InteriorSystem {
     if (!r) return;
     this.room = null;
     r.root.removeFromParent();
-    r.root.traverse((o) => {
-      const l = o as THREE.PointLight;
-      if (l.isPointLight) l.dispose();
-    });
+    ctx.world.roomLamps = [];
     for (const c of r.colliders) ctx.physics.removeCollider(c);
     for (const m of r.members) if (!m.npc.removed) ctx.npcs.despawn(m.npc);
     if (this.savedDist !== null) ctx.camera.distance = this.savedDist;
@@ -428,9 +428,12 @@ export class InteriorSystem {
     this.box(r, lx, 0, lz, 0.22, 0.05, 0.22, '#3a2a1a', false);
     this.box(r, lx, 0.05, lz, 0.05, standH, 0.05, '#4a3420', false);
     this.box(r, lx, standH + 0.05, lz, 0.16, 0.08, 0.16, mat('#ffd28a', '#ffb54a'), false, false);
-    const l = new THREE.PointLight(0xffc27a, (r.night ? 11 : 6) * power, 8 + 3 * power, 1.6);
-    l.position.set(lx, standH + 0.35, lz);
-    r.root.add(l);
+    this.light(r, lx, standH + 0.35, lz, 0xffc27a, (r.night ? 11 : 6) * power, 8 + 3 * power, 1.6);
+  }
+
+  private light(r: Room, lx: number, y: number, lz: number, color: number, intensity: number, distance: number, decay: number): void {
+    const [x, z] = this.W(r, lx, lz);
+    r.lamps.push({ x, y: r.floorY + y, z, color, intensity, distance, decay });
   }
 
   private window(r: Room, lx: number, lz: number, w: number, side: 'L' | 'R' | 'B'): void {
@@ -634,9 +637,7 @@ export class InteriorSystem {
       const hx = side * (W / 2 - 1.0);
       this.box(r, hx, 0, -D + 0.6, 1.6, 0.75, 1.0, '#8a6a4a');
       this.cyl(r, hx, 0.72, -D + 0.6, 0.42, 0.3, '#222222', false);
-      const fire = new THREE.PointLight(0xff8a3a, r.night ? 2 : 4, 5, 1.8);
-      fire.position.set(hx, 0.35, -D + 1.2);
-      r.root.add(fire);
+      this.light(r, hx, 0.35, -D + 1.2, 0xff8a3a, r.night ? 2 : 4, 5, 1.8);
       this.asset(r, 'prop_jar', side * (W / 2 - 0.45), -1.4, 0.4, 0.9);
       this.asset(r, 'prop_jar', side * (W / 2 - 0.5), -2.3, 1.2, 0.7);
       r.spots.push({ lx: side * (W / 2 - 1.0), lz: -1.6, r: 1.0, prompt: () => ({ text: '물독에서 물 마시기', detail: '기력 회복' }), run: () => this.ctx.player.drinkWell() });
@@ -759,9 +760,7 @@ export class InteriorSystem {
     this.box(r, kx, 0, -D + 0.8, 2.4, 0.8, 1.3, '#8a6a4a');
     this.cyl(r, kx - 0.5, 0.75, -D + 0.8, 0.5, 0.35, '#222222', false);
     this.cyl(r, kx + 0.6, 0.75, -D + 0.8, 0.35, 0.3, '#2a2a2a', false);
-    const fire = new THREE.PointLight(0xff8a3a, 6, 7, 1.8);
-    fire.position.set(kx, 0.5, -D + 1.6);
-    r.root.add(fire);
+    this.light(r, kx, 0.5, -D + 1.6, 0xff8a3a, 6, 7, 1.8);
     for (let i = 0; i < 3; i++) this.asset(r, 'prop_jar', W / 2 - 0.5, -1.0 - i * 0.8, i, 0.85 - i * 0.08);
     r.spots.push({ lx: kx, lz: -D + 2.1, r: 1.3, prompt: () => ({ text: '주모에게 주문하기', detail: this.ctx.wanted.level > 0 ? '수배 중에는 상대해 주지 않는다' : '국밥·탁주·장죽', disabled: this.ctx.wanted.level > 0 }), run: () => void openJumak(this.ctx, { ref: '주막' } as never) });
     // 방 한 칸 (왼쪽 끝)

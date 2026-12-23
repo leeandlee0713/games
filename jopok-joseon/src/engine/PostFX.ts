@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { DrawLevel } from './AutoQuality';
 
 /**
  * 화면 후처리 (WebGL 빌드): 장면을 HDR 로 그린 뒤
@@ -124,6 +125,7 @@ void main() {
 const FINAL_FRAG = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D tColor; uniform sampler2D tAO; uniform sampler2D tBloom; uniform sampler2D tRays;
+uniform vec2 uSrc; uniform float uUp;
 uniform float uAO; uniform float uBloom; uniform float uRays; uniform float uExposure; uniform float uNight; uniform float uDusk; uniform float uSat; uniform float uT;
 vec3 RRTAndODTFit(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
 vec3 aces(vec3 c) {
@@ -131,8 +133,21 @@ vec3 aces(vec3 c) {
   const mat3 B = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
   return clamp(B * RRTAndODTFit(A * (c / 0.6)), 0.0, 1.0);
 }
+// 작게 그린 장면을 또렷하게 키움 (Catmull-Rom, 둘레 색 범위로 묶어 테두리 번짐 방지)
+vec3 enlarge() {
+  vec2 p = vUv * uSrc, c1 = floor(p - 0.5) + 0.5, f = p - c1, px = 1.0 / uSrc;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+  vec2 wm = w1 + w2, t0 = (c1 - 1.0) * px, tm = (c1 + w2 / wm) * px, t3 = (c1 + 2.0) * px;
+  vec3 m = texture2D(tColor, tm).rgb;
+  vec3 a = texture2D(tColor, vec2(tm.x, t0.y)).rgb, b = texture2D(tColor, vec2(t0.x, tm.y)).rgb;
+  vec3 c = texture2D(tColor, vec2(t3.x, tm.y)).rgb, d = texture2D(tColor, vec2(tm.x, t3.y)).rgb;
+  float ka = wm.x * w0.y, kb = w0.x * wm.y, kc = w3.x * wm.y, kd = wm.x * w3.y, km = wm.x * wm.y;
+  vec3 s = (m * km + a * ka + b * kb + c * kc + d * kd) / (km + ka + kb + kc + kd);
+  return clamp(s, min(m, min(min(a, b), min(c, d))), max(m, max(max(a, b), max(c, d))));
+}
 void main() {
-  vec3 c = texture2D(tColor, vUv).rgb;
+  vec3 c = uUp > 0.5 ? enlarge() : texture2D(tColor, vUv).rgb;
   c = max(c, vec3(0.0));
   float ao = mix(1.0, texture2D(tAO, vUv).x, uAO);
   float l0 = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -193,8 +208,14 @@ export class PostFX {
   private readonly mUp: THREE.ShaderMaterial;
   private readonly mRay: THREE.ShaderMaterial;
   private readonly mFinal: THREE.ShaderMaterial;
+  /** 화면(출력) 크기와 그 안에서 장면을 그리는 크기 */
+  private outW = 1;
+  private outH = 1;
   private w = 1;
   private h = 1;
+  private samples = 2;
+  /** 장면을 그리는 해상도 비율 (1 = 화면 그대로) */
+  scale = 1;
   private t = 0;
   private readonly v = new THREE.Vector3();
   private readonly fwd = new THREE.Vector3();
@@ -202,7 +223,7 @@ export class PostFX {
   constructor(private r: THREE.WebGLRenderer) {
     const mk = (linear = true): THREE.WebGLRenderTarget =>
       new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: linear ? THREE.LinearFilter : THREE.NearestFilter, magFilter: linear ? THREE.LinearFilter : THREE.NearestFilter });
-    this.scene = this.makeScene(4);
+    this.scene = this.makeScene(this.samples);
     const r8 = { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false } as const;
     this.aoA = new THREE.WebGLRenderTarget(1, 1, r8);
     this.aoB = new THREE.WebGLRenderTarget(1, 1, r8);
@@ -223,6 +244,7 @@ export class PostFX {
     this.mRay = pass(RAY_FRAG, { tDepth: U(null), tColor: U(null), uSunUv: U(new THREE.Vector2()), uAspect: U(1), uTint: U(this.rayTint) });
     this.mFinal = pass(FINAL_FRAG, {
       tColor: U(null), tAO: U(this.white), tBloom: U(this.black), tRays: U(this.black),
+      uSrc: U(new THREE.Vector2(1, 1)), uUp: U(0),
       uAO: U(1), uBloom: U(0), uRays: U(0), uExposure: U(1), uNight: U(0), uDusk: U(0), uSat: U(1), uT: U(0),
     });
     const g = new THREE.BufferGeometry();
@@ -239,26 +261,61 @@ export class PostFX {
     return new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthBuffer: true, depthTexture: depth, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   }
 
-  /** 품질: 2 = 전부, 1 = 그늘 없이 가볍게, 0 = 톤 매핑과 약한 번짐만 */
-  setQuality(q: FxQuality): void {
-    if (q === this.quality) return;
-    this.quality = q;
-    this.scene.dispose();
-    this.scene.depthTexture?.dispose();
-    this.scene = this.makeScene(q === 2 ? 4 : 2);
-    this.setSize(this.w, this.h);
+  /** 그리기 단계 적용. fx: 2 = 전부, 1 = 그늘 없이 가볍게, 0 = 톤 매핑과 약한 번짐만 */
+  apply(l: DrawLevel): void {
+    this.quality = l.fx;
+    if (l.samples === this.samples && l.scale === this.scale) return;
+    this.scale = l.scale;
+    if (l.samples !== this.samples) {
+      this.samples = l.samples;
+      this.scene.dispose();
+      this.scene.depthTexture?.dispose();
+      this.scene = this.makeScene(l.samples);
+    }
+    this.setSize(this.outW, this.outH);
   }
 
-  /** 실제 픽셀 크기 */
-  setSize(w: number, h: number): void {
-    this.w = w = Math.max(2, Math.floor(w));
-    this.h = h = Math.max(2, Math.floor(h));
+  /** 화면의 실제 픽셀 크기 */
+  setSize(outW: number, outH: number): void {
+    this.outW = outW = Math.max(2, Math.floor(outW));
+    this.outH = outH = Math.max(2, Math.floor(outH));
+    const w = (this.w = Math.max(2, Math.round(outW * this.scale)));
+    const h = (this.h = Math.max(2, Math.round(outH * this.scale)));
+    (this.mFinal.uniforms.uSrc.value as THREE.Vector2).set(w, h);
+    this.mFinal.uniforms.uUp.value = w < outW ? 1 : 0;
     this.scene.setSize(w, h);
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
     this.aoA.setSize(hw, hh);
     this.aoB.setSize(hw, hh);
     this.raysT.setSize(Math.max(1, w >> 2), Math.max(1, h >> 2));
     this.mips.forEach((m, i) => m.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
+  }
+
+  /** 장면에 새로 놓을 것의 셰이더만 뒤에서 만듦 */
+  compileFor(obj: THREE.Object3D, scene: THREE.Scene, cam: THREE.PerspectiveCamera): Promise<unknown> {
+    const r = this.r;
+    const was = r.getRenderTarget();
+    r.setRenderTarget(this.scene);
+    const job = r.compileAsync(obj, cam, scene);
+    r.setRenderTarget(was);
+    return job;
+  }
+
+  /** 장면과 후처리에 쓰이는 셰이더를 한꺼번에 맡기고, 모두 준비되면 끝남 */
+  async compile(scene: THREE.Scene, cam: THREE.PerspectiveCamera): Promise<void> {
+    const r = this.r;
+    r.setRenderTarget(this.scene);
+    const jobs: Promise<unknown>[] = [r.compileAsync(scene, cam)];
+    const passes: [THREE.ShaderMaterial, THREE.WebGLRenderTarget | null][] = [
+      [this.mAO, this.aoA], [this.mBlur, this.aoB], [this.mDown, this.mips[0]], [this.mUp, this.mips[0]], [this.mRay, this.raysT], [this.mFinal, null],
+    ];
+    for (const [m, t] of passes) {
+      this.quad.material = m;
+      r.setRenderTarget(t);
+      jobs.push(r.compileAsync(this.qs, this.qc));
+    }
+    r.setRenderTarget(null);
+    await Promise.all(jobs);
   }
 
   private run(m: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null): void {

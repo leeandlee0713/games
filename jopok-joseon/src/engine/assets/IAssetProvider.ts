@@ -217,6 +217,8 @@ export interface IAssetRegistry {
   /** IAssetProvider.getMesh 와 같은 의미의 비동기 생성 */
   getMesh(assetId: string, variant?: string, params?: AssetParams): Promise<THREE.Object3D>;
   createCharacter(assetId: string, variant?: number): CharacterRig;
+  /** 몸 도형을 미리 만들어 둠 (처음 나타날 때 끊기지 않게) */
+  warmCharacter?(assetId: string, variant?: number): void;
   createMount(assetId: string): MountRig;
   getImpostor(assetId: string, variant?: number): ImpostorResource;
   getFx(assetId: string): FxResource;

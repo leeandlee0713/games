@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { VertexSink } from './VertexSink';
+import { weld } from './MeshTools';
+import { finish } from '../core/Steps';
 
 /**
  * 정적 월드 병합기: batchable 메쉬를 청크(기본 100m)·머티리얼·속성 구성별로 하나의 메쉬로 합칩니다.
@@ -20,11 +23,25 @@ function traverseLOD0(root: THREE.Object3D, visit: (o: THREE.Object3D) => void):
   }, visit);
 }
 
+export interface SinkBucket {
+  material: THREE.Material;
+  sink: VertexSink;
+  shadow: boolean;
+}
+
+const _c = new THREE.Vector3();
+
 export class StaticBatcher {
   private buckets = new Map<string, { material: THREE.Material; geos: THREE.BufferGeometry[]; shadow: boolean }>();
-  private loose: THREE.Object3D[] = [];
+  /** 절차적 모형: 만들자마자 한 덩어리에 이어 붙임 */
+  readonly sinks = new Map<string, SinkBucket>();
+  readonly loose: THREE.Object3D[] = [];
 
   constructor(private chunkSize = 100) {}
+
+  private cellOf(v: number): number {
+    return this.chunkSize === Infinity ? 0 : Math.floor(v / this.chunkSize);
+  }
 
   add(obj: THREE.Object3D): void {
     obj.updateMatrixWorld(true);
@@ -35,11 +52,21 @@ export class StaticBatcher {
       if (!m.isMesh || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh) return;
       const mat = m.material as THREE.Material;
       if ((m.userData.batchable || glb) && !Array.isArray(m.material) && !(m as unknown as THREE.InstancedMesh).isInstancedMesh) {
+        const layout = VertexSink.layoutOf(m.geometry);
+        if (layout) {
+          if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+          _c.copy(m.geometry.boundingSphere!.center).applyMatrix4(m.matrixWorld);
+          const key = `${this.cellOf(_c.x)}_${this.cellOf(_c.z)}|${mat.uuid}|${layout}`;
+          let b = this.sinks.get(key);
+          if (!b) this.sinks.set(key, (b = { material: mat, sink: VertexSink.forGeometry(m.geometry), shadow: m.castShadow }));
+          b.sink.add(m.geometry, m.matrixWorld);
+          return;
+        }
         const g = m.geometry.clone();
         g.applyMatrix4(m.matrixWorld);
         g.computeBoundingSphere();
         const c = g.boundingSphere!.center;
-        const key = `${Math.floor(c.x / this.chunkSize)}_${Math.floor(c.z / this.chunkSize)}|${mat.uuid}|${Object.keys(g.attributes).sort().join(',')}|${g.index ? 'i' : 'n'}`;
+        const key = `${this.cellOf(c.x)}_${this.cellOf(c.z)}|${mat.uuid}|${Object.keys(g.attributes).sort().join(',')}|${g.index ? 'i' : 'n'}`;
         let b = this.buckets.get(key);
         if (!b) {
           b = { material: mat, geos: [], shadow: m.castShadow };
@@ -65,12 +92,13 @@ export class StaticBatcher {
   private addLOD(lod: THREE.LOD): void {
     lod.updateMatrixWorld(true);
     const wp = new THREE.Vector3().setFromMatrixPosition(lod.matrixWorld);
-    const cx = Math.floor(wp.x / this.chunkSize);
-    const cz = Math.floor(wp.z / this.chunkSize);
+    const size = this.chunkSize === Infinity ? 60 : this.chunkSize;
+    const cx = Math.floor(wp.x / size);
+    const cz = Math.floor(wp.z / size);
     const ck = `${cx}_${cz}`;
     let cell = this.lodCells.get(ck);
     if (!cell) {
-      cell = { center: new THREE.Vector3((cx + 0.5) * this.chunkSize, 0, (cz + 0.5) * this.chunkSize), dist: lod.levels.map((l) => l.distance), levels: [] };
+      cell = { center: new THREE.Vector3((cx + 0.5) * size, 0, (cz + 0.5) * size), dist: lod.levels.map((l) => l.distance), levels: [] };
       this.lodCells.set(ck, cell);
     }
     lod.levels.forEach((lv, i) => {
@@ -118,9 +146,24 @@ export class StaticBatcher {
 
   /** 지금까지 넣은 것들을 병합해 그룹으로 반환하고 내부를 비웁니다 */
   build(name = 'static'): THREE.Group {
+    return finish(this.buildSteps(name));
+  }
+
+  /** build 를 덩어리마다 쉬어 가며 함 */
+  *buildSteps(name = 'static'): Generator<void, THREE.Group> {
     const out = new THREE.Group();
     out.name = name;
     this.buildLODCells(out);
+    for (const b of this.sinks.values()) {
+      const mesh = new THREE.Mesh(yield* b.sink.buildSteps(), b.material);
+      mesh.castShadow = b.shadow;
+      mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.userData.merged = true;
+      out.add(mesh);
+      yield;
+    }
+    this.sinks.clear();
     for (const b of this.buckets.values()) {
       const merged = b.geos.length === 1 ? b.geos[0] : mergeGeometries(b.geos, false);
       if (!merged) continue;
@@ -133,10 +176,11 @@ export class StaticBatcher {
       mesh.matrixAutoUpdate = false;
       mesh.userData.merged = true;
       out.add(mesh);
+      yield;
     }
     for (const l of this.loose) out.add(l);
     this.buckets.clear();
-    this.loose = [];
+    this.loose.length = 0;
     return out;
   }
 }
@@ -183,5 +227,5 @@ export function mergeObject(obj: THREE.Object3D): { geometry: THREE.BufferGeomet
   const geometry = parts.length === 1 ? parts[0] : mergeGeometries(parts, true);
   if (!geometry) return null;
   geometry.computeBoundingSphere();
-  return { geometry, materials };
+  return { geometry: weld(geometry), materials };
 }

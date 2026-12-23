@@ -147,6 +147,44 @@ export const PART_GLSL = {
   rough: 'roughnessFactor = clamp(roughnessFactor + jpRough, 0.05, 1.0);\n',
 };
 
+function kitFlat(r: number, g: number, b: number): THREE.Texture {
+  const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+}
+
+/** 인물·짐승 그림판: uKitNrm = 주름 법선(RG)+그늘(B), uKitCol = 색 배율(0.4 = 1.0) 또는 고유색(A 로 구분) */
+const kitSet = () => ({ uKitNrm: { value: kitFlat(128, 128, 255) }, uKitCol: { value: kitFlat(102, 102, 102) } });
+export const KIT_TEX = { people: kitSet(), animals: kitSet() };
+export type KitSheet = keyof typeof KIT_TEX;
+
+export const KIT_GLSL = {
+  pars: /* glsl */ `
+varying vec2 vKit;
+uniform sampler2D uKitNrm;
+uniform sampler2D uKitCol;
+`,
+  color: /* glsl */ `
+  vec3 kitN = texture2D(uKitNrm, vKit).rgb;
+  {
+    vec4 kitC = texture2D(uKitCol, vKit);
+    diffuseColor.rgb = mix(diffuseColor.rgb * kitC.rgb * 2.5, kitC.rgb, clamp((1.0 - kitC.a) * 2.0, 0.0, 1.0)) * mix(0.25, 1.0, kitN.b);
+  }
+`,
+  normal: /* glsl */ `
+  {
+    vec2 kM = (kitN.rg - 0.50196) * 2.0;
+    vec2 k0 = dFdx(vKit), k1 = dFdy(vKit);
+    vec3 kq0 = dFdx(-vViewPosition), kq1 = dFdy(-vViewPosition);
+    vec3 ka = cross(kq1, normal), kb = cross(normal, kq0);
+    vec3 kT = ka * k0.x + kb * k1.x, kB = ka * k0.y + kb * k1.y;
+    kT *= inversesqrt(max(dot(kT, kT), 1e-20));
+    kB *= inversesqrt(max(dot(kB, kB), 1e-20));
+    normal = normalize(kT * kM.x + kB * kM.y + normal * sqrt(max(0.04, 1.0 - dot(kM, kM))));
+  }
+`,
+};
+
 /** 땅·길: 세계 좌표로 깔고, 흙·풀·자갈·바위를 무게(aGround)에 따라 결이 맞물리게 섞음 */
 export const GROUND_GLSL = {
   vertPars: 'attribute vec4 aGround;\nvarying vec4 vGround;\nvarying vec3 vGPos;\n',

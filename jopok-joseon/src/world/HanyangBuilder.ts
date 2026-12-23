@@ -12,15 +12,8 @@ import type { Destructible, HanyangWorld } from './HanyangWorld';
 import type { HideZone } from './Zones';
 import { HY_SCALE } from './HanyangScale';
 import { TreeField, farTemplate } from './TreeField';
-
-interface Placement {
-  assetId: string;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  params: AssetParams;
-}
+import { CityVisual, type Placement } from './CityVisual';
+import { FAR_SHADOW_LAYER } from '../engine/RendererAdapter';
 
 interface InstanceEntry {
   x: number;
@@ -33,7 +26,14 @@ interface InstanceEntry {
   propRef?: Destructible;
 }
 
-const nextFrame = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+/** 브라우저가 화면을 그리고 입력을 받을 틈 (setTimeout 은 가려진 탭에서 1초씩 밀리므로 쓰지 않음) */
+const breathe = (): Promise<void> => new Promise((r) => {
+  const c = new MessageChannel();
+  c.port1.onmessage = () => r();
+  c.port2.postMessage(0);
+});
+/** 한 번에 이만큼 일하고 숨을 돌림 (ms) */
+const SLICE = 40;
 
 /**
  * 한양 종로 일대 빌더 — 지도 JSON 을 읽어 건물·담장·다리·성곽·좌판을 배치하고
@@ -42,6 +42,7 @@ const nextFrame = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
  */
 /** 인스턴스 소품을 나누는 칸 (m) */
 const INST_CELL = 160;
+const TREE_CELL = 300;
 /** 이 거리보다 멀면 소품을 그리지 않음 (0 = 늘 그림). 나무·큰 것은 멀리서도 보임 */
 function instFar(assetId: string, he: number[]): number {
   if (assetId.startsWith('tree_')) return 0;
@@ -55,10 +56,11 @@ export class HanyangBuilder {
   private custom: THREE.Mesh[] = [];
   private instances = new Map<string, InstanceEntry[]>();
   private instancedMeshes: THREE.InstancedMesh[] = [];
-  private instanceLODs: THREE.LOD[] = [];
+  private instanceLODs: THREE.Object3D[] = [];
   private reserved: RectT[] = [];
-  private batcher = new StaticBatcher(100);
+  private batcher = new StaticBatcher(200);
   private staticVisual: THREE.Group | null = null;
+  readonly city: CityVisual;
   private streetCache = new Map<number, boolean>();
 
   constructor(
@@ -66,7 +68,9 @@ export class HanyangBuilder {
     private assets: IAssetRegistry,
     private world: HanyangWorld,
     private progress?: (p: number, label: string) => void,
-  ) {}
+  ) {
+    this.city = new CityVisual(assets);
+  }
 
   private get physics() {
     return this.world.physics;
@@ -78,8 +82,9 @@ export class HanyangBuilder {
     return this.world.terrain;
   }
 
-  async build(): Promise<void> {
-    const steps: [string, () => void][] = [
+  /** start: 처음 서 있을 자리 — 그 둘레는 정밀한 모형까지 지어 둠 */
+  async build(start: { x: number; z: number }): Promise<void> {
+    const steps: [string, () => void | Generator<unknown>, number?][] = [
       ['땅을 고르는 중', () => this.reserveAreas()],
       ['길을 닦는 중', () => this.navBase()],
       ['청계천 석축과 다리를 놓는 중', () => this.buildStream()],
@@ -90,18 +95,31 @@ export class HanyangBuilder {
       ['왈패들의 소굴을 꾸미는 중', () => this.buildDens()],
       ['창덕궁과 종묘, 궐 앞 관아를 짓는 중', () => this.buildPalace()],
       ['주막을 여는 중', () => this.buildJumak()],
-      ['백성들의 집을 짓는 중', () => this.buildBlocks()],
+      ['백성들의 집을 짓는 중', () => this.buildBlocks(), 9],
       ['난전 좌판을 펴는 중', () => this.buildStalls()],
       ['나루와 소품을 놓는 중', () => this.buildProps()],
       ['저잣거리에 짐과 간판을 늘어놓는 중', () => this.buildStreetLife()],
       ['강가에 버드나무를 심는 중', () => this.buildRiverside()],
       ['동네 사람들이 모일 자리를 고르는 중', () => this.buildHangouts()],
-      ['한양을 마무리하는 중', () => this.finalize()],
+      ['한양을 마무리하는 중', () => this.finalize(), 4],
+      ['종루 앞거리를 단장하는 중', () => this.city.prime(start.x, start.z, 75), 5],
     ];
-    for (let i = 0; i < steps.length; i++) {
-      this.progress?.(i / steps.length, steps[i][0]);
-      await nextFrame();
-      steps[i][1]();
+    const total = steps.reduce((s, x) => s + (x[2] ?? 1), 0);
+    let done = 0;
+    for (const [label, run, weight = 1] of steps) {
+      this.progress?.(done / total, label);
+      await breathe();
+      const it = run();
+      if (it) {
+        let t = performance.now();
+        for (let r = it.next(); !r.done; r = it.next()) {
+          if (performance.now() - t < SLICE) continue;
+          if (typeof r.value === 'number') this.progress?.((done + weight * r.value) / total, label);
+          await breathe();
+          t = performance.now();
+        }
+      }
+      done += weight;
     }
     this.progress?.(1, '완료');
   }
@@ -151,14 +169,18 @@ export class HanyangBuilder {
     params: AssetParams = {},
     opts: { y?: number; collide?: boolean; nav?: boolean; homes?: boolean; interior?: boolean } = {},
   ): AssetUserData {
-    const obj = this.assets.create(assetId, params);
+    const obj = this.city.create(assetId, params);
     const ud = obj.userData as AssetUserData;
     const fp = ud.footprint ?? [params.w ?? 4, params.d ?? 4];
     const y = opts.y ?? this.footY(x, z, fp[0], fp[1], yaw);
     obj.position.set(x, y, z);
     obj.rotation.y = yaw;
-    this.batcher.add(obj);
-    this.placements.push({ assetId, x, y, z, yaw, params });
+    const p: Placement = { assetId, x, y, z, yaw, params };
+    if (ud.source === 'glb') {
+      // 나무·바위 묶음은 먼 모형이 따로 없으니 늘 그대로 그림
+      this.batcher.add(obj);
+      this.placements.push(p);
+    } else this.city.add(p, obj, fp);
     if (opts.collide !== false) this.addColliders(ud, obj.position, yaw, opts.nav !== false);
     if (opts.homes !== false || opts.interior) {
       for (const d of ud.doors ?? []) {
@@ -169,7 +191,7 @@ export class HanyangBuilder {
     }
     for (const l of ud.lights ?? []) {
       const [wx, wz] = localToWorld(l.x, l.z, x, z, yaw);
-      this.world.lights.push({ x: wx, y: y + l.y, z: wz, color: l.color, intensity: l.intensity, distance: l.distance });
+      this.world.lights.push({ x: wx, y: y + l.y, z: wz, color: l.color, intensity: l.intensity, distance: l.distance, decay: 1.6 });
     }
     return ud;
   }
@@ -442,7 +464,7 @@ export class HanyangBuilder {
     this.world.dynamicRoot.add(leafRoot);
     // 아치 통로를 막는 성문 충돌체 (닫힐 때만)
     const gc = this.physics.addBox({ x: g.x, y: gy + g.archHeight / 2, z: g.z }, { x: g.archWidth / 2, y: g.archHeight / 2, z: 0.4 }, undefined, G.GATE, 'gate');
-    gc.setEnabled(false);
+    this.physics.setSolid(gc, false);
     this.world.gateCollider = gc;
     // 성문 내비: 통로는 열어둠 (닫히면 AI 가 막힘 처리)
   }
@@ -1007,8 +1029,11 @@ export class HanyangBuilder {
     return cells;
   }
 
-  private buildBlocks(): void {
+  private *buildBlocks(): Generator<number> {
+    let k = 0;
     for (const b of this.map.blocks) {
+      const at = k++ / this.map.blocks.length;
+      yield at;
       const rng = new Rng(b.seed * 7919 + 13);
       if (b.style === 'forest') {
         this.forest(b.rect, rng, 9.5);
@@ -1018,7 +1043,10 @@ export class HanyangBuilder {
         this.field(b, rng);
         continue;
       }
-      for (const cell of this.blockCells(b)) this.fillCell(b, cell, rng);
+      for (const cell of this.blockCells(b)) {
+        this.fillCell(b, cell, rng);
+        yield at;
+      }
     }
   }
 
@@ -1616,7 +1644,7 @@ export class HanyangBuilder {
       const he = this.assets.entry('prop_barricade')?.transform?.colliderHalfExtents ?? [2, 0.8, 0.45];
       const pos = obj.position.clone();
       const col = this.physics.addBoxLocal(pos, yaw, [0, he[1], 0], [he[0] * 1.6, he[1], he[2]], undefined, G.PROP, 'barricade');
-      col.setEnabled(false);
+      this.physics.setSolid(col, false);
       this.world.barricades.push({ x, z, yaw, active: false, collider: col, obj });
     }
   }
@@ -1668,14 +1696,23 @@ export class HanyangBuilder {
 
   // ───────────────────────── 마무리 ─────────────────────────
 
-  private finalize(): void {
+  private *finalize(): Generator<unknown> {
+    yield* this.city.buildFar();
+    this.world.staticRoot.add(this.city.group);
     for (const m of this.custom) this.batcher.add(m);
-    this.staticVisual = this.batcher.build('hanyang_static');
-    this.world.staticRoot.add(this.staticVisual);
-    this.buildInstances(false);
+    this.addStatic(this.batcher);
+    yield;
+    yield* this.buildInstances(false);
   }
 
-  private buildInstances(rebuild: boolean): void {
+  /** 늘 그리는 것들 (성문·다리·둑·밭) */
+  private addStatic(b: StaticBatcher): void {
+    this.staticVisual = b.build('hanyang_static');
+    for (const m of this.staticVisual.children) if (m.castShadow) m.layers.enable(FAR_SHADOW_LAYER);
+    this.world.staticRoot.add(this.staticVisual);
+  }
+
+  private *buildInstances(rebuild: boolean): Generator<void> {
     for (const m of this.instancedMeshes) {
       m.removeFromParent();
       m.dispose();
@@ -1686,6 +1723,7 @@ export class HanyangBuilder {
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
     for (const [key, all] of this.instances) {
+      yield;
       const [assetId, variant] = key.split('@');
       const tpl = this.assets.create(assetId, variant !== undefined ? { seed: 7919 * (Number(variant) + 1) } : {});
       const merged = mergeObject(tpl);
@@ -1694,18 +1732,20 @@ export class HanyangBuilder {
       const he = this.assets.entry(assetId)?.transform?.colliderHalfExtents ?? [0.5, 0.5, 0.5];
       // 칸별로 나눠 화면 밖 칸은 그리지 않고, 작은 소품은 멀면 숨김
       const cells = new Map<string, typeof all>();
+      const farT = all.some((e) => e.destructible) ? null : farTemplate(this.assets, assetId);
+      const cell = farT ? TREE_CELL : INST_CELL;
       for (const e of all) {
-        const ck = `${Math.floor(e.x / INST_CELL)},${Math.floor(e.z / INST_CELL)}`;
+        const ck = `${Math.floor(e.x / cell)},${Math.floor(e.z / cell)}`;
         (cells.get(ck) ?? cells.set(ck, []).get(ck)!).push(e);
       }
       const far = instFar(assetId, he);
-      const farT = all.some((e) => e.destructible) ? null : farTemplate(this.assets, assetId);
       for (const [ck, list] of cells) {
       if (farT) {
         const ms = list.map((e) => new THREE.Matrix4().compose(new THREE.Vector3(e.x, e.y, e.z), q.setFromAxisAngle(up, e.yaw), new THREE.Vector3(e.scale, e.scale, e.scale)));
         const f = new TreeField({ geometry: merged.geometry, material: mat }, farT, ms, `inst_${key}#${ck}`);
-        this.instancedMeshes.push(f.near, f.far);
-        this.world.staticRoot.add(f.near, f.far);
+        this.instancedMeshes.push(...f.meshes);
+        this.instanceLODs.push(f.group);
+        this.world.staticRoot.add(f.group);
         if (!rebuild) for (const e of list) if (e.collide) this.physics.addBoxLocal(new THREE.Vector3(e.x, e.y, e.z), e.yaw, [0, he[1] * e.scale, 0], [he[0] * e.scale, he[1] * e.scale, he[2] * e.scale], undefined, G.STATIC, assetId);
         continue;
       }
@@ -1750,13 +1790,16 @@ export class HanyangBuilder {
       });
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
+      if (Math.max(he[0], he[1], he[2]) > 1) mesh.layers.enable(FAR_SHADOW_LAYER);
       this.instancedMeshes.push(mesh);
       if (far > 0) {
         // LOD 는 기준점에서 거리를 재므로 칸 가운데에 두고 메쉬를 그만큼 되돌림
         const bs = mesh.boundingSphere!;
         const lod = new THREE.LOD();
+        lod.matrixAutoUpdate = false;
         lod.name = `instlod_${key}`;
         lod.position.set(bs.center.x, 0, bs.center.z);
+        lod.updateMatrix();
         mesh.position.set(-bs.center.x, 0, -bs.center.z);
         mesh.updateMatrix();
         lod.addLevel(mesh, 0);
@@ -1784,7 +1827,7 @@ export class HanyangBuilder {
         if (m.isMesh && m.geometry) m.geometry.dispose();
       });
     }
-    const b = new StaticBatcher(100);
+    const b = new StaticBatcher(200);
     for (const p of this.placements) {
       if (p.assetId === 'bldg_sungnyemun') {
         const g = this.map.wall.gate;
@@ -1800,14 +1843,14 @@ export class HanyangBuilder {
       b.add(obj);
     }
     for (const m of this.custom) b.add(m);
-    this.staticVisual = b.build('hanyang_static');
-    this.world.staticRoot.add(this.staticVisual);
-    this.buildInstances(true);
+    this.addStatic(b);
+    this.city.rebuild();
+    for (const _ of this.buildInstances(true));
   }
 
   get counts(): { placements: number; instances: number } {
     let n = 0;
     for (const l of this.instances.values()) n += l.length;
-    return { placements: this.placements.length, instances: n };
+    return { placements: this.placements.length + this.city.stats.items, instances: n };
   }
 }

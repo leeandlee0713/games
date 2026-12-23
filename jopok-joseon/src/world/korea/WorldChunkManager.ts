@@ -1,4 +1,5 @@
 import { makeWater } from '../../engine/Water';
+import { freezeChildren } from '../../engine/MeshTools';
 import { WEBGPU_BUILD } from '../../engine/RendererAdapter';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
@@ -8,6 +9,7 @@ import { enableSeasonShading, pal } from '../../engine/assets/procedural/Materia
 import { hexToRgb, smoothstep } from '../../core/MathUtil';
 import type { NavGrid } from '../NavGrid';
 import type { HanyangWorld } from '../HanyangWorld';
+import { HY_HALF } from '../HanyangScale';
 import { KoreaGeo, vnoise } from './KoreaGeo';
 import { Placer } from './Placer';
 import { buildChunkContent, type ChunkSpawnInfo } from './ChunkContent';
@@ -18,6 +20,10 @@ const FAR_CELL = 12.5;
 const NEAR_R = 1;
 const CONTENT_R = 2;
 const FAR_R = 4;
+/** 한 프레임에 땅 조각을 짓는 데 쓰는 시간 (ms) */
+const STEP_MS = 2.5;
+/** 한양 상세 구역의 반폭 (청크 수) */
+const CITY = Math.round(HY_HALF / CHUNK);
 
 interface Chunk {
   i: number;
@@ -52,6 +58,8 @@ export class WorldChunkManager {
   private seaMat: THREE.MeshStandardMaterial;
   private iceMat: THREE.MeshStandardMaterial;
   private queue: { i: number; j: number; lod: 0 | 1 }[] = [];
+  /** 지금 짓고 있는 조각 (여러 프레임에 나눠 지음) */
+  private job: Generator<void> | null = null;
   private centerI = 1e9;
   private centerJ = 1e9;
   private frozen = false;
@@ -70,6 +78,7 @@ export class WorldChunkManager {
     private world: HanyangWorld,
   ) {
     this.group.name = 'korea_chunks';
+    freezeChildren(this.group);
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, metalness: 0 });
     this.roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     enableSeasonShading(this.material, { surface: 'ground' });
@@ -87,7 +96,7 @@ export class WorldChunkManager {
   }
   /** 한양 상세 구역이 덮는 청크 (지형을 만들지 않음) */
   private inSlice(i: number, j: number): boolean {
-    return i >= -2 && i <= 1 && j >= -2 && j <= 1;
+    return i >= -CITY && i < CITY && j >= -CITY && j < CITY;
   }
 
   // ───────────────────────── 갱신 ─────────────────────────
@@ -100,13 +109,13 @@ export class WorldChunkManager {
       this.centerJ = cj;
       this.schedule();
     }
-    // 한 프레임에 근거리 하나 또는 원경 넷
+    // 프레임마다 정한 시간만큼만 지음
     const t0 = performance.now();
-    let budget = 4;
-    while (this.queue.length && budget > 0 && performance.now() - t0 < 14) {
-      const q = this.queue.shift()!;
-      this.build(q.i, q.j, q.lod);
-      budget -= q.lod === 0 ? 4 : 1;
+    while (performance.now() - t0 < STEP_MS) {
+      const q = this.job ? null : this.queue.shift();
+      if (q) this.job = this.steps(q.i, q.j, q.lod);
+      if (!this.job) break;
+      if (this.job.next().done) this.job = null;
     }
     this.stats.ms = performance.now() - t0;
     this.updateNavWindow(px, pz);
@@ -121,10 +130,12 @@ export class WorldChunkManager {
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) this.build(ci + di, cj + dj, 0);
     this.queue = this.queue.filter((q) => q.lod !== 0 || Math.max(Math.abs(q.i - ci), Math.abs(q.j - cj)) > 1);
     this.updateNavWindow(x, z, true);
-    this.physics.world.updateSceneQueries();
   }
 
   private schedule(): void {
+    // 짓다 만 조각은 버리고 새 목록에서 다시 고름
+    this.job?.return(undefined);
+    this.job = null;
     const ci = this.centerI, cj = this.centerJ;
     const want = new Map<number, { i: number; j: number; lod: 0 | 1 }>();
     for (let di = -FAR_R; di <= FAR_R; di++) {
@@ -150,32 +161,46 @@ export class WorldChunkManager {
     for (const [k, w] of want) {
       const c = this.chunks.get(k);
       const d = Math.max(Math.abs(w.i - ci), Math.abs(w.j - cj));
-      if (!c || (w.lod === 0 && c.lod === 1) || (d <= CONTENT_R && !c.content && !this.inSlice(w.i, w.j))) list.push({ ...w, d });
+      if (!c || (!c.mesh && !this.inSlice(w.i, w.j)) || (w.lod === 0 && c.lod === 1) || (d <= CONTENT_R && !c.content && !this.inSlice(w.i, w.j))) list.push({ ...w, d });
       else if (c && d <= NEAR_R && c.content && !c.contentNav) this.setContentNav(c, true);
     }
     list.sort((a, b) => a.d - b.d);
     this.queue = list.map(({ i, j, lod }) => ({ i, j, lod }));
   }
 
+  /** 한 번에 끝까지 지음 (순간 이동 직후) */
   private build(i: number, j: number, lod: 0 | 1): void {
+    const s = this.steps(i, j, lod);
+    while (!s.next().done);
+  }
+
+  private *steps(i: number, j: number, lod: 0 | 1): Generator<void> {
     const k = this.key(i, j);
     let c = this.chunks.get(k);
     const t0 = performance.now();
     if (!c) {
       c = { i, j, lod, mesh: null, water: [], roads: null, collider: null, heights: null, riverLv: null, navRects: [], content: null, contentNav: false, spawn: null };
       this.chunks.set(k, c);
-      if (!this.inSlice(i, j)) this.buildTerrain(c, lod);
-    } else if (lod === 0 && c.lod === 1 && !this.inSlice(i, j)) {
-      this.clearTerrain(c);
-      c.lod = 0;
-      this.buildTerrain(c, 0);
-    }
+      if (!this.inSlice(i, j)) {
+        // 다 짓기 전에 목록이 바뀌면 다시 고르도록, 지을 때까지는 먼 조각으로 적어 둠
+        c.lod = 1;
+        yield* this.buildTerrain(c, lod);
+      }
+    } else if ((lod === 0 && c.lod === 1 || !c.mesh) && !this.inSlice(i, j)) yield* this.buildTerrain(c, lod);
+    yield;
     const d = Math.max(Math.abs(i - this.centerI), Math.abs(j - this.centerJ));
     if (d <= CONTENT_R && !c.content && !this.inSlice(i, j)) {
       const p = new Placer(this.assets, this.physics, this.world, (x, z) => this.geo.heightAt(x, z));
-      c.spawn = buildChunkContent(this.geo, p, i, j, CHUNK);
-      p.commit(this.group, `chunk_${i}_${j}`);
-      c.content = p;
+      try {
+        const spawn = buildChunkContent(this.geo, p, i, j, CHUNK);
+        yield;
+        yield* p.commitSteps(this.group, `chunk_${i}_${j}`);
+        c.spawn = spawn;
+        c.content = p;
+      } finally {
+        // 도중에 그만두면 먼저 내놓은 상호작용 등을 거둠
+        if (!c.content) p.dispose(null, false);
+      }
       c.contentNav = false;
       if (d <= NEAR_R) this.setContentNav(c, true);
       this.onContent?.(p, i, j, true);
@@ -186,8 +211,7 @@ export class WorldChunkManager {
 
   // ───────────────────────── 지형 ─────────────────────────
 
-  private buildTerrain(c: Chunk, lod: 0 | 1): void {
-    c.lod = lod;
+  private *buildTerrain(c: Chunk, lod: 0 | 1): Generator<void> {
     const geo = this.geo;
     const cell = lod === 0 ? NEAR_CELL : FAR_CELL;
     const n = Math.round(CHUNK / cell);
@@ -204,6 +228,7 @@ export class WorldChunkManager {
           if (rv) lv[xi * N + zi] = rv.level;
         }
       }
+      if (xi % 8 === 7) yield;
     }
     // 메쉬 (가장자리 치마 포함)
     const M = N + 2;
@@ -239,6 +264,7 @@ export class WorldChunkManager {
         col[k * 3 + 2] = rgb[2];
         k++;
       }
+      if ((a & 7) === 7) yield;
     }
     const idx = new Uint32Array((M - 1) * (M - 1) * 6);
     let q = 0;
@@ -260,6 +286,10 @@ export class WorldChunkManager {
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.name = `terrain_${c.i}_${c.j}_${lod}`;
+    yield;
+    // 여기서부터는 한 번에: 옛 조각을 걷고 새것을 놓음
+    this.clearTerrain(c);
+    c.lod = lod;
     this.group.add(mesh);
     c.mesh = mesh;
     if (lod === 0) {
@@ -389,7 +419,8 @@ export class WorldChunkManager {
         if (prev >= 0 && inside && !wet) {
           for (let q = 0; q < 3; q++) {
             const a0 = prev + q, a1 = prev + q + 1, b0 = base + q, b1 = base + q + 1;
-            idx.push(a0, b0, a1, a1, b0, b1);
+            // 위에서 보이는 쪽이 앞면이 되게 감음
+            idx.push(a0, a1, b0, a1, b1, b0);
           }
         }
         prev = base;
@@ -531,8 +562,8 @@ export class WorldChunkManager {
       c.lod = 1;
       return;
     }
-    this.clearTerrain(c);
-    this.buildTerrain(c, 1);
+    const s = this.buildTerrain(c, 1);
+    while (!s.next().done);
   }
 
   private dropContent(c: Chunk): void {

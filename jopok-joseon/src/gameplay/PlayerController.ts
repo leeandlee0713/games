@@ -258,6 +258,8 @@ export class PlayerController {
 
   teleport(x: number, z: number, y?: number): void {
     const ctx = this.ctx;
+    ctx.physics.focus(x, z);
+    ctx.physics.flush();
     const gy = y ?? ctx.world.surfaceY(x, z, 50);
     const top = ctx.physics.groundY(x, z, gy + 30);
     const fy = top !== null && top > gy - 0.5 && top < gy + 30 && y === undefined ? top : gy;

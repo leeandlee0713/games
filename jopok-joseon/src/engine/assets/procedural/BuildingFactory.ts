@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { AssetManifestEntry } from '../../../core/types';
 import type { AssetParams, AssetUserData, ColliderSpec, DoorSpec, LightSpec } from '../IAssetProvider';
-import { MeshBuilder, T, type ColorIn } from './MeshBuilder';
+import { MeshBuilder, T, isFarDetail, type ColorIn } from './MeshBuilder';
 import { MAT, pal } from './Materials';
 import { Rng } from '../../../core/Random';
 import { bannerMaterial, hanjaTexture, plaqueMaterial } from './TextTextures';
@@ -41,6 +41,12 @@ export function shade(hex: string, k: number): string {
   return '#' + c.getHexString();
 }
 
+/** 두 색 섞기 (k = b 의 몫) — 먼 모형은 무늬 대신 평균색 */
+export function blend(a: string, b: string, k = 0.5): string {
+  const c = new THREE.Color(a).lerp(new THREE.Color(b), k);
+  return '#' + c.getHexString();
+}
+
 /** M · m (M 은 바꾸지 않음) */
 export function mul(M: THREE.Matrix4, m: THREE.Matrix4): THREE.Matrix4 {
   return M.clone().multiply(m);
@@ -65,12 +71,14 @@ export class Ctx {
   /** finish() 후 루트에 적용할 후처리 (userData 함수 등) */
   readonly post: ((root: THREE.Group) => void)[] = [];
   readonly rng: Rng;
+  /** 먼 거리용 모형: 윤곽·충돌·문·조명은 같고 잔 부품만 없음 (rng 는 같은 순서로 써야 색이 이어짐) */
+  readonly far = isFarDetail();
 
   constructor(seed: number) {
     const s = seed >>> 0;
     this.std = new MeshBuilder({ seed: s + 1 });
-    this.paper = new MeshBuilder({ seed: s + 2 });
-    this.lantern = new MeshBuilder({ seed: s + 3 });
+    this.paper = new MeshBuilder({ seed: s + 2, keep: true });
+    this.lantern = new MeshBuilder({ seed: s + 3, keep: true });
     this.metal = new MeshBuilder({ seed: s + 4 });
     this.foliage = new MeshBuilder({ seed: s + 5 });
     this.ice = new MeshBuilder({ seed: s + 6 });
@@ -236,6 +244,11 @@ export function bellGeo(h: number, r: number, seg = 12): THREE.BufferGeometry {
 /** 창호지 문·창 (로컬 +Z 를 바라봄, yb = 아랫변) */
 export function paperPanel(ctx: Ctx, M: THREE.Matrix4, x: number, yb: number, z: number, w: number, h: number, yaw = 0, frame = pal('woodDark', '#4a321d')): void {
   const L = mul(M, T(x, yb, z, 0, yaw, 0));
+  if (ctx.far) {
+    // 문살이 가리는 만큼 어둡게
+    ctx.paper.plane(w + 0.06, h + 0.06, mul(L, T(0, h / 2, 0.03)), { color: shade(pal('hanji', '#f4ecd8'), 0.8), noise: 0.02 });
+    return;
+  }
   ctx.paper.plane(w, h, mul(L, T(0, h / 2, 0.015)), { color: pal('hanji', '#f4ecd8'), noise: 0.02 });
   const S = ctx.std;
   const o = { color: frame, noise: 0.03 };
@@ -254,7 +267,8 @@ export function paperPanel(ctx: Ctx, M: THREE.Matrix4, x: number, yb: number, z:
 export function plankPanel(ctx: Ctx, M: THREE.Matrix4, x: number, yb: number, z: number, w: number, h: number, yaw = 0, color = pal('wood', '#6b4a2b')): void {
   const L = mul(M, T(x, yb, z, 0, yaw, 0));
   const S = ctx.std;
-  S.plane(w, h, mul(L, T(0, h / 2, 0.02)), { color, noise: 0.05 });
+  S.plane(w, h, mul(L, T(0, h / 2, 0.02)), { color: ctx.far ? shade(color, 0.92) : color, noise: 0.05 });
+  if (ctx.far) return;
   const dark = shade(color, 0.6);
   const n = Math.max(1, Math.round(w / 0.25) - 1);
   for (let i = 1; i <= n; i++) S.plane(0.025, h, mul(L, T(-w / 2 + (w * i) / (n + 1), h / 2, 0.03)), { color: dark, noise: 0.02 });
@@ -320,7 +334,16 @@ export function steps(ctx: Ctx, M: THREE.Matrix4, x: number, zEdge: number, widt
   if (top < 0.2) return;
   const n = Math.max(1, Math.ceil(top / 0.18) - 1);
   const rise = top / (n + 1);
-  for (let k = 0; k < n; k++) {
+  // 낮은 디딤돌은 멀리서 안 보임. 높은 계단은 경사 한 장으로
+  if (ctx.far) {
+    if (top > 0.9) {
+      const ts = new TriSink();
+      const x0 = x - width / 2, x1 = x + width / 2, z1 = zEdge + n * 0.3;
+      ts.quad(color, [x0, top - rise * 0.5, zEdge], [x1, top - rise * 0.5, zEdge], [x1, 0, z1], [x0, 0, z1], UP);
+      for (const sx of [1, -1]) ts.tri(shade(color, 0.85), [x + (sx * width) / 2, top - rise * 0.5, zEdge], [x + (sx * width) / 2, -0.3, zEdge], [x + (sx * width) / 2, 0, z1], [sx, 0, 0]);
+      ts.flush(ctx.std, M, 0.05);
+    }
+  } else for (let k = 0; k < n; k++) {
     const ht = rise * (k + 1);
     const dz = (n - k) * 0.3;
     ctx.std.boxUp(width, ht + 0.3, dz, mul(M, T(x, -0.3, zEdge + dz / 2)), { color: shade(color, 1.04 - k * 0.02), noise: 0.06, shadeBottom: 0.25 });
@@ -335,7 +358,18 @@ export function steps(ctx: Ctx, M: THREE.Matrix4, x: number, zEdge: number, widt
 function pillar(ctx: Ctx, M: THREE.Matrix4, x: number, z: number, y0: number, y1: number, r: number, color: string, seg = 6): void {
   const h = y1 - y0;
   if (h <= 0.01) return;
+  if (ctx.far) seg = r > 0.24 ? 4 : 3;
   ctx.std.cylinder(r * 0.9, r, h, seg, mul(M, T(x, y0 + h / 2, z)), { color, noise: 0.04, shadeBottom: 0.18 }, true);
+}
+
+/** 벽에 붙은 기둥 — 먼 모형에서는 벽면의 띠 한 장 */
+function wallPillar(ctx: Ctx, M: THREE.Matrix4, x: number, z: number, yaw: number, y0: number, y1: number, r: number, color: string, seg = 6): void {
+  if (!ctx.far) {
+    pillar(ctx, M, x, z, y0, y1, r, color, seg);
+    return;
+  }
+  if (y1 - y0 <= 0.01) return;
+  ctx.std.plane(r * 1.9, y1 - y0, mul(M, T(x + Math.sin(yaw) * r * 0.5, (y0 + y1) / 2, z + Math.cos(yaw) * r * 0.5, 0, yaw, 0)), { color, noise: 0.04 });
 }
 
 function pillarCol(ctx: Ctx, M: THREE.Matrix4, x: number, z: number, y0: number, y1: number, r: number): void {
@@ -496,6 +530,12 @@ export function roof(ctx: Ctx, M: THREE.Matrix4, r: RoofSpec): RoofFns {
   const Xf = (s: number): number =>
     r.type === 'gable' ? ex : r.type === 'hip' ? ex - f.hipRun * s : Math.max(f.xg + f.verge, ex - f.hipRun * s);
 
+  if (ctx.far) {
+    roofFar(ctx, M, r, f, Xf, rope ? blend(blend(colA, colB), ropeC, 0.16) : blend(colA, colB), fasciaC, underC);
+    roofColliders(ctx, M, r, f);
+    return f;
+  }
+
   // ── 앞·뒤 지붕면
   const A = axisList(ex, colW, rope, ropeSp);
   const S = rowList(1, 4, rope);
@@ -644,7 +684,83 @@ export function roof(ctx: Ctx, M: THREE.Matrix4, r: RoofSpec): RoofFns {
     }
   }
 
-  // ── 충돌체
+  roofColliders(ctx, M, r, f);
+  return f;
+}
+
+/** 먼 모형 지붕: 같은 윤곽을 큰 면 몇 장으로 */
+function roofFar(ctx: Ctx, M: THREE.Matrix4, r: RoofSpec, f: RoofFns, Xf: (s: number) => number, c: string, fasciaC: string, underC: string): void {
+  const { ex, ez } = r;
+  const th = f.th;
+  const thatch = !!r.thatch;
+  const lifted = !thatch && (r.lift ?? 0.4) > 0.05;
+  const ts = new TriSink();
+  const as = lifted ? [-1, -0.62, 0.62, 1] : [-1, 1];
+  const rows = f.rise > 1 ? [0, 0.45, 1] : [0, 1];
+  const dn = (p: V3): V3 => [p[0], p[1] - th, p[2]];
+  for (const side of [1, -1]) {
+    const P = (a: number, s: number): V3 => {
+      const x = a * Xf(s), z = side * ez * (1 - s);
+      return [x, f.yAt(s, x, z), z];
+    };
+    for (let i = 0; i + 1 < as.length; i++) {
+      for (let j = 0; j + 1 < rows.length; j++) ts.quad(c, P(as[i], rows[j]), P(as[i + 1], rows[j]), P(as[i + 1], rows[j + 1]), P(as[i], rows[j + 1]), UP);
+      const a = P(as[i], 0), b = P(as[i + 1], 0);
+      ts.quad(fasciaC, a, b, dn(b), dn(a), [0, 0, side]);
+    }
+    if (r.type === 'gable') for (const a of [1, -1]) ts.quad(fasciaC, P(a, 0), P(a, 1), dn(P(a, 1)), dn(P(a, 0)), [a, 0, 0]);
+    ts.quad(underC, dn(P(-1, 0)), dn(P(1, 0)), dn(P(1, 0.5)), dn(P(-1, 0.5)), DOWN);
+  }
+  if (r.type !== 'gable') {
+    const sMax = r.type === 'hip' ? 1 : f.sG;
+    const rs = r.type === 'hip' && rows.length > 2 ? rows : [0, sMax];
+    for (const sx of [1, -1]) {
+      const Q = (a: number, s: number): V3 => {
+        const x = sx * (ex - f.hipRun * s), z = a * ez * (1 - s);
+        return [x, f.yAt(s, x, z), z];
+      };
+      for (let i = 0; i + 1 < as.length; i++) for (let j = 0; j + 1 < rs.length; j++) ts.quad(c, Q(as[i], rs[j]), Q(as[i + 1], rs[j]), Q(as[i + 1], rs[j + 1]), Q(as[i], rs[j + 1]), UP);
+      ts.quad(fasciaC, Q(-1, 0), Q(1, 0), dn(Q(1, 0)), dn(Q(-1, 0)), [sx, 0, 0]);
+      ts.quad(underC, dn(Q(-1, 0)), dn(Q(1, 0)), dn(Q(1, sMax * 0.5)), dn(Q(-1, sMax * 0.5)), DOWN);
+    }
+  }
+  const peak = (x: number, zb: number, yb: (z: number) => number, sx: number, col: string): void => {
+    ts.tri(col, [x, yb(-zb), -zb], [x, yb(zb), zb], [x, f.yAt(1, x, 0) - 0.03, 0], [sx, 0, 0]);
+  };
+  if (r.type === 'hipgable') {
+    const gc = r.gableColor ?? pal('woodDark', '#4a321d');
+    for (const sx of [1, -1]) peak(sx * f.xg, ez * (1 - f.sG), (z) => f.yAt(f.sG, f.xg, z), sx, gc);
+  }
+  if (r.type === 'gable' && r.gableWall) for (const sx of [1, -1]) peak(sx * r.gableWall.hx, r.gableWall.hz, () => r.gableWall!.yTop, sx, r.gableWall.color);
+  // 마루: 윗면과 두 옆면만
+  const bar = (a: V3, b: V3, w: number, h: number, col: string): void => {
+    const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1;
+    const nx = (-dz / l) * (w / 2), nz = (dx / l) * (w / 2);
+    const at = (p: V3, s: number, y: number): V3 => [p[0] + nx * s, p[1] + y, p[2] + nz * s];
+    ts.quad(col, at(a, 1, h / 2), at(b, 1, h / 2), at(b, -1, h / 2), at(a, -1, h / 2), UP);
+    for (const s of [1, -1]) ts.quad(col, at(a, s, -h / 2), at(b, s, -h / 2), at(b, s, h / 2), at(a, s, h / 2), [nx * s, 0, nz * s]);
+  };
+  if (!r.inner) {
+    const rh = f.ridgeHalf + (r.type === 'gable' ? 0.12 : 0.05);
+    if (thatch) bar([-rh, r.y1 + f.cap * 0.25, 0], [rh, r.y1 + f.cap * 0.25, 0], f.cap * 1.7, f.cap * 1.4, shade(pal('thatchOld', '#a68a52'), 0.85));
+    else bar([-rh, r.y1 + f.cap / 2 - 0.05, 0], [rh, r.y1 + f.cap / 2 - 0.05, 0], 0.5, f.cap, shade(r.colorB ?? pal('giwaDark', '#2b2e33'), 0.95));
+  }
+  if (!thatch) {
+    const rc = shade(r.colorB ?? pal('giwaDark', '#2b2e33'), 0.85);
+    const sTop = r.type === 'gable' ? 1 : r.inner ? Math.min(0.55, f.sG) : f.sG;
+    for (const sx of [1, -1]) for (const sz of [1, -1]) {
+      const at = (s: number): V3 => {
+        const x = sx * (r.type === 'gable' ? ex - 0.15 : ex - f.hipRun * s), z = sz * ez * (1 - s);
+        return [x, f.yAt(s, x, z) + 0.12, z];
+      };
+      bar(at(sTop), at(0.01), 0.3, 0.24, rc);
+    }
+  }
+  ts.flush(ctx.std, M, 0.03);
+}
+
+function roofColliders(ctx: Ctx, M: THREE.Matrix4, r: RoofSpec, f: RoofFns): void {
+  const { ex, ez } = r;
   if (r.colliders !== false) {
     const t = 0.1;
     const runF = r.inner ? ez - r.inner.hz : ez;
@@ -672,7 +788,6 @@ export function roof(ctx: Ctx, M: THREE.Matrix4, r: RoofSpec): RoofFns {
     }
     if (!r.inner) ctx.col(M, [0, r.y1 + (f.cap - 0.3) / 2, 0], [f.ridgeHalf + 0.1, (f.cap + 0.3) / 2, 0.3], null, 'roof');
   }
-  return f;
 }
 
 // ───────────────────────── 공통 살림집 몸체 ─────────────────────────
@@ -731,6 +846,7 @@ interface HouseLayout {
 
 function houseCore(ctx: Ctx, M: THREE.Matrix4, h: HouseSpec): HouseLayout {
   const S = ctx.std;
+  const far = ctx.far;
   const inset = h.inset ?? 0.45;
   const insetX = h.insetX ?? inset;
   const hx = h.w / 2 - insetX;
@@ -765,18 +881,19 @@ function houseCore(ctx: Ctx, M: THREE.Matrix4, h: HouseSpec): HouseLayout {
 
   // 기단
   S.boxUp(h.w, floorY + 1.2, h.d, mul(M, T(0, -1.2, 0)), { color: pc, noise: 0.07, shadeBottom: 0.35 });
-  S.boxUp(h.w + 0.04, 0.08, h.d + 0.04, mul(M, T(0, floorY - 0.08, 0)), { color: shade(pc, 1.08), noise: 0.05 });
+  if (!far) S.boxUp(h.w + 0.04, 0.08, h.d + 0.04, mul(M, T(0, floorY - 0.08, 0)), { color: shade(pc, 1.08), noise: 0.05 });
   ctx.col(M, [0, (floorY - 1.2) / 2, 0], [h.w / 2, (floorY + 1.2) / 2, h.d / 2], null, 'floor');
 
   // 몸채 벽
   const depth = coreFront + hz;
   const czc = (coreFront - hz) / 2;
   const wallH = wallTop - floorY;
-  S.boxUp(2 * hx, wallH, depth, mul(M, T(0, floorY, czc)), { color: h.wall, noise: h.wallNoise ?? 0.03, shadeBottom: 0.12 });
-  S.boxUp(2 * hx + 0.08, 0.24, depth + 0.08, mul(M, T(0, wallTop - 0.26, czc)), { color: h.bandColor ?? h.frame, noise: 0.03 });
-  if (h.band2) S.boxUp(2 * hx + 0.1, 0.12, depth + 0.1, mul(M, T(0, wallTop - 0.4, czc)), { color: h.band2, noise: 0.03 });
-  S.boxUp(2 * hx + 0.06, 0.22, depth + 0.06, mul(M, T(0, floorY, czc)), { color: h.frame, noise: 0.03 });
-  if (h.midBand) {
+  S.boxUp(2 * hx, wallH, depth, mul(M, T(0, floorY, czc)), { color: h.wall, noise: h.wallNoise ?? 0.03, shadeBottom: 0.12, sides: true });
+  // 멀리서는 단청 띠만 (처마 그늘에 묻히는 인방·하방은 뺌)
+  if (!far || h.bandColor) S.boxUp(2 * hx + 0.08, 0.24, depth + 0.08, mul(M, T(0, wallTop - 0.26, czc)), { color: h.bandColor ?? h.frame, noise: 0.03, sides: true });
+  if (h.band2 && !far) S.boxUp(2 * hx + 0.1, 0.12, depth + 0.1, mul(M, T(0, wallTop - 0.4, czc)), { color: h.band2, noise: 0.03 });
+  if (!far) S.boxUp(2 * hx + 0.06, 0.22, depth + 0.06, mul(M, T(0, floorY, czc)), { color: h.frame, noise: 0.03 });
+  if (h.midBand && !far) {
     const y = floorY + 1.05;
     S.boxUp(2 * hx + 0.06, 0.14, 0.06, mul(M, T(0, y, -hz)), { color: h.frame });
     for (const sx of [1, -1]) S.boxUp(0.06, 0.14, depth + 0.06, mul(M, T(sx * hx, y, czc)), { color: h.frame });
@@ -790,22 +907,23 @@ function houseCore(ctx: Ctx, M: THREE.Matrix4, h: HouseSpec): HouseLayout {
   const pr = h.pillarR ?? 0.14;
   const seg = h.pillarSeg ?? 6;
   for (const x of xs) {
-    pillar(ctx, M, x, hz, floorY, wallTop, pr, h.pillar, seg);
-    pillar(ctx, M, x, -hz, floorY, wallTop, pr, h.pillar, seg);
+    if (ver > 0.01) pillar(ctx, M, x, hz, floorY, wallTop, pr, h.pillar, seg);
+    else wallPillar(ctx, M, x, hz, 0, floorY, wallTop, pr, h.pillar, seg);
+    wallPillar(ctx, M, x, -hz, Math.PI, floorY, wallTop, pr, h.pillar, seg);
   }
   for (let j = 1; j < nd; j++) {
     const z = -hz + (2 * hz * j) / nd;
-    for (const sx of [1, -1]) pillar(ctx, M, sx * hx, z, floorY, wallTop, pr, h.pillar, seg);
+    for (const sx of [1, -1]) wallPillar(ctx, M, sx * hx, z, (sx * Math.PI) / 2, floorY, wallTop, pr, h.pillar, seg);
   }
   if (ver > 0.01) {
-    S.boxUp(2 * hx + 0.2, 0.24, 0.22, mul(M, T(0, wallTop - 0.26, hz)), { color: h.bandColor ?? h.frame, noise: 0.03 });
-    for (const sx of [1, -1]) S.boxUp(0.2, 0.22, ver, mul(M, T(sx * hx, wallTop - 0.25, (hz + coreFront) / 2)), { color: h.frame, noise: 0.03 });
+    if (!far || h.bandColor) S.boxUp(2 * hx + 0.2, 0.24, 0.22, mul(M, T(0, wallTop - 0.26, hz)), { color: h.bandColor ?? h.frame, noise: 0.03, sides: true });
+    if (!far) for (const sx of [1, -1]) S.boxUp(0.2, 0.22, ver, mul(M, T(sx * hx, wallTop - 0.25, (hz + coreFront) / 2)), { color: h.frame, noise: 0.03 });
     if (maruY > floorY + 0.01) {
       const md = ver + 0.12;
       S.boxUp(2 * hx + 0.1, maruY - floorY, md, mul(M, T(0, floorY, coreFront + md / 2)), { color: shade(pal('wood', '#6b4a2b'), 1.18), noise: 0.04, shadeBottom: 0.3 });
       for (let k = 1; k < 4; k++) S.plane(2 * hx + 0.1, 0.02, mul(M, T(0, maruY + 0.002, coreFront + (md * k) / 4, -Math.PI / 2, 0, 0)), { color: shade(pal('wood', '#6b4a2b'), 0.85) });
       ctx.col(M, [0, (maruY + floorY) / 2, coreFront + md / 2], [hx + 0.05, (maruY - floorY) / 2, md / 2], null, 'floor');
-      if (maruY - floorY > 0.15) S.boxUp(1.3, (maruY - floorY) * 0.55, 0.45, mul(M, T(0, floorY, hz + 0.32)), { color: shade(pc, 0.95), noise: 0.06 });
+      if (maruY - floorY > 0.15 && !far) S.boxUp(1.3, (maruY - floorY) * 0.55, 0.45, mul(M, T(0, floorY, hz + 0.32)), { color: shade(pc, 0.95), noise: 0.06 });
     }
   }
 

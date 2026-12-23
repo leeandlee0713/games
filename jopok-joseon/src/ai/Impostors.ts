@@ -56,7 +56,12 @@ export class Impostors {
   end(): void {
     for (const b of this.batches.values()) {
       b.mesh.count = b.count;
-      b.mesh.instanceMatrix.needsUpdate = true;
+      b.mesh.visible = b.count > 0;
+      if (!b.count) continue;
+      const m = b.mesh.instanceMatrix;
+      m.clearUpdateRanges();
+      m.addUpdateRange(0, b.count * 16);
+      m.needsUpdate = true;
     }
   }
 

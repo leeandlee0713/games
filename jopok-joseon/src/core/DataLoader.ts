@@ -1,6 +1,21 @@
 import { scaleHanyangData } from '../world/HanyangScale';
 import type { AssetManifest, FactionsData, GameData, HanyangMapData, ItemsEconomy, NpcSchedules, WantedConfig, WeaponDef } from './types';
 
+/**
+ * 글꼴 목록(index.html 의 #web-fonts)을 기다립니다 — 현판·지도 글씨를 그리기 전에 필요합니다.
+ * 글꼴 서버가 느리거나 막혀 있으면 기다리지 않고 기본 글꼴로 시작합니다.
+ */
+export function webFonts(limitMs = 2500): Promise<void> {
+  const link = document.getElementById('web-fonts') as HTMLLinkElement | null;
+  if (!link || link.sheet) return Promise.resolve();
+  return new Promise((ok) => {
+    const done = (): void => ok();
+    link.addEventListener('load', done, { once: true });
+    link.addEventListener('error', done, { once: true });
+    setTimeout(done, limitMs);
+  });
+}
+
 /** public/data/*.json 을 불러옵니다. 상대 경로라 GitHub Pages 하위 경로에서도 동작합니다. */
 export async function loadGameData(onProgress?: (p: number, label: string) => void): Promise<GameData> {
   const base = import.meta.env.BASE_URL || './';

@@ -449,6 +449,7 @@ export interface SettingsValues {
   invertY: boolean;
   volume: number;
   hints: boolean;
+  graphics: 'auto' | 'high' | 'medium' | 'low';
 }
 export interface SettingsAccess {
   get(): SettingsValues;

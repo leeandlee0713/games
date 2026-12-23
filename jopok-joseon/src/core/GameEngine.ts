@@ -2,11 +2,12 @@ import { loadKorea } from '../world/korea/KoreaGeo';
 import { RegionSystem } from '../gameplay/RegionSystem';
 import * as THREE from 'three';
 import { loadSurfaces } from '../engine/SurfaceTextures';
+import { loadKits } from '../engine/assets/KitLib';
 import { toTemplate, updateTreeFields } from '../world/TreeField';
 import { GrassField } from '../world/GrassField';
 import { EventBus } from './EventBus';
 import { Input } from './Input';
-import { loadGameData } from './DataLoader';
+import { loadGameData, webFonts } from './DataLoader';
 import { TimeWeatherSystem, INJEONG_HOUR, PARU_HOUR } from './TimeWeatherSystem';
 import { SaveSystem, type SaveData } from './SaveSystem';
 import type { GameContext } from './GameContext';
@@ -82,6 +83,8 @@ export class GameEngine {
   private navDebug: THREE.Object3D | null = null;
   private wasLocked = false;
   private lockLostAt = -1;
+  private warming = true;
+  private warmT = 0;
 
   constructor(private canvas: HTMLCanvasElement, private uiRoot: HTMLElement) {
     this.hud = new HUDManager(uiRoot);
@@ -90,18 +93,27 @@ export class GameEngine {
   async boot(): Promise<void> {
     const hud = this.hud;
     hud.setLoading(0, '한양으로 가는 길…');
+    // 내려받기는 처음에 한꺼번에 시작하고, 쓸 자리에서 기다림
+    const base = import.meta.env.BASE_URL || './';
+    const assets = new AssetRegistry();
+    const surfaces = loadSurfaces(base);
+    const art = Promise.all([loadKits(base), WEBGPU_BUILD ? null : assets.loadNature(base), webFonts()]);
+    const land = loadKorea(base).catch((err: unknown) => {
+      console.warn('팔도 지리 자료를 읽지 못했다 — 한양만 연다', err);
+      return null;
+    });
+    const rules = RegionSystem.loadRules(base);
     const data = await loadGameData((p, l) => hud.setLoading(p * 0.15, l));
     hud.setLoading(0.16, '물리 엔진을 깨우는 중');
     const physics = await PhysicsWorld.create();
     const renderer = new RendererAdapter(this.canvas);
     await renderer.init();
     const bus = new EventBus();
-    const assets = new AssetRegistry();
     assets.setRenderer(renderer.renderer);
     hud.setLoading(0.2, '에셋 목록을 읽는 중');
     await assets.init(data.manifest, 'procedural-lowpoly');
     hud.setLoading(0.21, '흙과 기와를 고르는 중');
-    await Promise.all([loadSurfaces(import.meta.env.BASE_URL || './'), WEBGPU_BUILD ? null : assets.loadNature(import.meta.env.BASE_URL || './')]);
+    await art;
     const input = new Input(this.canvas);
     const time = new TimeWeatherSystem(bus, data.npc);
     const terrain = new Terrain(data.map);
@@ -122,7 +134,8 @@ export class GameEngine {
     terrain.buildCollider(physics);
     renderer.scene.add(terrain.group);
     this.builder = new HanyangBuilder(data.map, assets, world, (p, l) => hud.setLoading(0.26 + p * 0.6, l));
-    await this.builder.build();
+    await this.builder.build({ x: data.map.spawns.player[0], z: data.map.spawns.player[1] });
+    physics.sealCity(HY_HALF);
     renderer.scene.add(world.staticRoot, world.dynamicRoot);
     const tuft = toTemplate(assets.createFar('grass_field'));
     if (tuft) {
@@ -150,14 +163,9 @@ export class GameEngine {
     ctx.events = new DynamicEventSystem(ctx);
     ctx.seasons = new SeasonSystem(ctx);
     hud.setLoading(0.9, '팔도 산천을 펼치는 중');
-    try {
-      const korea = await loadKorea(import.meta.env.BASE_URL || './');
-      ctx.region = new RegionSystem(ctx, korea);
-      await ctx.region.loadRules(import.meta.env.BASE_URL || './');
-    } catch (err) {
-      console.warn('팔도 지리 자료를 읽지 못했다 — 한양만 연다', err);
-      ctx.region = undefined;
-    }
+    const korea = await land;
+    ctx.region = korea ? new RegionSystem(ctx, korea) : undefined;
+    ctx.region?.setRules(await rules);
     ctx.player.init();
     ctx.npcs.init();
     ctx.disguise.init();
@@ -207,12 +215,15 @@ export class GameEngine {
         this.relock();
       }
     };
-    hud.setLoading(1, '준비 완료');
+    hud.setLoading(0.97, '먹을 갈고 붓을 고르는 중');
     (window as unknown as { __jopok: unknown }).__jopok = { ctx, engine: this };
 
     // 첫 프레임 그려 두기
     this.updateCamera(0.016);
     this.sky.update(0.016, renderer.camera.position, ctx.player.actor.pos);
+    await surfaces;
+    await renderer.warmUp();
+    hud.setLoading(1, '준비 완료');
     renderer.render();
     hud.setLoading(null);
     const latest = await ctx.save.latest().catch(() => null);
@@ -314,11 +325,25 @@ export class GameEngine {
   private frame = (t: number): void => {
     if (!this.running) return;
     requestAnimationFrame(this.frame);
-    const realDt = Math.min(0.1, Math.max(0.0005, (t - this.last) / 1000));
+    const renderer = this.ctx?.renderer;
+    if (renderer && !renderer.pace.tick(t)) return;
+    const gap = (t - this.last) / 1000;
+    const realDt = Math.min(0.1, Math.max(0.0005, gap));
     this.last = t;
     this.fps = this.fps * 0.94 + (1 / realDt) * 0.06;
-    if (this.started && !document.hidden) this.ctx?.renderer.tuneQuality(realDt, this.fps);
-    if (this.ctx) updateTreeFields(this.ctx.renderer.camera.position);
+    if (this.started && !this.paused && !document.hidden) renderer?.tuneQuality(gap, this.frameMs);
+    else if (!this.started && !this.warming) renderer?.rehearse();
+    if (this.ctx) {
+      updateTreeFields(this.ctx.renderer.camera.position, this.ctx.renderer.sunLow);
+      const p = this.ctx.player.actor.pos;
+      this.builder.city.update(p.x, p.z, this.started && !this.paused ? 2 : 8);
+      this.ctx.terrain.updateLod(p.x, p.z);
+      // 사람 몸 미리 만들기: 시작 화면에선 매 프레임, 노는 중엔 여유 있을 때 드문드문
+      if (this.warming && ((this.warmT -= realDt) <= 0 || !this.started || this.paused)) {
+        this.warmT = 0.4;
+        this.warming = this.ctx.npcs.warmUp();
+      }
+    }
     const t0 = performance.now();
     try {
       this.tick(realDt);
@@ -372,6 +397,7 @@ export class GameEngine {
     ctx.factions.update(dt);
     ctx.events.update(dt);
     ctx.region?.update(dt);
+    ctx.physics.focus(ctx.player.actor.pos.x, ctx.player.actor.pos.z);
     ctx.physics.step(dt);
     ctx.world.update(dt, ctx.player.actor.pos, ctx.time.night01, ctx.now);
     ctx.fx.update(dt);

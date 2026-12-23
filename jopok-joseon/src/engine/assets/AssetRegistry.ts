@@ -203,6 +203,10 @@ export class AssetRegistry implements IAssetRegistry {
     return this.procedural.buildCharacter(assetId, variant);
   }
 
+  warmCharacter(assetId: string, variant = 0): void {
+    if (!this.glbReady(assetId)) this.procedural.warmCharacter(assetId, variant);
+  }
+
   createMount(assetId: string): MountRig {
     const glb = this.glb;
     if (this.glbReady(assetId) && glb) {
