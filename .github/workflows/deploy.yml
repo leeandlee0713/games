@@ -23,13 +23,20 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: jopok-joseon/package-lock.json
+          cache-dependency-path: |
+            jopok-joseon/package-lock.json
+            baekhwa-villa/package-lock.json
       - name: Build 조폭
         working-directory: jopok-joseon
         run: |
           npm ci
           npm run build
           npm run build:webgpu
+      - name: Build 백화빌라
+        working-directory: baekhwa-villa
+        run: |
+          npm ci
+          npm run build
       - name: Assemble site
         run: |
           mkdir -p _site/jopok-joseon
@@ -37,6 +44,8 @@ jobs:
           cp -r jopok-joseon/dist/. _site/jopok-joseon/
           mkdir -p _site/jopok-joseon/webgpu
           cp -r jopok-joseon/dist-webgpu/. _site/jopok-joseon/webgpu/
+          mkdir -p _site/baekhwa-villa
+          cp -r baekhwa-villa/dist/. _site/baekhwa-villa/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
