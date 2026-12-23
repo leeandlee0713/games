@@ -8,7 +8,7 @@ const ROWS = 6;
 
 /** 누르면 글쇠를 대신 눌러 주는 단추 */
 const CODES = {
-  act: 'KeyE', light: 'KeyF', rules: 'KeyQ', reg: 'KeyR', cctv: 'KeyC', close: 'Escape', back: 'KeyS', prev: 'ArrowLeft', next: 'ArrowRight', ccw: 'KeyA', cw: 'KeyD',
+  act: 'KeyE', light: 'KeyF', rules: 'KeyQ', reg: 'KeyR', log: 'KeyL', cctv: 'KeyC', close: 'Escape', skip: 'Escape', back: 'KeyS', prev: 'ArrowLeft', next: 'ArrowRight', ccw: 'KeyA', cw: 'KeyD',
 };
 const IDS = ['pause', 'run', 'cam0', 'cam1', 'cam2', 'tab0', 'tab1', ...Object.keys(CODES)];
 
@@ -285,7 +285,7 @@ export class TouchPad {
 
   /** id → [글, 상태]. 상태는 on 지금 쓸 수 있다, call 눌러야 한다, off 지금은 할 일이 없다 */
   scene() {
-    const { menu, docs, dlg, desk, field, hud, mode, player } = this.g;
+    const { menu, docs, dlg, desk, field, hud, mode, player, endings, tv } = this.g;
     const k = {};
     const p = { kind: mode, k, stick: false, rows: null, act: null };
     if (menu.active) {
@@ -297,7 +297,6 @@ export class TouchPad {
     if (docs.active) {
       const a = docs.active;
       p.kind = 'docs';
-      if (a.opts.erase) return p;
       if (a.tabs) a.tabs.forEach((t, i) => (k[`tab${i}`] = [t, a.page === i ? 'on' : '']));
       else if (a.pages.length > 1) {
         k.prev = ['◀ 앞 장', a.page > 0 ? '' : 'off'];
@@ -320,6 +319,7 @@ export class TouchPad {
       const g = desk.guide;
       k.rules = ['수칙집', g === 'rulebook' ? 'call' : ''];
       k.reg = ['명부·대장', g === 'register' ? 'call' : ''];
+      k.log = ['민원 일지', g === 'log' ? 'call' : ''];
       k.cctv = [desk.cctv ? 'CCTV 끄기' : 'CCTV', desk.cctv ? 'on' : g === 'cctv' || desk.motion != null ? 'call' : ''];
       if (desk.cctv) for (let i = 0; i < 3; i++) k[`cam${i}`] = [`CAM ${i + 1}`, desk.ch === i ? 'on' : desk.motion === i ? 'call' : ''];
       if (dlg.active) talk();
@@ -353,7 +353,9 @@ export class TouchPad {
       return p;
     }
     if (dlg.active) talk();
+    else if (endings.write) k.act = ['누르고 적기', endings.write.on ? 'call' : 'off'];
     else if (hud.black?.skip || hud.subs[0]) k.act = ['넘기기', ''];
+    if (tv.canSkip && tv.credits) k.skip = ['뉴스 건너뛰기', ''];
     return p;
   }
 
@@ -479,7 +481,7 @@ export class TouchPad {
         ids.forEach((id, i) => (box[id] = [x0 + i * (bw + GAP), y, bw, h]));
         y += h + GAP + 2;
       };
-      const top = ['back', 'rules', 'reg', 'cctv', 'light', 'tab0', 'tab1', 'prev', 'next', 'pause'].filter(has);
+      const top = ['back', 'rules', 'reg', 'log', 'cctv', 'light', 'tab0', 'tab1', 'prev', 'next', 'skip', 'pause'].filter(has);
       if (top.length === 1) {
         box[top[0]] = [x0 + w * 0.72, y, w * 0.28, small];
         y += small + GAP + 2;
@@ -532,8 +534,8 @@ export class TouchPad {
       };
       const desk = has('reg');
       const under = stack(lx, top, 1, [['pause', 42], ['back', 48], ...(desk ? [] : [['rules', 48]])]);
-      stack(lx, end, -1, [['ccw', 104], ...(desk ? [['cctv', 52], ['reg', 52], ['rules', 52]] : [])]);
-      stack(rx, end, -1, [['cw', 104], ['close', 70], ['act', 80], ['run', 58], ['light', 48], ['next', 52], ['prev', 52], ['tab1', 52], ['tab0', 52], ['cam2', 42], ['cam1', 42], ['cam0', 42]]);
+      stack(lx, end, -1, [['ccw', 104], ...(desk ? [['cctv', 50], ['log', 50], ['reg', 50], ['rules', 50]] : [])]);
+      stack(rx, end, -1, [['cw', 104], ['close', 70], ['act', 80], ['skip', 50], ['run', 58], ['light', 48], ['next', 52], ['prev', 52], ['tab1', 52], ['tab0', 52], ['cam2', 42], ['cam1', 42], ['cam0', 42]]);
       if (stick) {
         this.R = clamp(Math.min(gl / 2 - 4, (end - under) * 0.42), 36, 62);
         this.home = [s.l + clamp(gl / 2, this.R + 6, this.R + 34), end - this.R - 10];

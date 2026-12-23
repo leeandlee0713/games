@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { ease } from '../engine/Flow.js';
 import { store } from '../engine/store.js';
-import { TALKS, PAY, DAYS } from '../data/ScenarioData.js';
+import { TALKS, PAY, DAYS, CHANT, LAST_DAY, LOG_FIRST } from '../data/ScenarioData.js';
 import { ValveGame, FuseGame } from './MaintenanceMinigame.js';
-import { NIGHTS } from './Nights.js';
+import { NIGHTS, dress } from './Nights.js';
 
 const SAVE = 'baekhwa.save';
+const tmp = new THREE.Vector3();
 
 export function newState() {
   return {
-    v: 1, day: 1, seg: 0, clock: 22 * 60, suspicion: 20, susStart: 20, rulesUpTo: 1, truth: 0, pay: 0,
-    rules: {}, today: [], faults: [], parcels: [], f: {},
+    v: 2, day: 1, seg: 0, clock: 22 * 60, suspicion: 20, susStart: 20, rulesUpTo: 1, truth: 0, pay: 0,
+    rules: {}, today: [], faults: [], parcels: [], log: [], f: {},
   };
 }
 
@@ -30,7 +31,7 @@ export class Director {
 
   static saved() {
     const s = store.get(SAVE);
-    return s && s.v === 1 && s.day >= 1 && s.day <= 3 ? s : null;
+    return s && s.v === 2 && s.day >= 1 && s.day <= LAST_DAY ? s : null;
   }
 
   save() {
@@ -49,7 +50,8 @@ export class Director {
     for (;;) {
       this.resetWorld();
       const list = NIGHTS[this.s.day];
-      if (resumed) {
+      // 밖에 나가 있던 조각에서 이어지면 그 조각이 스스로 자리를 잡는다
+      if (resumed && !list[this.s.seg]?.afoot) {
         g.desk.enter();
         await this.reveal(0.9);
       }
@@ -59,7 +61,9 @@ export class Director {
         this.s.seg++;
       }
       resumed = false;
-      Object.assign(this.s, { day: this.s.day + 1, seg: 0, clock: 22 * 60, today: [], faults: [], susStart: this.s.suspicion });
+      // 자고 일어나면 의심도 조금은 식는다
+      const suspicion = Math.max(15, Math.round(this.s.suspicion * 0.75));
+      Object.assign(this.s, { day: this.s.day + 1, seg: 0, clock: 22 * 60, today: [], faults: [], suspicion, susStart: suspicion });
     }
   }
 
@@ -83,9 +87,7 @@ export class Director {
     Object.assign(g.fx, { glitch: 0, static: 0, danger: 0, flash: 0, cctv: 0, dim: 1, sat: 1, fade: 0 });
     s.f.power = true;
     if (s.seg === 0) g.setMode('black');
-    if (s.day === 2 && s.seg <= 3) g.map.saltMat.uniforms.map.value = g.T.saltBlack;
-    if (s.f.yunTaken && !s.f.lateTaken) g.map.props.lock202.visible = false;
-    if (s.f.salt && s.day === 2 && s.seg > 1) this.showSalt();
+    dress(this);
   }
 
   update(dt) {
@@ -306,45 +308,82 @@ export class Director {
     this.g.dlg.setLine(line);
   }
 
-  outside() {
-    this.lineTo('phone');
-    this.g.audio.play('deadline', { delay: 2.4, gain: 0.8 });
-  }
-
   silence(sec) {
     this.g.dlg.mute = sec;
   }
 
-  eraseName() {
-    return this.g.docs.open('register', { page: 0, erase: true });
+  /** 받은 민원을 《민원 및 업무처리 일지》에 한 줄 적는다 */
+  log(room, name, text, result, o = {}) {
+    const { g, s } = this;
+    const m = Math.floor(s.clock) % 1440;
+    const no = LOG_FIRST + s.log.length;
+    s.log.push({
+      no,
+      d: `11/${11 + s.day + (s.clock >= 1440 ? 1 : 0)}`,
+      t: o.t ?? `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`,
+      room, name, text, result,
+      ...(o.odd ? { odd: true } : {}),
+    });
+    if (o.quiet) return;
+    g.hud.toast = { text: `민원 일지 ${no}번 기록`, t: 0 };
+    g.audio.play('pen', { bus: g.audio.ui, gain: 0.7 });
   }
 
-  /** 1일차: 통화를 끊지 않은 채 CAM 2를 확인하게 한다 */
+  /**
+   * 통화를 끊지 않은 채 CAM 2를 보게 한다. 전화 너머에서는 키패드가 울리는데 화면의 복도는 비어 있다.
+   * 화면 구석의 초는 같은 자리를 맴돈다
+   */
   async checkCam2() {
     const { g } = this;
-    const { desk, hud, map, audio } = g;
-    const f = g.fig('cult');
-    map.setDoor('d201', 0.8, true);
-    map.rig.get('room201').on = true;
-    f.show(3.05, 3, 2.0, Math.PI);
+    const { desk, hud, audio } = g;
+    const beep = () => audio.play('keypad', { n: 4, gain: 0.7 });
     desk.pin = 1;
     desk.guide = 'cctv';
+    desk.loop = { cam: 1, from: 14, len: 5, at: Math.floor(g.time) };
     hud.hint = 'CCTV를 열어 CAM 2를 본다{ (C)|}';
-    const seen = await this.watch(1, 0.9, 40);
+    beep();
+    const seen = await this.watch(1, 0.8, 40);
     hud.hint = null;
     desk.guide = null;
     if (seen) {
-      await this.walk(f, [[3.05, 3, 0.5]], 0.8);
-      map.setDoor('d201', 0);
-      await this.wait(0.9);
-      audio.play('doorClose', { pos: [3.05, 4, 1.4], muffle: 500, gain: 1.6 });
-      g.fx.glitch = 0.5;
-      await this.wait(0.8);
+      beep();
+      await this.wait(2.6);
+      beep();
+      await this.wait(1.8);
     }
-    f.hide();
-    map.setDoor('d201', 0, true);
-    map.rig.get('room201').on = false;
     desk.pin = null;
+    desk.loop = null;
+  }
+
+  /** 통화 사이로 지하의 기계음이 새어 들었다가 끊긴다 */
+  async crosstalk() {
+    const { g } = this;
+    const { fx, audio, dlg } = g;
+    fx.glitch = 0.9;
+    fx.static = 0.7;
+    audio.play('chant', { line: 0, rate: 1.25, gain: 1.1 });
+    audio.loop('line', 0.95, { bus: audio.sfx, fade: 0.05 });
+    await dlg.pass('chant', CHANT[0], 2.1);
+    fx.glitch = 0.7;
+    dlg.setLine('101');
+    dlg.full = '';
+    await this.wait(0.7);
+  }
+
+  /** 문밖에서 같은 말이 되감은 듯 되풀이된다 */
+  knockLoop() {
+    const { audio } = this.g;
+    for (let i = 0; i < 4; i++) audio.play('knock', { pos: [4.2, 1.2, 4.05], n: 3, gap: 0.21, delay: 0.1 + i * 1.05, gain: 0.9 });
+  }
+
+  /** 할머니의 목소리가 찢어지며 다른 소리로 바뀐다 */
+  tearVoice() {
+    const { fx, audio, player } = this.g;
+    audio.play('tear');
+    fx.glitch = 1;
+    fx.static = 0.8;
+    player.shake = 0.7;
+    this.g.map.lamp('101', true);
   }
 
   async readLedger() {
@@ -540,12 +579,11 @@ export class Director {
   /** 인물의 얼굴을 똑바로 보게 되는 고개 각도 */
   faceAngles(fig) {
     const p = this.g.player.pos;
-    const a = fig.group.rotation.y;
-    const h = fig.head.position;
-    const x = fig.pos.x + Math.sin(a) * h.z - p.x;
-    const z = fig.pos.z + Math.cos(a) * h.z - p.z;
-    const y = fig.pos.y + h.y + 0.14 - (p.y + 1.58);
-    return [Math.atan2(-x, -z), Math.atan2(y, Math.hypot(x, z))];
+    fig.group.updateWorldMatrix(true, true);
+    const h = fig.head.localToWorld(tmp.set(0, 0.13, 0.06));
+    const x = h.x - p.x;
+    const z = h.z - p.z;
+    return [Math.atan2(-x, -z), Math.atan2(h.y - (p.y + 1.58), Math.hypot(x, z))];
   }
 
   /** 고개가 저절로 그쪽으로 돌아가고, 돌아간 뒤에도 얼굴에서 떨어지지 않는다 */

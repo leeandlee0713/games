@@ -4,12 +4,14 @@ import { shared } from '../engine/PS1Material.js';
 import { rng } from '../engine/ProceduralTextures.js';
 import { Sheet, PEN } from './Documents.js';
 import { rayBox } from './FieldMode.js';
-import { DAYS, PAY, ownerNote } from '../data/ScenarioData.js';
+import { DAYS, PAY, LEAVE, ownerNote } from '../data/ScenarioData.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const KEYS = { rulebook: 'Q', register: 'R', cctv: 'C', flashlight: 'G' };
+const KEYS = { rulebook: 'Q', register: 'R', log: 'L', cctv: 'C', flashlight: 'G' };
 // 통화하면서 볼 수 있는 것
-const CHECK = ['rulebook', 'register', 'cctv'];
+const CHECK = ['rulebook', 'register', 'log', 'cctv'];
+// 부르지 않은 외근을 이만큼 이어서 누르면 다시 묻는다
+const TRIES = 3;
 const won = (n) => `${n.toLocaleString('ko-KR')}원`;
 
 // 야간 근무일지의 크기와, 책상 위에 놓이는 자리
@@ -91,6 +93,10 @@ export class DeskUI {
     this.ch = 0;
     this.pin = null;
     this.motion = null;
+    this.loop = null;
+    this.tries = 0;
+    this.triedAt = -99;
+    this.calm = 0;
     this.viewT = [0, 0, 0];
     this.viewer = null;
     this.cycleT = 0;
@@ -138,6 +144,8 @@ export class DeskUI {
     const g = this.g;
     const inp = g.input;
     g.player.shake = Math.max(0, g.player.shake - dt * 1.6);
+    if (live && !g.dlg.active) this.calm += dt;
+    else this.calm = this.tries = 0;
     if (live && inp.touch && !this.cctv) {
       this.aim.x = clamp(this.aim.x - inp.drag.x / 141, -0.5, 0.5);
       this.aim.y = clamp(this.aim.y - inp.drag.y / 66, -0.5, 0.5);
@@ -148,6 +156,10 @@ export class DeskUI {
     if (this.cctv) {
       this.viewT[this.ch] += dt;
       this.viewer?.(this.ch, dt);
+      const s = this.seconds;
+      // 되감기는 순간에는 화면이 살짝 튄다
+      if (this.loop?.cam === this.ch && s < this.lastSec) g.fx.static = Math.max(g.fx.static, 0.34);
+      this.lastSec = s;
     }
     // 책상 위 작은 화면은 저 혼자 채널을 돌린다
     this.cycleT += dt;
@@ -171,6 +183,7 @@ export class DeskUI {
     if (!live) return;
     if (inp.eat('KeyQ')) this.use('rulebook');
     else if (inp.eat('KeyR')) this.use('register');
+    else if (inp.eat('KeyL')) this.use('log');
     else if (inp.eat('KeyC')) this.use('cctv');
     else if (inp.eat('KeyG')) this.use('flashlight');
     else if (this.incoming && !g.dlg.active && inp.eat('KeyE', 'Space')) this.pickUp();
@@ -234,6 +247,7 @@ export class DeskUI {
 
   use(id) {
     const g = this.g;
+    if (id !== 'flashlight') this.tries = 0;
     if (id === 'phone' || id === 'intercom') {
       if (this.incoming) {
         if (this.incoming.kind === id) return this.pickUp();
@@ -253,6 +267,7 @@ export class DeskUI {
     }
     if (id === 'rulebook') return g.docs.open('rules').catch(() => {});
     if (id === 'register') return g.docs.open('register').catch(() => {});
+    if (id === 'log') return g.docs.open('log').catch(() => {});
     if (id === 'cctv') {
       if (this.cctv) return this.closeCCTV();
       if (!g.map.rig.power) return g.hud.sub('화면이 꺼져 있다.');
@@ -266,8 +281,30 @@ export class DeskUI {
         g.input.lock();
         return;
       }
-      return g.hud.sub(this.incoming ? '벨부터 받는다.' : '지금은 나갈 일이 없다. 자리를 비우면 일당이 깎인다.');
+      if (this.incoming) return g.hud.sub('벨부터 받는다.');
+      this.trespass();
     }
+  }
+
+  /** 부르지도 않았는데 자리를 뜨려 한다. 두 번은 막고, 세 번째에는 정말이냐고 묻는다 */
+  trespass() {
+    const g = this.g;
+    // 휴대폰에서는 '다음'과 같은 자리다. 대사를 넘기던 손이 이어서 닿은 것은 세지 않는다
+    if (this.calm < 1.4) {
+      this.calm = 0;
+      return;
+    }
+    if (g.time - this.triedAt > 9) this.tries = 0;
+    this.triedAt = g.time;
+    if (++this.tries < TRIES) {
+      g.audio.play('violation', { gain: 0.6 });
+      g.fx.glitch = Math.max(g.fx.glitch, 0.12 + this.tries * 0.16);
+      return;
+    }
+    this.tries = 0;
+    this.triedAt = -99;
+    g.fx.static = 0.6;
+    g.menu.open('leave');
   }
 
   pickUp() {
@@ -319,6 +356,13 @@ export class DeskUI {
     mat.uniforms.uStatic.value = this.motion ? 0.22 : 0.08;
   }
 
+  /** 녹화 화면에 찍히는 초. 되감긴 화면은 같은 몇 초를 맴돈다 */
+  get seconds() {
+    const t = Math.floor(this.g.time);
+    const l = this.loop;
+    return l?.cam === this.ch ? l.from + ((t - l.at) % l.len) : t % 60;
+  }
+
   drawCCTV(ui) {
     const g = this.g;
     const c = g.map.cctv[this.ch];
@@ -329,7 +373,7 @@ export class DeskUI {
     ui.osd(c.sub, 26, top + 28, { font: big ? FONT.h3 : FONT.talk, color: INK.white });
     if (ui.blink(0.9)) ui.rect(594, top + 6, 10, 10, INK.red);
     ui.osd('REC', 588, top + (big ? 1 : 4), { font: big ? FONT.h3 : FONT.talk, align: 'right', color: INK.white });
-    ui.osd(`${g.hud.dateText()} ${g.hud.clockText()}`, 26, big ? 438 : 444, { font: big ? FONT.h3 : FONT.body, color: INK.white });
+    ui.osd(`${g.hud.dateText()} ${g.hud.clockText()}:${String(this.seconds).padStart(2, '0')}`, 26, big ? 438 : 444, { font: big ? FONT.h3 : FONT.body, color: INK.white });
     const [u, v] = [top + (big ? 62 : 54), big ? 424 : 428];
     for (const [x, y, a, b] of [[22, u, 1, 1], [618, u, -1, 1], [22, v, 1, -1], [618, v, -1, -1]]) {
       ui.rect(a > 0 ? x : x - 18, y, 18, 1, '#cfe9d3', 0.6);
@@ -367,10 +411,21 @@ export class DeskUI {
       g.hud.drawHint(ui, this.cctv ? 104 : 74);
     }
     if (this.incoming && !g.dlg.active && this.incoming.t > 1.2) this.drawRing(ui);
-    else if (this.exit && !touch && !g.dlg.active && !this.cctv) {
-      if (ui.button('goout', '[외근 나가기]  G', 244, 404, 152, 28, { font: FONT.bold, color: INK.yellow, line: ui.blink(1.4) ? INK.yellow : undefined })) this.use('flashlight');
+    else if (!touch && !g.dlg.active && !this.cctv) {
+      // 부르기 전에도 단추는 늘 그 자리에 있다
+      const o = this.exit ? { color: INK.yellow, line: ui.blink(1.4) ? INK.yellow : undefined } : { color: '#a29d90', alpha: 0.6, line: '#47413b' };
+      if (ui.button('goout', '[외근 나가기]  G', 244, 404, 152, 28, { font: FONT.bold, quiet: !this.exit, ...o })) this.use('flashlight');
     }
+    if (g.time - this.triedAt < 2.4 && !g.dlg.active) this.drawWarn(ui);
     if (!this.cctv && live && !touch) this.drawKeys(ui);
+  }
+
+  drawWarn(ui) {
+    const { big } = ui;
+    const font = big ? FONT.h3 : FONT.talk;
+    const h = big ? 38 : 30;
+    const w = ui.measure(LEAVE.warn, font) + 44;
+    ui.warn(LEAVE.warn, 320 - w / 2, big ? 356 : 364, w, h, { font, hz: 3 });
   }
 
   drawRing(ui) {
@@ -394,8 +449,8 @@ export class DeskUI {
   drawKeys(ui) {
     const g = this.g;
     const talk = g.dlg.active;
-    const keys = [['Q 수칙집', 'rulebook'], ['R 명부·대장', 'register'], ['C CCTV', 'cctv']];
-    if (!talk) keys.push(['G 외근', 'flashlight'], ['ESC 일시정지', 'pause']);
+    const keys = [['Q 수칙집', 'rulebook'], ['R 명부·대장', 'register'], ['L 민원 일지', 'log'], ['C CCTV', 'cctv']];
+    if (!talk) keys.push(['ESC 일시정지', 'pause']);
     const gap = 18;
     const w = keys.map(([t]) => ui.measure(t, FONT.body));
     const y = talk ? 453 : 450;

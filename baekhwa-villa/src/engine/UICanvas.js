@@ -274,6 +274,17 @@ export class UICanvas {
     c.globalAlpha = 1;
   }
 
+  /** 종이의 한 부분만 제자리에 그린다 */
+  part(img, x, y, w, h) {
+    const c = this.x;
+    c.save();
+    c.beginPath();
+    c.rect(x, y, w, h);
+    c.clip();
+    this.sheet(img, 0, 0);
+    c.restore();
+  }
+
   image(img, x, y, w = img.width, h = img.height, alpha = 1) {
     this.x.globalAlpha = alpha;
     this.x.imageSmoothingEnabled = false;
@@ -283,13 +294,15 @@ export class UICanvas {
 
   // ───────── 커서 ─────────
 
-  drawCursor() {
+  /** 자리를 주면 저절로 움직이는 화살표를 그린다 */
+  drawCursor(px = null, py = null) {
     const m = this.input.mouse;
-    const x = Math.round(m.x);
-    const y = Math.round(m.y);
-    const map = this.cursorKind === 'hand' ? HAND : ARROW;
+    const hand = px == null && this.cursorKind === 'hand';
+    const x = Math.round(px ?? m.x);
+    const y = Math.round(py ?? m.y);
+    const map = hand ? HAND : ARROW;
     const c = this.x;
-    const ox = this.cursorKind === 'hand' ? 4 : 0;
+    const ox = hand ? 4 : 0;
     for (let j = 0; j < map.length; j++) {
       for (let i = 0; i < map[j].length; i++) {
         const k = map[j][i];

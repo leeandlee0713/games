@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GeoBuilder } from './Builder.js';
-import { ps1, screenMaterial, LightRig } from '../engine/PS1Material.js';
+import { ps1, screenMaterial, LightRig, tvMaterial } from '../engine/PS1Material.js';
 
 /**
  * 백화빌라 전체를 한 씬에 짓는다.
@@ -35,14 +35,16 @@ export class VillaMap {
     const M = {};
     for (const k of [
       'wallLobby', 'wallCorridor', 'wallStair', 'wallBasement', 'wallOffice', 'floorLobby', 'floorCorridor', 'floorOffice', 'floorBasement',
-      'stepIron', 'stepStone', 'ceil', 'ceilBasement', 'door101', 'door102', 'door201', 'door202', 'door404', 'doorOffice', 'shutter', 'doorIron',
+      'stepIron', 'stepStone', 'ceil', 'ceilBasement', 'door101', 'door102', 'door201', 'door202', 'door401', 'doorOffice', 'door3', 'doorIron',
       'mailbox', 'metal', 'metalDark', 'rust', 'board', 'villaPlate', 'brick', 'blockWall', 'asphalt', 'desk', 'deskFront', 'paperEdge', 'calendar',
       'bed', 'fridge', 'cabinet', 'uniform', 'boxCard', 'pipe', 'pipeRed', 'boiler', 'furnace', 'fuseBox', 'gauge', 'valve', 'water', 'luggage',
-      'luggage2', 'cloth', 'clothMark', 'portrait', 'idWall', 'candle', 'salt', 'saltBlack', 'brass', 'rubberShoe', 'robe', 'windowDark',
-      'windowLit', 'windowBoard', 'banner', 'signLit',
+      'luggage2', 'cloth', 'clothMark', 'portrait', 'idWall', 'candle', 'salt', 'brass', 'rubberShoe', 'robe', 'windowDark',
+      'windowLit', 'windowBoard', 'banner', 'signLit', 'meters', 'bins', 'sack', 'tvFront', 'tvWood', 'policeTape', 'studio', 'binNote',
+      'flyer',
     ]) M[k] = ps1({ map: T[k], name: k });
     M.gate = ps1({ map: T.gate, dither: 0.998, side: THREE.DoubleSide, name: 'gate' });
     M.bars = ps1({ map: T.bars, cut: 0.5, side: THREE.DoubleSide, name: 'bars' });
+    M.glass = ps1({ map: T.glass, dither: 0.95, affine: 0, side: THREE.DoubleSide, name: 'glass' });
     M.black = ps1({ color: [0.01, 0.01, 0.012], name: 'black' });
     M.redPaint = ps1({ color: [0.42, 0.05, 0.04], name: 'red' });
     M.plastic = ps1({ color: [0.52, 0.49, 0.4], name: 'plastic' });
@@ -50,7 +52,7 @@ export class VillaMap {
     M.streetGlow = ps1({ map: T.windowDark, emit: [0.35, 0.3, 0.22], name: 'streetGlow' });
     M.plates = {};
     for (const k in T.plates) M.plates[k] = ps1({ map: T.plates[k] });
-    M.plates['404'].uniforms.uEmit.value.setScalar(0.08);
+    M.plates['401'].uniforms.uEmit.value.setScalar(0.08);
     this.M = M;
     this.monitorTexture = monitorTexture;
 
@@ -58,10 +60,12 @@ export class VillaMap {
     this.buildOffice();
     this.buildStairs();
     this.buildSecondFloor();
+    this.buildAlley();
     this.buildBasement();
     this.buildAltar();
     this.buildStreetFront();
     this.buildExteriorSet();
+    this.buildBroadcast();
     this.buildEventProps();
     this.buildCameras();
     this.buildNav();
@@ -192,7 +196,7 @@ export class VillaMap {
     b.ceil(M.ceil, 0, 7, 0, 4, 2.6);
     this.walk(-0.2, 7.05, 0, 4, 0, 'tile', 'lobby');
     this.wall(b, M.wallLobby, 0, 0, 7, 0, 0, 2.6);
-    this.wall(b, M.wallLobby, 7, 4, 0, 4, 0, 2.6, { holes: [[2.75, 3.6, 0, 2.05], [4, 6, 0.95, 1.95]] });
+    this.wall(b, M.wallLobby, 7, 4, 0, 4, 0, 2.6, { holes: [[0.955, 1.845, 0, 2.05], [2.75, 3.6, 0, 2.05], [4, 6, 0.95, 1.95]] });
     this.wall(b, M.wallLobby, 0, 4, 0, 0, 0, 2.6, { holes: [[1.2, 2.8, 0, 2.15]] });
     this.wall(b, M.wallLobby, 7, 0, 7, 4, 0, 2.6, { holes: [[0, 1.4, 0, 2.6], [1.6, 3, 0, 2.6]] });
 
@@ -223,16 +227,44 @@ export class VillaMap {
     this.collide(2.4, 4.4, 0, 0.17, 0.9, 1.9);
 
     this.staticDoor(b, M.door101, M.plates['101'], 5.75, 0, 0, 'z+');
-    this.staticDoor(b, M.door102, M.plates['102'], 5.6, 4, 0, 'z-');
+    // 102호. 비어 있다는 방이지만 문은 열린다
+    for (const k of [-1, 1]) b.box(M.metalDark, 5.6 + k * 0.485, 1.04, 3.98, 0.07, 2.08, 0.1);
+    b.box(M.metalDark, 5.6, 2.09, 3.98, 1.04, 0.08, 0.1);
+    b.box({ back: M.plates['102'], side: M.plastic }, 5.6, 2.24, 3.98, 0.3, 0.15, 0.03);
+    b.floor(M.floorOffice, 4.7, 6.6, 4, 5.8, 0);
+    b.wall(M.wallOffice, 6.6, 5.8, 4.7, 5.8, 0, 2.4);
+    b.wall(M.wallOffice, 4.7, 5.8, 4.7, 4.12, 0, 2.4);
+    b.wall(M.wallOffice, 6.6, 4.12, 6.6, 5.8, 0, 2.4);
+    b.wall(M.black, 4.7, 4.12, 6.6, 4.12, 0, 2.4, { holes: [[0.455, 1.345, 0, 2.05]] });
+    b.ceil(M.black, 4.7, 6.6, 4.12, 5.8, 2.4);
+    b.box({ top: M.cloth, side: M.boxCard }, 5.0, 0.06, 5.3, 0.5, 0.12, 0.8);
+    b.box(M.boxCard, 6.2, 0.2, 5.5, 0.5, 0.4, 0.4);
+    this.hingedDoor('door102', { hinge: [5.155, 0.005, 4.02], width: 0.89, height: 2.04, leaf: [1, 0], mat: M.door102, back: M.metalDark, flip: true, sign: -1, max: 1.35, speed: 1.6 });
+    this.collide(5.1, 6.1, 4.0, 4.12, 0, 2.1);
+    this.rig.add({ name: 'room102', pos: [5.7, 1.6, 4.9], color: [0.42, 0.48, 0.56], range: 2.6, mains: false, on: false, min: [4.6, -0.1, 3.0], max: [6.7, 2.45, 5.9] });
     this.spot('door101', 'DOOR', [5.3, 0, -0.1, 6.2, 2.05, 0.15]);
+    this.flyer('flyer101', 6.17, 1.3, 0.075);
     this.spot('door102', 'DOOR', [5.15, 0, 3.85, 6.05, 2.05, 4.1]);
 
-    // 살림살이: 소화기, 폐지 묶음, 자전거 대신 유모차 손잡이가 삐져나온 상자
+    // 소화기, 분리수거함
     b.tube(M.redPaint, [6.72, 0, 3.72], [6.72, 0.46, 3.72], 0.085, 7, { capEnd: true, capMat: M.darkPlastic });
-    b.box(M.boxCard, 0.42, 0.2, 3.55, 0.55, 0.4, 0.5);
-    b.box(M.boxCard, 0.5, 0.54, 3.6, 0.42, 0.28, 0.4);
-    b.box(M.paperEdge, 1.05, 0.14, 3.72, 0.42, 0.28, 0.34, { us: 0.2 });
+    b.box({ back: M.bins, side: M.darkPlastic, top: M.darkPlastic }, 0.68, 0.35, 3.76, 1.1, 0.7, 0.4, { cell: 0.4 });
+    for (const [x, t] of [[0.32, 0], [0.68, 0.05], [1.04, 0]]) b.box(M.darkPlastic, x, 0.72 + t * 0.6, 3.76 + t, 0.34, 0.045, 0.42);
+    b.box({ back: M.binNote, side: null }, 0.68, 1.32, 3.985, 0.52, 0.36, 0.02);
     this.collide(0.1, 1.28, 3.28, 3.95, 0, 0.9);
+    this.spot('bins', 'TRASH', [0.1, 0, 3.25, 1.28, 0.95, 3.95]);
+    // 함 앞에 가지런히 놓이는 흰 봉투. 밤마다 개수가 다르다
+    const plastic = [ps1({ color: [0.72, 0.71, 0.66] }), ps1({ color: [0.58, 0.58, 0.55] })];
+    this.props.bags = [];
+    for (let i = 0; i < 5; i++) {
+      const g = new GeoBuilder();
+      const bag = plastic[i % 2];
+      g.taper(bag, 0, 0, 0.12, 0, [0.13, 0.17], [0.165, 0.19]).taper(bag, 0, 0.12, 0.2, 0, [0.165, 0.19], [0.05, 0.05]).taper(bag, 0, 0.2, 0.26, 0, [0.025, 0.025], [0.09, 0.04]);
+      const m = this.mesh(g);
+      m.position.set(0.24 + i * 0.225, 0, 3.4);
+      m.rotation.y = i * 0.03;
+      this.props.bags.push(m);
+    }
     b.box(M.metalDark, 0.35, 0.03, 0.5, 0.5, 0.06, 0.62);
     // 노출 배관
     b.tube(M.pipe, [0.1, 2.42, 0.12], [6.95, 2.42, 0.12], 0.05, 6);
@@ -363,16 +395,23 @@ export class VillaMap {
     }, [1.17, top, 4.66, 1.47, top + 0.14, 4.94]);
 
     item('rulebook', 'RULEBOOK', '백화빌라 관리수칙집', (g, mk) => {
-      g.matrix = new THREE.Matrix4().makeRotationY(0.09).setPosition(1.86, top, 4.79);
-      g.box({ top: mk({ map: T.rulebook }), side: mk({ map: T.paperEdge }) }, 0, 0.022, 0, 0.25, 0.044, 0.27);
+      g.matrix = new THREE.Matrix4().makeRotationY(0.09).setPosition(1.63, top, 4.79);
+      g.box({ top: mk({ map: T.rulebook }), side: mk({ map: T.paperEdge }) }, 0, 0.022, 0, 0.24, 0.044, 0.27);
       g.matrix = null;
-    }, [1.71, top, 4.64, 2.01, top + 0.07, 4.94]);
+    }, [1.495, top, 4.64, 1.77, top + 0.07, 4.94]);
 
     item('register', 'REGISTER', '입주자 명부 · 택배 대장', (g, mk) => {
-      g.matrix = new THREE.Matrix4().makeRotationY(-0.06).setPosition(2.24, top, 4.78);
-      g.box({ top: mk({ map: T.register }), side: mk({ map: T.paperEdge }) }, 0, 0.018, 0, 0.27, 0.036, 0.25);
+      g.matrix = new THREE.Matrix4().makeRotationY(-0.05).setPosition(1.935, top, 4.79);
+      g.box({ top: mk({ map: T.register }), side: mk({ map: T.paperEdge }) }, 0, 0.018, 0, 0.25, 0.036, 0.26);
       g.matrix = null;
-    }, [2.08, top, 4.64, 2.4, top + 0.06, 4.92]);
+    }, [1.785, top, 4.64, 2.08, top + 0.06, 4.94]);
+
+    item('log', 'LOGBOOK', '민원 및 업무처리 일지', (g, mk) => {
+      g.matrix = new THREE.Matrix4().makeRotationY(0.04).setPosition(2.255, top, 4.785);
+      g.box({ top: mk({ map: T.logbook }), side: mk({ map: T.paperEdge }) }, 0, 0.026, 0, 0.26, 0.052, 0.28);
+      g.tube(mk({ map: T.metalDark, color: [1.6, 1.6, 1.9] }), [-0.1, 0.06, 0.1], [0.06, 0.06, 0.06], 0.007, 5, { capEnd: true });
+      g.matrix = null;
+    }, [2.1, top, 4.62, 2.42, top + 0.08, 4.95]);
 
     item('cctv', 'CCTV', '감시 화면', (g, mk, grp) => {
       const body = mk({ map: T.monitorBody });
@@ -448,16 +487,16 @@ export class VillaMap {
     x.fillRect(0, 0, 96, 48);
     x.strokeStyle = '#7d8d94';
     x.strokeRect(0.5, 0.5, 95, 47);
-    const keys = ['101', '102', '201', '202', '301', '302', '404', '현관'];
+    const keys = ['101', '102', '201', '202', '301', '302', '401', '000', '현관'];
     x.font = '8px Galmuri7';
     x.textAlign = 'center';
     x.textBaseline = 'top';
     keys.forEach((k, i) => {
-      const cx = 14 + (i % 4) * 23;
-      const cy = 5 + Math.floor(i / 4) * 18;
+      const cx = 11 + (i % 5) * 18.5;
+      const cy = 5 + Math.floor(i / 5) * 18;
       const on = this.lamps[k];
       x.fillStyle = '#c4bca0';
-      x.fillRect(cx - 9, cy + 6, 18, 9);
+      x.fillRect(Math.round(cx) - 8, cy + 6, 17, 9);
       x.fillStyle = '#1c1812';
       x.fillText(k, cx, cy + 6);
       x.fillStyle = '#17120e';
@@ -573,11 +612,16 @@ export class VillaMap {
     this.wall(b, M.wallCorridor, 7, 0, 7, 3.1, Y, C, { holes: [[1.6, 3, Y, C]] });
     this.wall(b, M.wallCorridor, -7.5, 1.4, 5.2, 1.4, Y, C, { holes: [[10.1, 11, Y, Y + 2.05]] });
     this.wall(b, M.wallCorridor, 7, 3.1, -7.5, 3.1, Y, C, { holes: [[6.55, 7.45, Y, Y + 2.05]] });
-    this.wall(b, M.wallCorridor, -7.5, 3.1, -7.5, 1.4, Y, C);
+    // 복도 끝 창문. 한 짝은 열려 있어 뒷골목이 내려다보인다
+    this.wall(b, M.wallCorridor, -7.5, 3.1, -7.5, 1.4, Y, C, { holes: [[0.4, 1.3, Y + 0.95, Y + 2.0]] });
+    for (const y of [Y + 0.94, Y + 2.01]) b.box(M.metalDark, -7.55, y, 2.25, 0.16, 0.05, 1.0);
+    for (const z of [1.79, 2.25, 2.71]) b.box(M.metalDark, -7.55, Y + 1.475, z, z === 2.25 ? 0.05 : 0.16, 1.05, 0.045);
+    b.quad(M.glass, [-7.54, Y + 0.96, 2.7], [-7.54, Y + 0.96, 2.25], [-7.54, Y + 2, 2.25], [-7.54, Y + 2, 2.7], { nu: 1, nv: 1 });
+    this.spot('window2', 'WINDOW', [-7.7, Y + 0.85, 1.75, -7.4, Y + 2.1, 2.75], { range: 2.1 });
 
-    // 3층으로 가는 길을 막은 셔터
-    b.box({ left: M.shutter, side: M.metalDark }, 6.97, Y + 1.15, 0.72, 0.05, 2.3, 1.36, { cell: 0.8 });
-    this.spot('shutter', 'SHUTTER', [6.8, Y, 0.05, 7.05, Y + 2.3, 1.4]);
+    // 3층 계단을 막은 철문. 사슬을 두 번 감았다
+    this.staticDoor(b, M.door3, null, 7, 0.74, Y, 'x-', 1.28, 2.2);
+    this.spot('iron3', 'DOOR', [6.8, Y, 0.05, 7.05, Y + 2.3, 1.4]);
 
     const frame = (cx, z, s) => {
       for (const k of [-1, 1]) b.box(M.metalDark, cx + k * 0.485, Y + 1.04, z + s * 0.02, 0.07, 2.08, 0.1);
@@ -597,8 +641,9 @@ export class VillaMap {
     this.collide(2.55, 3.55, 1.28, 1.4, Y, Y + 2.1);
     this.rig.add({ name: 'room201', pos: [3.05, Y + 1.0, 0.5], color: [1, 0.62, 0.3], range: 3.4, mode: 'candle', mains: false, on: false, min: [2.2, Y - 0.1, -0.4], max: [3.9, C, 3.2] });
     this.spot('d201', 'DOOR', [2.6, Y, 1.25, 3.5, Y + 2.05, 1.55]);
+    this.flyer('flyer201', 2.58, Y + 1.24, 1.47);
 
-    // 202호 (남쪽). 바깥쪽에 쇠사슬 걸쇠가 달려 손가락 두 개만큼만 열린다
+    // 202호 (남쪽). 마지막 밤에는 문걸이 체인이 바깥쪽에 채워져 있다
     frame(0, 3.1, -1);
     b.box({ back: M.plates['202'], side: M.plastic }, 0, Y + 2.24, 3.08, 0.3, 0.15, 0.03);
     const a2 = [-0.8, 0.8, 3.2, 4.7];
@@ -619,23 +664,34 @@ export class VillaMap {
     this.spot('d202', 'DOOR', [-0.45, Y + 0.5, 2.95, 0.45, Y + 2.05, 3.25]);
     this.gap202 = new THREE.Vector3(0.45, Y + 1.45, 3.12);
 
-    // 소금 그릇
+    // 제습용이라는 소금 자루. 터진 자리로 소금이 흘러 있다
     const sb = new GeoBuilder();
-    sb.tube(M.plastic, [0, 0, 0], [0, 0.07, 0], 0.07, 8, { r1: 0.12 });
-    this.saltMat = ps1({ map: this.T.saltBlack });
-    sb.tube(this.saltMat, [0, 0.05, 0], [0, 0.12, 0], 0.1, 8, { r1: 0.02 });
+    sb.taper({ side: M.sack, top: M.sack }, 0, 0, 0.36, 0, [0.42, 0.26], [0.34, 0.2]);
+    sb.taper(M.sack, 0, 0.36, 0.42, 0, [0.34, 0.2], [0.09, 0.08]).taper(M.sack, 0, 0.42, 0.5, 0, [0.09, 0.08], [0.2, 0.12]);
+    sb.tube(M.salt, [-0.2, 0, -0.13], [-0.2, 0.05, -0.13], 0.13, 8, { r1: 0.02 });
+    sb.tube(M.salt, [-0.36, 0, -0.06], [-0.36, 0.02, -0.06], 0.07, 6, { r1: 0.01 });
     this.props.salt = this.mesh(sb);
-    this.props.salt.position.set(0.72, Y, 2.92);
-    this.spot('salt', 'SALT', [0.5, Y - 0.05, 2.7, 0.94, Y + 0.4, 3.1], { range: 2.0 });
+    this.props.salt.position.set(0.74, Y, 2.92);
+    // 자루에 걸린 흰 실오라기. 202호 문틈까지 이어져 있다
+    const tb = new GeoBuilder(2);
+    const thread = ps1({ color: [0.92, 0.9, 0.82], side: THREE.DoubleSide, fog: 0.6 });
+    for (const [x0, y0, x1, y1, z] of [[0.05, 0.44, -0.14, 0.2, -0.16], [-0.14, 0.2, -0.3, 0.04, -0.15], [-0.3, 0.02, -0.62, 0.02, 0.06], [0.1, 0.46, 0.16, 0.16, -0.15], [-0.62, 0.02, -0.86, 0.02, 0.14]]) {
+      tb.quad(thread, [x0 - 0.008, y0, z], [x0 + 0.008, y0 + 0.012, z], [x1 + 0.008, y1 + 0.012, z], [x1 - 0.008, y1, z]);
+    }
+    this.props.threads = this.mesh(tb);
+    this.props.threads.position.set(0.74, Y, 2.92);
+    this.spot('salt', 'SALT', [0.48, Y - 0.05, 2.7, 0.98, Y + 0.55, 3.1], { range: 2.0 });
 
     // 막아 버린 203호 자리
     for (const k of [-1, 1]) b.box(M.metalDark, -3.6 + k * 0.485, Y + 1.04, 1.42, 0.07, 2.08, 0.1);
     b.box({ front: M.brick, side: M.brick }, -3.6, Y + 1.03, 1.41, 0.9, 2.05, 0.04, { us: 0.7 });
     this.spot('brick', 'WALL', [-4.05, Y, 1.25, -3.15, Y + 2.05, 1.55]);
 
-    // 404호. 문은 낡았는데 번호판만 새것이다
-    this.staticDoor(b, M.door404, M.plates['404'], -7.5, 2.25, Y, 'x+', 0.94, 2.08);
-    this.spot('d404', 'DOOR', [-7.6, Y, 1.75, -7.3, Y + 2.1, 2.75], { range: 2.0 });
+    // 벽돌 자리에 나타나는 401호
+    const dq = new GeoBuilder();
+    this.staticDoor(dq, M.door401, M.plates['401'], -3.6, 1.43, Y, 'z+', 0.9, 2.06);
+    this.props.door401 = this.mesh(dq);
+    this.spot('door401', 'DOOR', [-4.05, Y, 1.25, -3.15, Y + 2.05, 1.6], { on: false });
 
     // 복도 살림
     b.box({ back: M.fridge, side: M.metal }, -2.1, Y + 0.45, 2.93, 0.5, 0.9, 0.3);
@@ -644,13 +700,56 @@ export class VillaMap {
     this.collide(4.08, 4.52, 2.76, 3.1, Y, Y + 0.5);
     b.tube(M.pipe, [-7.45, C - 0.12, 1.52], [5.2, C - 0.12, 1.52], 0.05, 6);
     b.box(M.metal, 1.7, Y + 1.6, 3.07, 0.5, 0.4, 0.08);
-    b.box(M.metal, 4.4, Y + 1.6, 1.45, 0.4, 0.5, 0.08);
+    // 벽면 계량기
+    b.box({ front: M.meters, side: M.metal }, 4.35, Y + 1.52, 1.45, 0.96, 0.6, 0.1, { cell: 0.4 });
+    for (const x of [4.05, 4.35, 4.65]) b.tube(M.pipe, [x, Y + 1.82, 1.45], [x, C, 1.45], 0.02, 4);
+    this.spot('meters', 'METER', [3.82, Y + 1.15, 1.3, 4.88, Y + 1.9, 1.6]);
     this.mesh(b);
 
     const box = { min: [-7.6, 2.9, -0.05], max: [7.1, 5.5, 3.15] };
     this.fluoro('f2a', 4.5, C, 2.25, 'x', { ...box, range: 5.6, gain: 0.95 });
     this.fluoro('f2b', 0.1, C, 2.25, 'x', { ...box, range: 5.0, gain: 0.85, mode: 'dying' });
     this.fluoro('f2c', -4.6, C, 2.25, 'x', { ...box, range: 4.2, gain: 0.4, mode: 'dying', on: false });
+    // 골목 가로등이 창으로 넘어온 빛
+    this.rig.add({ name: 'win2', pos: [-7.1, Y + 1.6, 2.2], color: [0.62, 0.46, 0.26], range: 3.0, mains: false, ...box });
+  }
+
+  // ───────── 2층 복도 끝 창문에서 내려다보이는 뒷골목 ─────────
+
+  buildAlley() {
+    const M = this.M;
+    const b = new GeoBuilder(1.2);
+    b.floor(M.asphalt, -14.4, -7.6, -5, 9.4, 0, 1.6);
+    b.wall(M.brick, -14.4, 9.4, -14.4, -5, 0, 9, { us: 1.1, vs: 1.1 });
+    b.wall(M.blockWall, -14.4, -5, -7.6, -5, 0, 2.6, { us: 4.6, vs: 2.3 });
+    b.wall(M.blockWall, -7.6, 9.4, -14.4, 9.4, 0, 2.6, { us: 4.6, vs: 2.3 });
+    for (const [z, y] of [[-2.2, 1.9], [6.6, 1.9], [2.4, 4.9], [-2.2, 4.9], [6.6, 4.9]]) b.box({ right: M.windowDark, side: M.metalDark }, -14.36, y, z, 0.1, 1.1, 1.3, { cell: 0.7 });
+    b.tube(M.pipe, [-14.25, 0, 4.4], [-14.25, 9, 4.4], 0.06, 5);
+    b.box(M.metal, -14.1, 0.7, -0.4, 0.5, 0.6, 0.85);
+    // 전봇대와 갓을 쓴 가로등
+    b.tube(M.pipe, [-13.5, 0, 3.7], [-13.5, 5.6, 3.7], 0.12, 6, { r1: 0.09 });
+    b.tube(M.metalDark, [-13.5, 4.5, 3.7], [-12.2, 4.75, 3.3], 0.03, 4);
+    const lamp = ps1({ color: [1, 0.82, 0.5], emit: 1 });
+    b.box({ top: M.metalDark, side: M.metalDark, bottom: lamp }, -12.1, 4.72, 3.27, 0.42, 0.1, 0.22);
+    // 쌓아 둔 소금 자루, 바닥에 둥글게 뿌린 소금
+    for (let i = 0; i < 5; i++) b.box({ top: M.sack, side: M.sack }, -13.75 + (i % 2) * 0.06, 0.1 + (i >> 1) * 0.19, 0.95 + (i % 2) * 0.78, 0.5, 0.18, 0.72, { cell: 0.8 });
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const [x, z] = [-11.1 + Math.cos(a) * 1.05, 2.35 + Math.sin(a) * 1.05];
+      b.tube(M.salt, [x, 0, z], [x, 0.045, z], 0.09, 5, { r1: 0.015 });
+    }
+    // 빨랫줄에 널어 둔 흰 광목
+    b.tube(M.black, [-14.3, 2.9, 7.4], [-7.7, 2.8, 7.0], 0.01, 3);
+    const hang = ps1({ map: this.T.cloth, side: THREE.DoubleSide });
+    for (const [x, w, h] of [[-13.2, 1.1, 1.9], [-11.7, 1.25, 2.1], [-10.2, 1.1, 1.6]]) {
+      b.quad(hang, [x - w / 2, 2.86 - h, 7.36], [x + w / 2, 2.86 - h, 7.22], [x + w / 2, 2.86, 7.24], [x - w / 2, 2.86, 7.32], { cell: 0.5 });
+    }
+    const g = this.mesh(b);
+    // 창밖을 보는 눈에만 보인다. CCTV 에는 잡히지 않는 자리다
+    g.traverse((o) => o.layers.set(1));
+    const box = { min: [-14.6, -0.1, -5.2], max: [-7.62, 9.2, 9.6] };
+    this.rig.add({ name: 'alley', pos: [-11.5, 3.7, 2.9], color: [1.25, 0.88, 0.5], range: 8.5, mains: false, ...box, fixture: lamp, gain: 3.0 });
+    this.alleySpot = new THREE.Vector3(-11.1, 0, 2.35);
   }
 
   // ───────── 지하 보일러실 ─────────
@@ -768,10 +867,10 @@ export class VillaMap {
     const mb = new GeoBuilder();
     mb.quad(ps1({ color: [0.9, 0.87, 0.76], emit: 0.1 }), [-0.1, 0.008, 0.07], [0.09, 0.008, 0.08], [0.1, 0.012, -0.07], [-0.08, 0.008, -0.06]);
     this.props.memo = this.mesh(mb);
-    this.props.memo.position.set(4.35, Y + 0.004, 5.5);
+    this.props.memo.position.set(5.3, Y + 0.004, 5.95);
     this.props.memo.rotation.y = 0.5;
     this.props.memo.visible = false;
-    this.spot('memo', 'LETTER', [4.05, Y - 0.1, 5.2, 4.65, Y + 0.35, 5.8], { on: false, range: 2.3 });
+    this.spot('memo', 'LETTER', [4.98, Y - 0.1, 5.63, 5.62, Y + 0.35, 6.27], { on: false, range: 2.3 });
 
     const box = { min: [-3.6, Y - 0.1, -0.05], max: [7.6, C + 0.05, 7.6] };
     const bulb = ps1({ color: [1, 0.76, 0.4], emit: 1 });
@@ -937,12 +1036,73 @@ export class VillaMap {
     b.build(g);
     this.scene.add(g);
     this.extSet = g;
+    // 설계도에는 없는 네 번째 층
+    const f = new GeoBuilder(1.5);
+    const R = H + 0.25;
+    f.wall(M.brick, -W, 0, W, 0, R, R + 2.75, { us: 1.5, vs: 1.5 });
+    f.box(M.metalDark, 0, R + 2.87, -0.1, W * 2 + 0.3, 0.26, 0.5);
+    xs.forEach((x, i) => {
+      const m = ps1({ map: this.T[i === 1 ? 'windowWatch' : 'windowBoard'], emit: i === 1 ? 0.95 : 0.03 });
+      f.box({ front: m, side: M.metalDark }, x, R + 1.42, 0.03, 1.35, 1.15, 0.08, { cell: 0.7 });
+    });
+    this.fourth = this.mesh(f, g);
     const box = { min: [180, -1, -4], max: [220, 12, 20] };
     this.rig.add({ name: 'extStreet', pos: [196, 5.6, 4.1], color: [1.1, 0.82, 0.48], range: 11, mains: false, ...box });
     this.rig.add({ name: 'extSign', pos: [200.9, 4.2, 1.4], color: [0.55, 0.62, 0.5], range: 3.4, mains: false, mode: 'fluoro', ...box, fixture: sign, gain: 0.85 });
     this.rig.add({ name: 'extPorch', pos: [199.2, 2.2, 1.1], color: [0.6, 0.8, 0.66], range: 3.6, mains: false, ...box });
     this.rig.add({ name: 'extDawn', pos: [204, 11, 16], color: [0.42, 0.5, 0.62], range: 34, mains: false, on: false, ...box });
     this.titleCam = { pos: new THREE.Vector3(201.3, 1.55, 10.8), look: new THREE.Vector3(198.1, 3.7, 0), fov: 52 };
+  }
+
+  // ───────── 엔딩의 안테나 TV 와 뉴스 스튜디오 ─────────
+
+  buildBroadcast() {
+    const M = this.M;
+    const [X, Z] = [300, 0];
+    const b = new GeoBuilder(0.4);
+    b.floor(M.floorOffice, X - 2.4, X + 2.4, -1.2, 3.4, 0, 1.2);
+    // 네 발로 선 나무 상자형 브라운관 TV
+    for (const [x, z] of [[-0.3, -0.16], [0.3, -0.16], [-0.3, 0.16], [0.3, 0.16]]) b.taper(M.tvWood, X + x, 0, 0.1, z, [0.03, 0.03], [0.05, 0.05]);
+    b.box({ front: M.tvFront, side: M.tvWood, top: M.tvWood }, X, 0.36, 0, 0.72, 0.52, 0.42, { cell: 0.36 });
+    b.taper(M.darkPlastic, X, 0.16, 0.56, -0.3, [0.5, 0.2], [0.42, 0.16]);
+    // 실내 안테나와 은박지
+    b.taper(M.darkPlastic, X + 0.06, 0.62, 0.665, -0.02, [0.12, 0.09], [0.07, 0.05]);
+    b.tube(M.metal, [X + 0.05, 0.66, -0.02], [X - 0.3, 1.18, -0.1], 0.006, 4, { capEnd: true });
+    b.tube(M.metal, [X + 0.07, 0.66, -0.02], [X + 0.36, 1.1, -0.06], 0.006, 4, { capEnd: true });
+    b.box(M.metal, X - 0.3, 1.18, -0.1, 0.05, 0.04, 0.03).box(M.metal, X + 0.36, 1.1, -0.06, 0.045, 0.045, 0.03);
+    b.tube(M.black, [X + 0.3, 0.12, -0.2], [X + 1.5, 0.01, -0.9], 0.009, 3);
+    this.mesh(b);
+    const s = new GeoBuilder(1);
+    this.tvMat = tvMaterial();
+    s.quad(this.tvMat, [X - 0.298, 0.187, 0.2125], [X + 0.152, 0.187, 0.2125], [X + 0.152, 0.555, 0.2125], [X - 0.298, 0.555, 0.2125], { nu: 1, nv: 1 });
+    this.tvScreen = this.mesh(s);
+    this.rig.add({ name: 'tv', pos: [X - 0.07, 0.42, 0.62], color: [0.5, 0.66, 0.95], range: 2.5, mains: false, on: false, min: [X - 4, -0.1, -2], max: [X + 4, 3, 5] });
+    this.tvCam = { pos: new THREE.Vector3(X + 0.02, 0.62, 2.05), look: new THREE.Vector3(X, 0.5, 0), fov: 44 };
+    // 크레딧이 오르는 동안의 자리. 텔레비전이 왼쪽으로 비켜 앉고 오른쪽이 비어 있다
+    this.tvNear = { pos: new THREE.Vector3(X + 0.17, 0.42, 1.32), look: new THREE.Vector3(X + 0.17, 0.36, 0), fov: 44 };
+
+    // 뉴스 스튜디오
+    const S = 330;
+    const n = new GeoBuilder(0.8);
+    const back = ps1({ map: this.T.studio, emit: 0.55 });
+    n.box({ front: back, side: null }, S, 1.6, -1.3, 4.4, 2.6, 0.05, { cell: 0.8 });
+    n.box({ front: M.tvWood, top: M.desk, side: M.tvWood }, S, 0.55, 0.62, 2.0, 1.1, 0.5);
+    n.box({ top: M.paperEdge, side: M.paperEdge }, S + 0.02, 1.108, 0.66, 0.3, 0.014, 0.22);
+    n.tube(M.black, [S - 0.3, 1.1, 0.7], [S - 0.24, 1.28, 0.62], 0.01, 4).tube(M.black, [S - 0.24, 1.28, 0.62], [S - 0.22, 1.34, 0.6], 0.022, 5, { capEnd: true });
+    this.mesh(n);
+    this.rig.add({ name: 'studio', pos: [S - 0.7, 2.3, 1.9], color: [1.05, 0.98, 0.88], range: 5, mains: false, on: false, gain: 1.25, min: [S - 4, -1, -3], max: [S + 4, 4, 6] });
+    this.studio = new THREE.Vector3(S, 0, 0);
+    // 실종자 사진의 뒷배경
+    const wall = new GeoBuilder(1);
+    wall.wall(ps1({ color: [0.5, 0.54, 0.56] }), S - 1, -0.75, S + 1, -0.75, 0.8, 2.3);
+    this.photoWall = this.mesh(wall);
+    this.photoWall.visible = false;
+    // 순찰차 경광등. 건물 앞과 제단 앞
+    const ext = { min: [180, -1, -4], max: [220, 12, 20] };
+    const beacon = { range: 9, mains: false, mode: 'alarm', on: false };
+    this.rig.add({ name: 'copRed', pos: [197.2, 1.5, 5.4], color: [1.7, 0.24, 0.16], ...beacon, ...ext });
+    this.rig.add({ name: 'copBlue', pos: [203.2, 1.5, 5.4], color: [0.26, 0.5, 1.8], ...beacon, ...ext });
+    this.rig.add({ name: 'copLamp', pos: [-4.6, -1.0, 6.6], color: [0.9, 0.95, 1], range: 6, mains: false, on: false, min: [-9.1, -3.1, 3.3], max: [-3.0, -0.45, 8.3] });
   }
 
   // ───────── 사건 때만 나타나는 것들 ─────────
@@ -992,10 +1152,23 @@ export class VillaMap {
         b.quad(wet, [ax + nx, y, az + nz], [ax - nx, y, az - nz], [bx - nx, y, bz - nz], [bx + nx, y, bz + nz], { nu: 1, nv: 2 });
       }
     });
-    // 둘이 메고 가는 흰 꾸러미
-    prop('bundle', (b) => {
-      b.taper(M.cloth, 0, -0.15, 0.17, 0, [1.35, 0.3], [1.2, 0.24]);
-      for (const x of [-0.42, 0, 0.42]) b.box(M.rust, x, 0.01, 0, 0.04, 0.35, 0.33);
+    // 책상 위에 벗어 놓은 관리실 열쇠
+    prop('keys', (b) => {
+      b.tube(M.metal, [2.02, 0.75, 4.55], [2.02, 0.756, 4.55], 0.035, 8, { capEnd: true });
+      for (const [x, z, r] of [[2.07, 4.6, 0.6], [2.0, 4.64, 1.7], [1.94, 4.59, 2.6]]) {
+        b.matrix = new THREE.Matrix4().makeRotationY(r).setPosition(x, 0.752, z);
+        b.box(M.brass, 0, 0, 0, 0.03, 0.007, 0.03).box(M.brass, 0.05, 0, 0, 0.075, 0.006, 0.011).box(M.brass, 0.078, 0, 0.01, 0.012, 0.006, 0.012);
+        b.matrix = null;
+      }
+    });
+    // 뉴스 화면에서 현관과 제단 앞에 쳐진 출입금지 띠
+    prop('tape', (b) => {
+      const tape = ps1({ map: this.T.policeTape, side: THREE.DoubleSide });
+      const strip = (p, q, y, h = 0.09) => b.quad(tape, [p[0], y, p[1]], [q[0], y + 0.03, q[1]], [q[0], y + 0.03 + h, q[1]], [p[0], y + h, p[1]], { uv: [0, 0, Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.72, 1] });
+      strip([197.0, 1.9], [201.4, 1.9], 0.92, 0.12);
+      strip([196.4, 0.5], [200.4, 1.5], 1.25, 0.12);
+      strip([-5.2, 8.1], [-5.4, 3.5], -2.05);
+      strip([-5.5, 8.1], [-5.2, 3.5], -1.72);
     });
     // 2층 분전함
     this.spot('panel2', 'FUSE BOX', [1.42, 4.38, 2.95, 1.98, 4.84, 3.16]);
@@ -1016,20 +1189,81 @@ export class VillaMap {
     });
   }
 
+  lightWindow(i, on) {
+    const w = this.facadeWindows[i];
+    w.m.uniforms.map.value = on ? this.T.windowLit : w.map;
+    w.m.uniforms.uEmit.value.setScalar(on ? 0.9 : w.emit);
+  }
+
+  /** 한 층이 더 생기고, 불은 그 층에만 켜진다 */
+  fourthFloor(on) {
+    this.fourth.visible = on;
+    this.facadeWindows.forEach((w) => {
+      if (w.map !== this.T.windowLit) return;
+      w.m.uniforms.map.value = on ? this.T.windowDark : w.map;
+      w.m.uniforms.uEmit.value.setScalar(on ? 0.05 : w.emit);
+    });
+    this.rig.get('extSign').on = !on;
+  }
+
+  /** 문틈에 반쯤 꽂힌 종이. 위쪽 절반이 앞으로 처져 있다 */
+  flyer(id, x, y, z) {
+    const b = new GeoBuilder();
+    const m = this.M.flyer;
+    b.quad(m, [-0.07, 0, 0], [0.07, 0, 0], [0.07, 0.17, 0.012], [-0.07, 0.17, 0.012], { uv: [0, 0, 1, 0.55], nu: 1, nv: 1 });
+    b.quad(m, [-0.07, 0.17, 0.012], [0.07, 0.17, 0.012], [0.068, 0.29, 0.07], [-0.074, 0.285, 0.06], { uv: [0, 0.55, 1, 1], nu: 1, nv: 1 });
+    const mesh = this.mesh(b);
+    mesh.position.set(x, y, z);
+    this.props[id] = mesh;
+    this.spot(id, 'LETTER', [x - 0.15, y - 0.1, z - 0.1, x + 0.15, y + 0.36, z + 0.16]);
+  }
+
+  /** 셋째 날부터 2층에, 넷째 날부터는 1층 문틈에도 흰 종이가 꽂힌다 */
+  flyers(day) {
+    this.props.flyer201.visible = this.spots.flyer201.on = day >= 3;
+    this.props.flyer101.visible = this.spots.flyer101.on = day >= 4;
+    this.flyerFall = 0;
+    this.dropFlyer(0);
+  }
+
+  /** 201호가 열리면 꽂혀 있던 종이가 바닥으로 떨어진다. k 는 0(문틈)에서 1(바닥)까지 */
+  dropFlyer(k) {
+    const f = this.props.flyer201;
+    const e = k * k;
+    f.position.set(2.58 - Math.sin(k * 5) * 0.09, 4.24 - e * 1.225, 1.47 + k * 0.42);
+    f.rotation.set(-e * 1.47, Math.sin(k * 7) * 0.5 * k, Math.sin(k * 9) * 0.35 * (1 - k));
+    if (k >= 1) this.spots.flyer201.on = false;
+  }
+
+  /** 분리수거함 앞에 놓인 봉투의 수 */
+  bags(n) {
+    this.props.bags.forEach((b, i) => (b.visible = i < n));
+  }
+
+  /** 벽돌로 막은 자리가 401호 문이 된다 */
+  brick401(on) {
+    this.props.door401.visible = on;
+    this.spots.door401.on = on;
+    this.spots.brick.on = !on;
+  }
+
   /** 하룻밤을 새로 시작할 때의 상태로 되돌린다 */
   reset(day) {
     for (const id in this.doors) this.setDoor(id, 0, true);
     for (const id in this.lamps) this.lamps[id] = false;
     this.drawConsole();
     this.rig.reset();
-    for (const k of ['faxPaper', 'memo', 'parcel', 'saltBags', 'drag', 'bundle', 'pay', 'whiteCloth']) this.props[k].visible = false;
+    for (const k of ['faxPaper', 'memo', 'parcel', 'saltBags', 'drag', 'pay', 'whiteCloth', 'keys', 'door401', 'threads', 'lock202', 'tape']) this.props[k].visible = false;
     this.watchers(false);
-    this.props.gateChain.visible = day === 3;
-    this.props.lock202.visible = true;
+    this.fourthFloor(false);
+    this.photoWall.visible = false;
+    this.props.gateChain.visible = day === 5;
+    this.bags([0, 1, 1, 4, 5, 5][day] ?? 0);
+    this.flyers(day);
+    this.brick401(false);
     this.props.chair.visible = false;
     this.props.valve.rotation.z = 0;
     this.props.salt.visible = true;
-    this.saltMat.uniforms.map.value = this.T.salt;
     this.b1PhoneMat.uniforms.uEmit.value.setScalar(0);
     this.gateBlock.on = true;
     this.saltBlock.on = false;
@@ -1049,7 +1283,7 @@ export class VillaMap {
     this.cctv = [
       cam('CAM 1', '1F 현관', [-0.18, 1.98, 2.62], [-1.9, 1.02, 1.62], 74),
       cam('CAM 2', '2F 복도', [6.75, 5.28, 2.85], [1.4, 3.55, 2.1], 66),
-      cam('CAM 3', 'B1 보일러실', [6.8, -0.75, 0.25], [0.2, -2.6, 2.4], 80),
+      cam('CAM 3', 'B1 보일러실', [6.8, -0.75, 0.25], [2.4, -2.35, 3.5], 80),
     ];
   }
 
@@ -1164,6 +1398,10 @@ export class VillaMap {
       const it = this.desk[id];
       it.cur = (it.cur ?? 0) + ((it.glow ?? 0) - (it.cur ?? 0)) * Math.min(1, dt * 14);
       for (const m of it.mats) m.uniforms.uBoost.value = it.cur;
+    }
+    if (this.flyerFall < 1 && this.doors.d201.open > 0.04 && this.props.flyer201.visible) {
+      this.flyerFall = Math.min(1, this.flyerFall + dt * 0.8);
+      this.dropFlyer(this.flyerFall);
     }
     this.props.tankShoe.position.y = -2.28 + Math.sin(this.time * 0.9) * 0.008;
     this.props.tankShoe.rotation.y = 0.8 + this.time * 0.02;

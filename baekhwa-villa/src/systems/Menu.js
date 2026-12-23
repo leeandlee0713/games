@@ -1,7 +1,7 @@
 import { FONT, INK } from '../engine/UICanvas.js';
 import { store } from '../engine/store.js';
 import { view } from '../engine/view.js';
-import { DISCLAIMER, WARNING, DAYS } from '../data/ScenarioData.js';
+import { DISCLAIMER, WARNING, DAYS, LEAVE, MADE, LICENSES, OWN_WORK } from '../data/ScenarioData.js';
 import { Sheet, PEN } from './Documents.js';
 import { Director, newState } from './Director.js';
 import { Endings } from './Endings.js';
@@ -16,6 +16,7 @@ const KEYS_DESK = [
   ['1 ~ 4', '선택지 고르기'],
   ['Q', '관리수칙집'],
   ['R', '입주자 명부 · 택배 대장'],
+  ['L', '민원 및 업무처리 일지'],
   ['C', 'CCTV (1~3, ← → 채널)'],
   ['G', '외근 나가기'],
 ];
@@ -36,7 +37,8 @@ const KEYS_TOUCH = [
   ['뛰기', '한 번 누르면 켜지고, 멈춰 서면 꺼진다'],
   ['상호작용', '가운데 점이 닿은 것에 손대기'],
 ];
-const STAMPS = { A: '모범', B: '이탈', C: '잠적' };
+const STAMPS = { A: '모범', B: '이탈', C: '잠적', S: '퇴사' };
+const ALL = ['A', 'B', 'C', 'S'];
 
 /** 타이틀, 일시정지, 설정, 조작 안내, 엔딩 결과. 경비실 CCTV 녹화기의 화면 표시처럼 그린다 */
 export class Menu {
@@ -117,7 +119,7 @@ export class Menu {
       this.g.audio.play('deny', { bus: this.g.audio.ui });
       return;
     }
-    if (this.root === 'pause') this.close();
+    if (this.root === 'pause' || this.root === 'leave') this.close();
   }
 
   // ───────── 설정 ─────────
@@ -190,6 +192,19 @@ export class Menu {
           full,
           { label: '타이틀로', run: title },
         ].filter(Boolean);
+      case 'leave':
+        return [
+          { label: LEAVE.no, run: () => this.close() },
+          {
+            label: LEAVE.yes,
+            run: () => {
+              this.close();
+              g.director.end('S');
+            },
+          },
+        ];
+      case 'credits':
+        return [{ label: '돌아가기', run: () => this.up() }];
       case 'fault':
         return [
           { label: '마지막 지점부터 다시', disabled: !saved, run: resume },
@@ -207,6 +222,7 @@ export class Menu {
           { label: touch ? '시점 감도' : '마우스 감도', key: 'sens', v: (s.sens - 0.3) / 2, text: s.sens.toFixed(1) },
           { label: '화면 노이즈', key: 'strength', v: s.strength, text: `${Math.round(s.strength * 100)}` },
           { label: '번쩍임 줄이기', key: 'calm', toggle: s.calm },
+          { label: '크레딧 · 라이선스', run: () => this.sub('credits') },
           { label: '돌아가기', run: () => this.up() },
         ];
       }
@@ -398,10 +414,10 @@ export class Menu {
     else ui.osd('BAEKHWA VILLA', 44, y + 104, { font: FONT.h3, color: INK.red });
     this.lay(ui, [34, 262, 236, 26], big ? [34, 188, 316, 46] : [34, 228, 280, 38]);
     const seen = Endings.seen();
-    if (['A', 'B', 'C'].some((k) => seen[k])) {
-      const [x, sy, step] = big ? [382, tall ? 336 : 384, 52] : [466, 384, 36];
+    if (ALL.some((k) => seen[k])) {
+      const [x, sy, step] = big ? [358, tall ? 336 : 384, 46] : [440, 384, 34];
       ui.osd('본 엔딩', x, sy, { font: f, color: INK.white });
-      this.drawSeen(ui, x + (big ? 88 : 50), sy, step, f);
+      this.drawSeen(ui, x + (big ? 84 : 50), sy, step, f);
     }
     // 두 줄로 나뉘는 글은 길이가 비슷하게 꺾는다
     const half = (l) => ui.wrap(l, FONT.h3, ui.measure(l, FONT.h3) > 600 ? 400 : 600);
@@ -412,7 +428,8 @@ export class Menu {
 
   drawSeen(ui, x, y, step, font) {
     const seen = Endings.seen();
-    ['A', 'B', 'C'].forEach((k, i) => ui.osd(`${seen[k] ? '■' : '□'} ${k}`, x + i * step, y, { font, color: seen[k] ? INK.yellow : INK.dim }));
+    // 네 번째는 보기 전까지 이름을 밝히지 않는다
+    ALL.forEach((k, i) => ui.osd(`${seen[k] ? '■' : '□'} ${k === 'S' && !seen.S ? '?' : k}`, x + i * step, y, { font, color: seen[k] ? INK.yellow : INK.dim }));
   }
 
   draw_pause(ui, big, tall) {
@@ -427,6 +444,47 @@ export class Menu {
     ui.osd('일시정지', 26, 22, { font: FONT.h2, color: INK.white });
     ui.osd(when, 26, big ? 54 : 50, { font: big ? FONT.h3 : FONT.body, color: INK.white });
     this.lay(ui, [188, 158, 264, 28], big ? [150, 96, 340, 56] : [170, 110, 300, 46]);
+  }
+
+  /** 부르지 않은 외근을 고집했을 때 */
+  draw_leave(ui, big, tall) {
+    ui.dim(0.72);
+    ui.osd(LEAVE.ask, 320, tall ? 214 : big ? 126 : 176, { font: FONT.h2, align: 'center', color: INK.white });
+    this.lay(ui, [212, 236, 216, 30], big ? [150, 196, 340, 60] : [180, 230, 280, 48]);
+  }
+
+  /** 만든 사람과, 빌려 쓴 것의 저작권 표기 */
+  draw_credits(ui, big, tall) {
+    ui.dim(this.root === 'title' ? 0.86 : 0.9);
+    const { touch } = this.g.input;
+    const [h, f, lh] = big ? [FONT.h3, FONT.talk, 21] : [FONT.talk, FONT.body, 17];
+    const x = big ? 34 : 78;
+    const w = 640 - x * 2;
+    let y = big ? 34 : 76;
+    ui.osd('크레딧 · 라이선스', x, y, { font: FONT.h2, color: INK.red });
+    y += big ? 48 : 46;
+    for (const [k, v] of MADE) {
+      ui.osd(k, x, y, { font: h, color: INK.dim });
+      ui.osd(v, x + (big ? 170 : 124), y, { font: h, color: INK.white });
+      y += big ? 29 : 24;
+    }
+    y += big ? 8 : 12;
+    ui.rect(x, y, w, 1, '#6a615a');
+    y += big ? 14 : 16;
+    for (const l of LICENSES) {
+      ui.osd(l.name, x, y, { font: h, color: INK.yellow });
+      ui.osd(l.kind, 640 - x, y + (big ? 2 : 1), { font: f, color: INK.white, align: 'right' });
+      ui.osd(l.by, x, y + (big ? 24 : 20), { font: f, color: INK.dim });
+      ui.osd(l.url, 640 - x, y + (big ? 24 : 20), { font: f, color: INK.dim, align: 'right' });
+      y += big ? 52 : 46;
+    }
+    y += 8;
+    for (const l of ui.wrap(OWN_WORK, f, w)) {
+      ui.osd(l, x, y, { font: f, color: INK.white });
+      y += lh;
+    }
+    if (touch) this.lay(ui, null, [220, 414, 200, 52]);
+    else this.rows(ui, 240, 412, 160, 28);
   }
 
   draw_fault(ui, big) {
@@ -444,8 +502,8 @@ export class Menu {
       return;
     }
     ui.osd('설정', touch ? 70 : 120, touch ? 56 : 104, { font: FONT.h2, color: INK.red });
-    this.lay(ui, [112, 150, 416, 32], [62, 110, 516, 58]);
-    if (!touch) ui.osd('← → 로 조절', 120, 334, { font: FONT.body, color: INK.white });
+    this.lay(ui, [112, 150, 416, 32], [62, 104, 516, 58]);
+    if (!touch) ui.osd('← → 로 조절', 120, 362, { font: FONT.body, color: INK.white });
   }
 
   draw_controls(ui, big, tall) {
@@ -480,11 +538,11 @@ export class Menu {
     };
     col('경비실', KEYS_DESK, 60);
     col('외근', KEYS_FIELD, 344);
-    ui.osd('막히면 수칙집과 명부를 펼쳐 대조한다. 통화 중에도 펼칠 수 있다.', 320, 352, { font: FONT.body, align: 'center', color: INK.white });
-    this.rows(ui, 240, 384, 160, 28);
+    ui.osd('막히면 수칙집과 명부를 펼쳐 대조한다. 통화 중에도 펼칠 수 있다.', 320, 374, { font: FONT.body, align: 'center', color: INK.white });
+    this.rows(ui, 240, 400, 160, 28);
   }
 
-  /** 사흘 치 근무를 한 장에 묶은 기록. 끝맺음에 따라 찍힌 고무인이 다르다 */
+  /** 그동안의 근무를 한 장에 묶은 기록. 끝맺음에 따라 찍힌 고무인이 다르다 */
   report() {
     const s = this.g.s;
     const count = (v) => Object.values(s.rules).filter((x) => x === v).length;
@@ -492,7 +550,7 @@ export class Menu {
       ['지킨 수칙', `${count(true)}조`],
       ['어긴 수칙', `${count(false)}조`],
       ['받은 일당', `${s.pay.toLocaleString('ko-KR')}원`],
-      ['남은 사람', s.f.savedYun || (s.f.freed && !s.f.yunTaken) ? '202호 윤서진' : s.f.savedOh ? '오태민' : '없음'],
+      ['남은 사람', [s.f.savedYun && '윤서진', s.f.savedOh && '오태민'].filter(Boolean).join(', ') || '없음'],
     ];
     const p = new Sheet(340, 172, 'slip', 70);
     p.t('야간 근무 기록', 16, 13, { font: FONT.h3 });
@@ -514,12 +572,12 @@ export class Menu {
     const paper = (this.data.paper ??= this.report());
     const [y, k, py] = tall ? [36, 1.6, 134] : big ? [20, 1.25, 104] : [40, 1, 122];
     ui.dim(1);
-    ui.osd(`ENDING ${id}`, 320, y, { font: FONT.h3, align: 'center', color: INK.red });
-    ui.osd(title, 320, y + 26, { font: FONT.h1, align: 'center', color: id === 'B' ? INK.yellow : INK.white });
+    ui.osd(id === 'S' ? 'SECRET ENDING' : `ENDING ${id}`, 320, y, { font: FONT.h3, align: 'center', color: INK.red });
+    ui.osd(title, 320, y + 26, { font: FONT.h1, align: 'center', color: 'BS'.includes(id) ? INK.yellow : INK.white });
     ui.at(k, 320 - 170 * k, py, () => ui.sheet(paper, 0, 0));
     this.lay(ui, [208, 314, 224, 28], big ? [170, 336, 300, 48] : [190, 312, 260, 44]);
     const font = big ? FONT.h3 : FONT.body;
     const step = big ? 56 : 40;
-    this.drawSeen(ui, 320 - step * 1.5 + 6, tall ? 432 : big ? 442 : this.g.input.touch ? 416 : 392, step, font);
+    this.drawSeen(ui, 320 - step * 2 + 6, tall ? 432 : big ? 442 : this.g.input.touch ? 416 : 392, step, font);
   }
 }

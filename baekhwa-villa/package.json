@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "백화빌라 관리사무소 - 3일차 데모",
+  "description": "백화빌라 관리사무소 - 5일차 완결 데모",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

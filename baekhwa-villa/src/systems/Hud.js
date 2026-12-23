@@ -1,5 +1,5 @@
 import { FONT, INK, ALERT } from '../engine/UICanvas.js';
-import { WHO } from '../data/ScenarioData.js';
+import { WHO, voiceOf } from '../data/ScenarioData.js';
 import { Sheet, PEN } from './Documents.js';
 
 /** 집주인이 책상에 던져 놓고 가는 시정 지시서. 도장은 놓인 다음에 찍힌다 */
@@ -37,11 +37,14 @@ export class Hud {
     this.alarm = null;
     this.subs = [];
     this.slips = [];
+    this.toast = null;
     this.susShown = this.g.s?.suspicion ?? 20;
     this.susPulse = 0;
     this.cover = 0;
     this.card = null;
     this.black = null;
+    // 장면만 보여 줄 때는 위쪽 표시와 목표를 감춘다
+    this.quiet = false;
   }
 
   setObjective(t) {
@@ -51,9 +54,9 @@ export class Hud {
     if (t) this.g.audio.play('carriage', { bus: this.g.audio.ui, gain: 0.7 });
   }
 
-  /** 화면 아래에 잠깐 뜨는 글. 말하는 사람이 있으면 목소리도 낸다 */
-  sub(text, sec = null, who = null) {
-    this.subs = [{ text, who, n: 0, hold: 0, left: sec ?? 1.6 + text.length * 0.075 }];
+  /** 화면 아래에 잠깐 뜨는 글. 말하는 사람이 있으면 목소리도 낸다. o.plain 이면 이름표를 달지 않는다 */
+  sub(text, sec = null, who = null, o = {}) {
+    this.subs = [{ text, who, n: 0, hold: 0, left: sec ?? 1.6 + text.length * 0.075, ...o }];
   }
 
   slip(o) {
@@ -83,8 +86,9 @@ export class Hud {
           const ch = u.text[u.n++];
           u.hold += 0.034 + ('.…?,'.includes(ch) ? 0.13 : 0);
           if (ch.trim()) {
-            if (u.who && WHO[u.who]?.voice) {
-              if (u.n % 2 === 0) this.g.audio.talk(WHO[u.who].voice, { phone: false });
+            const v = u.who && voiceOf(u.who, s);
+            if (v) {
+              if (u.n % 2 === 0) this.g.audio.talk(v, { phone: false });
             } else this.g.audio.play('type', { bus: this.g.audio.ui, gain: 0.35 });
           }
         }
@@ -97,6 +101,8 @@ export class Hud {
       this.slips[0].t += dt;
       if (this.slips[0].t > 4.6) this.slips.shift();
     }
+    // 지시서가 놓여 있는 동안에는 쪽지를 뒤로 미룬다
+    if (this.toast && !this.slips[0] && (this.toast.t += dt) > 3.2) this.toast = null;
     if (this.card) this.card.t += dt;
   }
 
@@ -112,7 +118,7 @@ export class Hud {
   dateText() {
     const s = this.g.s;
     const day = s.day + (s.clock >= 1440 ? 1 : 0);
-    return `11/${11 + day} (${'목금토일'[day - 1]})`;
+    return `11/${11 + day} (${'목금토일월화'[day - 1]})`;
   }
 
   drawTop(ui) {
@@ -123,6 +129,27 @@ export class Hud {
       ui.osd(this.clockText(), big ? 140 : 106, big ? 18 : 20, o);
     }
     this.drawSuspicion(ui, big ? 618 : 614, big ? 16 : 19);
+    if (this.toast && !this.slips[0]) this.drawToast(ui, big ? 618 : 614, big ? 48 : 43);
+  }
+
+  /** 일지에 한 줄 적었다는 표시. 볼펜 체크가 뒤따라 그어진다 */
+  drawToast(ui, right, y) {
+    const { text, t } = this.toast;
+    const font = ui.big ? FONT.h3 : FONT.body;
+    const [h, pad] = ui.big ? [30, 34] : [20, 24];
+    const w = ui.measure(text, font) + pad + 10;
+    const x = right - w + Math.round((1 - Math.min(1, t * 6)) * 18);
+    const a = Math.min(1, t * 6, (3.2 - t) * 4);
+    ui.rect(x, y, w, h, '#e6dcc0', 0.95 * a);
+    ui.rect(x, y + h - 1, w, 1, '#8d8064', a);
+    ui.text(text, x + pad, y + (ui.big ? 5 : 4), { font, color: '#241d10', shadow: false, alpha: a });
+    const k = ui.big ? 1.5 : 1;
+    const n = Math.floor(Math.max(0, t - 0.25) * 60);
+    for (let i = 0; i < Math.min(14, n); i++) {
+      const px = i < 5 ? 6 + i : 6 + 4 + (i - 4);
+      const py = i < 5 ? 9 + i : 13 - (i - 4);
+      ui.rect(x + px * k, y + py * k, 2 * k, 2 * k, '#b3261a', a);
+    }
   }
 
   drawSuspicion(ui, right, y) {
@@ -151,6 +178,8 @@ export class Hud {
     const font = big ? FONT.h3 : FONT.body;
     const x = big ? 22 : 26;
     if (this.tasks) {
+      // 고르는 말과 겹치지 않게, 이야기하는 동안은 접어 둔다
+      if (this.g.dlg.active) return 0;
       const y0 = y;
       for (const t of this.tasks) {
         if (t.hidden) continue;
@@ -194,7 +223,7 @@ export class Hud {
     const u = this.subs[0];
     if (!u) return;
     const { big } = ui;
-    const name = u.who ? WHO[u.who]?.name : null;
+    const name = u.who && u.who !== 'chant' && !u.plain ? WHO[u.who]?.name : null;
     const font = big ? FONT.h3 : FONT.talk;
     const lh = big ? 28 : 22;
     const lines = ui.wrap(u.text, font, big ? 570 : 520);

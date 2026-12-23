@@ -1,11 +1,11 @@
 import { FONT, INK, wrapText } from '../engine/UICanvas.js';
 import { rng, fbm } from '../engine/ProceduralTextures.js';
 import {
-  RULES, RULE_PAGES, RESIDENTS, PARCELS, MEMO_TEXT, MAIL_TEXT, BOARD_TEXT, BOARD_OH, PHOTO_BACK, DOCTRINE, RULE_TRUTH, RULE_TRUTH_END, ledgerRows,
+  RULES, RULE_PAGES, RESIDENTS, PARCELS, LOG_OLD, MAIL_TEXT, BOARD_TEXT, BOARD_LOST, BOARD_OH, FLYER, METERS, CHANT, DOCTRINE, RULE_TRUTH, RULE_TRUTH_END, LOG_FIRST, ledgerRows,
 } from '../data/ScenarioData.js';
 
-/** 인쇄한 검정과 빨강, 빨간 볼펜, 고무인 잉크, 흐린 회색 */
-export const PEN = { black: '#241d14', red: '#8c2417', ball: '#b3261b', ink: '#b5261a', gray: '#6b6150' };
+/** 인쇄한 검정과 빨강, 빨간 볼펜, 고무인 잉크(빨강과 파랑), 흐린 회색 */
+export const PEN = { black: '#241d14', red: '#8c2417', ball: '#b3261b', ink: '#b5261a', blue: '#2b468c', gray: '#6b6150' };
 
 // ───────── 종이 ─────────
 
@@ -165,7 +165,7 @@ export class Sheet {
    * 고무인. paint 가 그린 모양을 잉크가 고르지 않게 묻히고, 손으로 찍은 만큼 기울인다.
    * 도트가 뭉개지지 않도록 돌리는 대신 한 줄씩 밀어 옮긴다
    */
-  stamp(x, y, w, h, paint, tilt = 0.07) {
+  stamp(x, y, w, h, paint, tilt = 0.07, color = PEN.ink) {
     const make = (cw, ch) => {
       const m = document.createElement('canvas');
       m.width = cw;
@@ -175,7 +175,7 @@ export class Sheet {
     const [a, c] = make(w, h);
     c.textBaseline = 'top';
     c.textAlign = 'center';
-    c.fillStyle = PEN.ink;
+    c.fillStyle = color;
     paint(c);
     c.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < w * h * 0.07; i++) c.fillRect(Math.floor(this.r() * w), Math.floor(this.r() * h), 1, 1);
@@ -219,7 +219,7 @@ export class Sheet {
       if (o.solid) c.globalCompositeOperation = 'destination-out';
       lines.forEach((l, i) => c.fillText(l, Math.round(w / 2), Math.round((h - lines.length * lh + 3) / 2) + i * lh));
       c.globalCompositeOperation = 'source-over';
-    }, o.tilt ?? 0.06);
+    }, o.tilt ?? 0.06, o.color);
   }
 
   /** 결재란. 서명할 칸들의 자리를 돌려준다 */
@@ -281,7 +281,7 @@ function rulePage(pg) {
   const s = new Sheet(384, 400, fax ? 'fax' : 'old', pg.day * 3);
   let y = 22;
   if (fax) {
-    s.t(`2026-11-${11 + pg.day}  21:5${pg.day}   집주인 → 백화빌라 관리실   P.01/01`, 26, 12, { font: FONT.small, color: '#4a4a48' });
+    s.t(`2026-11-${11 + pg.day}  21:5${pg.day}   건물주 → 백화빌라 관리실   P.01/01`, 26, 12, { font: FONT.small, color: '#4a4a48' });
     s.line(20, 26, 344, '#4a4a48', 0.6);
     y = 38;
   } else s.holes();
@@ -289,47 +289,50 @@ function rulePage(pg) {
   s.line(120, y + 26, 144, PEN.black, 0.8, 2);
   y += 44;
   for (const n of pg.rules) {
-    s.t(`제${n}조`, 34, y, { font: FONT.bold, color: PEN.red });
+    s.t(`제${n}조`, 32, y, { font: FONT.bold, color: PEN.red });
     y = s.p(RULES[n].text, 76, y, 276, { lh: 20 }) + 13;
   }
-  let hy = Math.max(y + 8, 312);
-  for (const l of pg.hand.split('\n')) {
-    s.hand(l, 150, hy);
-    hy += 22;
+  if (pg.cold) {
+    // 셋째 날부터는 손글씨가 사라지고 활자와 도장만 남는다
+    const hy = Math.max(y + 10, 318);
+    s.line(32, hy - 10, 320, PEN.black, 0.7);
+    s.t(pg.cold, 34, hy + 6, { font: FONT.bold });
+    s.mark('엄수', 292, hy - 40, 44, 24, { solid: true, tilt: 0.05 });
+  } else {
+    let hy = Math.max(y + 8, 312);
+    for (const l of pg.hand.split('\n')) {
+      s.hand(l, 128, hy);
+      hy += 22;
+    }
   }
-  s.seal(316, 340, 36);
+  s.seal(316, 346, 36);
   return s.c;
 }
 
-function registerPage(st) {
-  const s = new Sheet(452, 396, 'ledger', 4);
+/** 표 한 장. 머리글과 세로줄 자리만 다르다 */
+function gridHead(s, title, note, cols, heads) {
   s.holes(3);
-  s.t('입주자 명부', 30, 16, { font: FONT.h3 });
-  s.t('백화빌라 관리실', 424, 26, { font: FONT.small, align: 'right', color: PEN.gray });
+  s.t(title, 30, 16, { font: FONT.h3 });
+  s.t(note, 424, 26, { font: FONT.small, align: 'right', color: PEN.gray });
+  s.line(30, 46, 394, PEN.black, 0.9, 2);
+  heads.forEach((h, i) => s.t(h, cols[i] + 6, 53, { font: FONT.bold }));
+  s.line(30, 70, 394);
+  return 70;
+}
+
+function registerPage() {
+  const s = new Sheet(452, 396, 'ledger', 4);
   const cols = [30, 82, 150, 190, 424];
-  const top = 46;
-  s.line(30, top, 394, PEN.black, 0.9, 2);
-  ['호수', '성명', '나이', '비고'].forEach((h, i) => s.t(h, cols[i] + 6, top + 7, { font: FONT.bold }));
-  s.line(30, top + 24, 394);
-  let y = top + 24;
+  let y = gridHead(s, '입주자 명부', '백화빌라 관리실', cols, ['호수', '성명', '나이', '비고']);
   for (const r of RESIDENTS) {
     const vac = r.name === '공실';
-    const gone = r.room === '202' && (st.f.struck || st.f.struckByOwner);
     s.t(r.room, cols[0] + 6, y + 11, { font: FONT.bold });
-    if (gone) {
-      s.x.fillStyle = '#efece0';
-      s.x.fillRect(cols[1] + 3, y + 7, 58, 20);
-      s.x.fillRect(cols[2] + 3, y + 8, 30, 18);
-      s.x.fillRect(cols[3] + 3, y + 6, 214, 22);
-      s.t('공실', cols[1] + 6, y + 11, { color: PEN.gray });
-    } else {
-      s.t(r.name, cols[1] + 6, y + 11, { color: vac ? PEN.gray : PEN.black });
-      s.t(r.age, cols[2] + 9, y + 11);
-      s.x.font = FONT.body;
-      const ls = wrapText(s.x, r.note, 224);
-      ls.forEach((l, i) => s.t(l, cols[3] + 6, y + (ls.length > 1 ? 5 : 11) + i * 14, { color: vac ? PEN.gray : PEN.black }));
-    }
-    if (r.room === '404') s.hand('4층은 없음', 334, y + 12, { font: FONT.body });
+    s.t(r.name, cols[1] + 6, y + 11, { color: vac ? PEN.gray : PEN.black });
+    s.t(r.age, cols[2] + 9, y + 11);
+    s.x.font = FONT.body;
+    const ls = wrapText(s.x, r.note, 224);
+    ls.forEach((l, i) => s.t(l, cols[3] + 6, y + (ls.length > 1 ? 5 : 11) + i * 14, { color: vac ? PEN.gray : PEN.black }));
+    if (r.room === '401') s.hand('4층은 없는데?', 322, y + 11, { font: FONT.body });
     y += 35;
     s.line(30, y, 394, PEN.black, 0.35);
   }
@@ -338,110 +341,415 @@ function registerPage(st) {
   s.x.fillStyle = '#ebe8dc';
   s.x.fillRect(cols[1] + 3, y + 6, 60, 23);
   s.x.fillRect(cols[1] + 8, y + 4, 44, 27);
-  s.t('한도윤', cols[1] + 8, y + 11, { color: '#d3cfbf' });
+  for (let i = 0; i < 26; i++) {
+    s.x.fillStyle = '#d6d2c2';
+    s.x.fillRect(cols[1] + 9 + Math.floor(s.r() * 44), y + 10 + Math.floor(s.r() * 13), 1 + Math.floor(s.r() * 5), 1);
+  }
   s.t('(수정액)', cols[3] + 6, y + 11, { color: PEN.gray, font: FONT.small });
   y += 35;
   s.line(30, y, 394, PEN.black, 0.9, 2);
-  for (const c of cols) s.vline(c, top, y - top);
+  for (const c of cols) s.vline(c, 46, y - 46);
   return s.c;
 }
 
 function parcelPage(st) {
   const s = new Sheet(452, 396, 'ledger', 6);
-  s.holes(3);
-  s.t('택배 · 등기 대장', 30, 16, { font: FONT.h3 });
-  s.t('매일 아침 집주인이 확인함', 424, 26, { font: FONT.small, align: 'right', color: PEN.gray });
-  const cols = [30, 76, 172, 312, 424];
-  const top = 46;
-  s.line(30, top, 394, PEN.black, 0.9, 2);
-  ['날짜', '받는 이', '품목', '처리'].forEach((h, i) => s.t(h, cols[i] + 6, top + 7, { font: FONT.bold }));
-  s.line(30, top + 24, 394);
-  let y = top + 24;
-  const rows = [...PARCELS, ...st.parcels];
-  for (const r of rows.slice(-10)) {
-    const mine = r.mine;
-    const color = mine ? PEN.ball : PEN.black;
-    s.t(r.d, cols[0] + 5, y + 9, { color });
-    s.t(r.to, cols[1] + 5, y + 9, { color });
-    s.t(r.item, cols[2] + 5, y + 9, { color });
-    s.x.font = FONT.body;
-    wrapText(s.x, r.res, 104).slice(0, 2).forEach((l, i, a) => s.t(l, cols[3] + 5, y + (a.length > 1 ? 2 : 9) + i * 14, { color }));
+  const cols = [30, 76, 172, 304, 424];
+  let y = gridHead(s, '택배 · 등기 대장', '매일 아침 사모님이 확인함', cols, ['날짜', '받는 이', '품목', '처리']);
+  for (const r of [...PARCELS, ...st.parcels].slice(-10)) {
+    const color = r.mine ? PEN.ball : PEN.black;
+    const cell = (t, i) => {
+      s.x.font = FONT.body;
+      const ls = wrapText(s.x, t, cols[i + 1] - cols[i] - 8).slice(0, 2);
+      ls.forEach((l, k) => s.t(l, cols[i] + 5, y + (ls.length > 1 ? 2 : 9) + k * 14, { color }));
+    };
+    [r.d, r.to, r.item, r.res].forEach(cell);
     y += 31;
     s.line(30, y, 394, PEN.black, 0.3);
   }
-  for (const c of cols) s.vline(c, top, y - top);
+  for (const c of cols) s.vline(c, 46, y - 46);
   return s.c;
 }
 
-function memoPage() {
-  const s = new Sheet(316, 268, 'note', 12);
-  let y = 26;
-  for (const l of MEMO_TEXT) y = s.p(l, 26, y, 264, { font: FONT.talk, lh: 24, hand: true }) + (l ? 2 : -10);
+// ───────── 민원 및 업무처리 일지 ─────────
+
+const LOG_X = 26;
+const LOG_W = 400;
+const LOG_L = 64;
+
+/** 네 줄짜리 양식 한 칸의 높이와 줄바꿈 */
+function logShape(s, e) {
+  s.x.font = FONT.body;
+  const wrap = (t) => wrapText(s.x, t, LOG_W - LOG_L - 26);
+  const text = wrap(e.text);
+  const result = wrap(e.result);
+  const h = [20, text.length * 16 + 6, result.length * 16 + 6, 20];
+  return { text, result, h, all: h.reduce((a, b) => a + b, 0) };
+}
+
+/** 접수, 내용, 결과, 처리자. 누가 어떤 마음으로 적었든 같은 칸에 들어간다 */
+function logEntry(s, y, e, o = {}) {
+  const sh = logShape(s, e);
+  const X = LOG_X;
+  const ink = o.ink ?? '#23252e';
+  // 25번부터는 글씨가 흔들리지 않는다. 줄도 간격도 자로 잰 것처럼 고르다
+  const put = (t, x, yy) => (e.odd ? s.t(t, x, yy, { color: PEN.black }) : s.hand(t, x, yy, { font: FONT.body, color: ink }));
+  s.box(X, y, LOG_W, sh.all, PEN.black, 0.85);
+  s.vline(X + LOG_L, y, sh.all, PEN.black, 0.5);
+  let yy = y;
+  ['접수', '민원내용', '처리결과', '처리자'].forEach((t, i) => {
+    s.t(t, X + 6, yy + 4, { font: FONT.bold });
+    yy += sh.h[i];
+    if (i < 3) s.line(X, yy, LOG_W, PEN.black, 0.35);
+  });
+  s.t(`<${e.no}>`, X + LOG_L + 6, y + 4, { font: FONT.bold, color: PEN.red });
+  put(`${e.d}${e.t ? ` ${e.t}` : ''}`, X + LOG_L + 40, y + 4);
+  put(`${e.room} ${e.name}`.trim(), X + LOG_L + 134, y + 4);
+  sh.text.forEach((l, i) => put(l, X + LOG_L + 6, y + sh.h[0] + 4 + i * 16));
+  if (!o.blank) sh.result.forEach((l, i) => put(l, X + LOG_L + 6, y + sh.h[0] + sh.h[1] + 4 + i * 16));
+  const by = y + sh.all - 20;
+  s.t('야간 관리원', X + LOG_L + 6, by + 4);
+  if (o.open) return y + sh.all;
+  if (e.odd) s.round(X + LOG_W - 22, by - 2, 13);
+  else s.mark('접수', X + LOG_W - 44, by - 8, 34, 18, { tilt: 0.05, color: PEN.blue });
+  return y + sh.all;
+}
+
+function logHead(s, mine) {
+  s.t('민원 및 업무처리 일지', LOG_X, 12, { font: FONT.h3 });
+  const R = LOG_X + LOG_W;
+  if (mine) s.t('작성자  야간 관리원', R, 21, { font: FONT.small, align: 'right', color: PEN.gray });
+  else {
+    // 전임자의 이름은 볼펜으로 여러 번 그어 지웠다
+    s.t('작성자', R - 58, 21, { font: FONT.small, align: 'right', color: PEN.gray });
+    for (let i = 0; i < 7; i++) {
+      const k = i % 2 ? 1 : -1;
+      s.pen([[R - 52 + s.r() * 4, 25 + k * 4 + s.r() * 2], [R - 3 - s.r() * 5, 25 - k * 3 + s.r() * 2]], '#1b1814');
+    }
+  }
+  return 40;
+}
+
+/** 25번과 26번은 뜯겨 나가고 윗머리만 남아 있다 */
+function tornStub(st) {
+  const s = new Sheet(452, 396, 'ledger', 33);
+  let y = logHead(s, false);
+  const rip = fbm(41, 11, 3, 0.6);
+  const cut = y + 13;
+  logEntry(s, y, LOG_OLD[4]);
+  const clear = (from, to) => {
+    for (let i = 0; i < s.w; i++) {
+      const a = Math.round(from + rip(i / s.w, 0.3) * 16);
+      s.x.clearRect(i, a, 1, to - a);
+      s.x.fillStyle = 'rgba(238,230,206,0.9)';
+      s.x.fillRect(i, a - 2, 1, 2);
+    }
+  };
+  clear(cut, s.h);
+  const found = [st.f.page25 && LOG_OLD[4], st.f.page26 && LOG_OLD[5]].filter(Boolean);
+  y = cut + 26;
+  for (const e of found) {
+    // 찾아온 뒷장을 테이프로 이어 붙였다
+    const pg = tornPage(e, 408);
+    s.x.drawImage(pg, 22, y);
+    s.x.fillStyle = 'rgba(214,206,160,0.75)';
+    s.x.fillRect(60, y - 14, 34, 30);
+    s.x.fillRect(340, y - 12, 34, 28);
+    y += pg.height + 6;
+  }
   return s.c;
 }
+
+/** 우편함과 보일러실에서 나온 일지 뒷장 */
+function tornPage(e, w = 430) {
+  const probe = new Sheet(452, 60, 'ledger', 35);
+  const H = logShape(probe, e).all + 34;
+  const s = new Sheet(452, H + 20, 'note', e.no);
+  logEntry(s, 14, e);
+  if (w === 452) return s.c;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = H;
+  c.getContext('2d').drawImage(s.c, (452 - w) / 2, 0, w, H, 0, 0, w, H);
+  return c;
+}
+
+/** 26번 뒷장의 뒷면. 연필로 눌러 적은 글씨가 남아 있다 */
+function tornBack() {
+  const s = new Sheet(452, 196, 'note', 77);
+  s.x.save();
+  s.x.translate(30, 34);
+  s.x.rotate(-0.035);
+  s.hand('철문 열쇠 — 우편함 401', 0, 0, { font: FONT.h3, color: '#34302a' });
+  s.x.restore();
+  s.pen([[34, 62], [262, 55]], '#34302a');
+  s.pen([[36, 67], [250, 60]], '#34302a');
+  s.hand('다음 사람에게.', 40, 92, { font: FONT.talk, color: '#4a453c' });
+  s.hand('잠그라고 하면, 안에 사람이 있다는 뜻이다.', 40, 118, { font: FONT.talk, color: '#4a453c' });
+  s.hand('나는 닷새째에 물어보지 못했다.', 40, 144, { font: FONT.talk, color: '#4a453c' });
+  return s.c;
+}
+
+function logPages(st) {
+  const out = [];
+  const page = (seed, mine, list) => {
+    const s = new Sheet(452, 396, 'ledger', seed);
+    s.holes(3);
+    let y = logHead(s, mine);
+    for (const e of list) y = logEntry(s, y, e) + 9;
+    out.push(s.c);
+  };
+  page(31, false, LOG_OLD.slice(0, 2));
+  page(32, false, LOG_OLD.slice(2, 4));
+  out.push(tornStub(st));
+  // 이어서 내가 적은 것. 한 장에 들어가는 만큼 채우고 넘긴다
+  const probe = new Sheet(452, 60, 'ledger', 35);
+  let list = [];
+  let y = 40;
+  const flush = () => {
+    if (list.length) page(36 + (out.length % 3), true, list);
+    list = [];
+    y = 40;
+  };
+  for (const e of st.log) {
+    const h = logShape(probe, e).all + 9;
+    if (y + h > 392) flush();
+    list.push(e);
+    y += h;
+  }
+  flush();
+  return out;
+}
+
+/** 엔딩에서 내가 채우는 마지막 칸. 처리결과만 빈 장, 다 쓴 장, 고무인까지 찍힌 장을 겹쳐 쓴다 */
+export function closingLog(st, e) {
+  const probe = new Sheet(452, 60, 'ledger', 35);
+  const mine = { no: LOG_FIRST + st.log.length, d: `11/${12 + st.day}`, t: '05:40', name: '', odd: true, ...e };
+  const own = logShape(probe, mine);
+  // 바로 위에는 지난 기록을 들어가는 만큼만 남긴다
+  const list = [];
+  let y = 40;
+  for (const x of [...st.log].reverse()) {
+    const h = logShape(probe, x).all + 9;
+    if (y + h + own.all > 372) break;
+    list.unshift(x);
+    y += h;
+  }
+  const make = (o) => {
+    const s = new Sheet(452, y + own.all + 16, 'ledger', 38);
+    s.holes(3);
+    let yy = logHead(s, true);
+    for (const x of list) yy = logEntry(s, yy, x) + 9;
+    logEntry(s, yy, mine, o);
+    return s.c;
+  };
+  probe.x.font = FONT.body;
+  const X = LOG_X + LOG_L + 6;
+  return {
+    w: 452,
+    h: y + own.all + 16,
+    blank: make({ blank: true, open: true }),
+    full: make({ open: true }),
+    sealed: make({}),
+    box: { x: X - 2, y: y + own.h[0] + own.h[1] + 2, w: Math.ceil(probe.x.measureText(mine.result).width) + 5, h: 18 },
+    mark: { x: LOG_X + LOG_W - 48, y: y + own.all - 44, w: 60, h: 52 },
+  };
+}
+
+// ───────── 우편물, 게시판 ─────────
 
 function mailPage() {
-  const s = new Sheet(420, 392, 'old', 15);
-  s.t('우편함에 꽂혀 있는 것들', 210, 18, { font: FONT.h3, align: 'center' });
-  s.line(30, 46, 360);
-  let y = 60;
+  const s = new Sheet(420, 396, 'old', 15);
+  s.t('우편함에 꽂혀 있는 것들', 210, 16, { font: FONT.h3, align: 'center' });
+  s.line(30, 44, 360);
+  let y = 56;
   for (const m of MAIL_TEXT) {
-    s.t(m.to, 32, y, { font: FONT.bold, color: PEN.red });
-    y = s.p(m.body, 32, y + 20, 356, { lh: 19 }) + 14;
-    s.line(30, y - 8, 360, PEN.gray, 0.4);
+    const y0 = y;
+    s.t(m.to, 34, y, { font: FONT.bold, color: PEN.red });
+    y = s.p(m.body, 34, y + 20, m.main ? 270 : 352, { lh: 18 }) + 14;
+    if (m.main) {
+      s.box(28, y0 - 6, 364, y - y0 - 2, PEN.red, 0.7);
+      s.mark('지급\n정지', 326, y0 + 10, 52, 40, { solid: true, tilt: 0.05 });
+    } else s.line(30, y - 8, 360, PEN.gray, 0.4);
   }
   return s.c;
 }
 
 function boardPage(st) {
-  const list = [...BOARD_TEXT];
-  if (st.day >= 2) list.push(BOARD_OH);
-  const s = new Sheet(420, 392, 'slip', 17);
-  let y = 20;
-  for (const b of list) {
-    s.t(b.head, 30, y, { font: FONT.h3 });
-    s.line(30, y + 24, 120, PEN.red, 0.8, 2);
-    y = s.p(b.body, 30, y + 34, 360, { lh: 18 }) + 16;
+  const s = new Sheet(420, 396, 'slip', 17);
+  let y = 16;
+  for (const b of [...BOARD_TEXT, BOARD_LOST, ...(st.day >= 2 ? [BOARD_OH] : [])]) {
+    s.t(b.head, 30, y, { font: FONT.bold });
+    s.line(30, y + 17, 120, PEN.red, 0.8, 2);
+    y = s.p(b.body, 30, y + 25, 360, { lh: 17 }) + 13;
   }
   return s.c;
 }
 
-function photoPage() {
-  const s = new Sheet(360, 372, 'slip', 19);
-  const x = s.x;
-  x.fillStyle = '#0d0f10';
-  x.fillRect(28, 24, 304, 212);
-  const r = rng(77);
-  // 사진: 202호 문, 바깥쪽에 걸린 사슬
-  const block = (px, py, w, h, c) => {
-    x.fillStyle = c;
-    x.fillRect(28 + px, 24 + py, w, h);
+// ───────── 2층 벽면 계량기 ─────────
+
+/** 전기와 수도 계량기 여섯 벌. 301호만 바늘이 한 번도 움직인 적이 없다 */
+function meterPage() {
+  const W = 452;
+  const H = 396;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const x = c.getContext('2d');
+  const r = rng(909);
+  const R = (px, py, w, h, col) => {
+    x.fillStyle = col;
+    x.fillRect(Math.round(px), Math.round(py), Math.round(w), Math.round(h));
   };
-  block(0, 0, 304, 212, '#3c4640');
-  block(0, 128, 304, 84, '#26352c');
-  block(88, 14, 128, 198, '#1e2a30');
-  block(96, 22, 112, 190, '#4d626c');
-  block(108, 38, 88, 58, '#435660');
-  block(108, 112, 88, 84, '#435660');
-  block(132, 2, 40, 12, '#d8d2bd');
-  x.font = FONT.small;
-  x.textAlign = 'center';
-  x.fillStyle = '#1a1a1a';
-  x.fillText('202', 28 + 152, 24 + 3);
-  for (let i = 0; i < 11; i++) block(196 + i * 3, 96 + Math.round(Math.sin(i / 3.2) * 7) + i, 4, 3, i % 2 ? '#d9b65a' : '#8b6d2c');
-  block(222, 106, 14, 16, '#e0bd62');
-  block(226, 100, 6, 7, '#7c6432');
-  block(226, 112, 5, 5, '#2b2110');
-  block(0, 0, 304, 8, '#0f1311');
-  for (let i = 0; i < 1500; i++) {
-    x.fillStyle = r() < 0.5 ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.09)';
-    x.fillRect(28 + Math.floor(r() * 152) * 2, 24 + Math.floor(r() * 106) * 2, 2, 2);
+  R(0, 0, W, H, '#23271f');
+  R(6, 6, W - 12, H - 12, '#4b5047');
+  R(10, 10, W - 20, H - 20, '#5b6056');
+  x.textBaseline = 'top';
+  const txt = (t, px, py, font, col, align = 'center') => {
+    x.font = font;
+    x.textAlign = align;
+    x.fillStyle = col;
+    x.fillText(t, px, py);
+  };
+  txt('2층 계량기함', 24, 18, FONT.bold, '#d8d3bd', 'left');
+  txt('지난 검침 10/30', W - 24, 20, FONT.small, '#c9c3aa', 'right');
+  const disc = (cx, cy, rad, col) => {
+    for (let j = -rad; j <= rad; j++) {
+      const w = Math.round(Math.sqrt(rad * rad - j * j));
+      R(cx - w, cy + j, w * 2 + 1, 1, col);
+    }
+  };
+  METERS.forEach((m, i) => {
+    const cx = 20 + (i % 3) * 138;
+    const cy = 40 + Math.floor(i / 3) * 170;
+    R(cx, cy, 134, 162, '#33372f');
+    R(cx + 2, cy + 2, 130, 158, m.zero ? '#6e6a5c' : '#676c61');
+    R(cx + 44, cy + 6, 46, 16, '#e6dfc6');
+    txt(`${m.room}호`, cx + 67, cy + 8, FONT.bold, '#1c1a16');
+    // 전기: 검은 통에 숫자창과 도는 원판
+    R(cx + 10, cy + 28, 114, 56, '#15171a');
+    R(cx + 13, cy + 31, 108, 50, '#2a2e33');
+    R(cx + 17, cy + 35, 78, 20, '#090a0b');
+    [...m.e].forEach((d, k) => {
+      R(cx + 19 + k * 15, cy + 37, 13, 16, k === 4 ? '#5a1a14' : '#1a1c1f');
+      txt(d, cx + 26 + k * 15, cy + 39, FONT.bold, m.zero ? '#ff6450' : '#efe9d2');
+    });
+    txt('kWh', cx + 109, cy + 40, FONT.small, '#b9b39d');
+    R(cx + 17, cy + 62, 100, 10, '#0c0d0e');
+    R(cx + 19, cy + 66, 96, 3, '#8d939a');
+    R(cx + 19 + (m.use === '0' ? 4 : 18 + ((i * 29) % 60)), cy + 65, 7, 5, '#c23a26');
+    // 수도: 둥근 유리
+    disc(cx + 34, cy + 112, 21, '#15171a');
+    disc(cx + 34, cy + 112, 18, m.zero ? '#b8b29a' : '#d9d3bb');
+    R(cx + 18, cy + 104, 33, 13, '#101214');
+    [...m.w].forEach((d, k) => txt(d, cx + 23 + k * 8, cy + 105, FONT.small, m.zero ? '#ff6450' : '#efe9d2'));
+    txt('㎥', cx + 34, cy + 119, FONT.small, '#3a3a34');
+    // 꼬리표: 지난 검침 뒤로 얼마나 썼는지
+    R(cx + 62, cy + 92, 62, 40, '#e3dcc2');
+    txt('사용량', cx + 93, cy + 96, FONT.small, '#5a5346');
+    txt(m.use, cx + 93, cy + 111, FONT.talk, m.use === '0' ? '#b3261b' : '#241d14');
+    txt(m.zero ? '2주째 변동 없음' : m.dead ? '공실' : '정상', cx + 67, cy + 142, FONT.small, m.zero ? '#ffb09c' : '#d2ccb4');
+  });
+  // 먼지와 긁힌 자국
+  for (let i = 0; i < 2600; i++) {
+    x.fillStyle = r() < 0.6 ? 'rgba(0,0,0,0.16)' : 'rgba(255,250,220,0.07)';
+    x.fillRect(Math.floor(r() * W), Math.floor(r() * H), 1 + Math.floor(r() * 2), 1);
   }
-  x.strokeStyle = '#d9482f';
-  x.lineWidth = 2;
-  x.strokeRect(28 + 184, 24 + 84, 66, 50);
-  s.p(PHOTO_BACK, 40, 256, 290, { font: FONT.talk, lh: 24, hand: true });
-  s.t('서부사진관', 330, 340, { font: FONT.small, align: 'right', color: PEN.gray });
+  for (let i = 0; i < 5; i++) R(30 + r() * 380, 40 + r() * 300, 1, 10 + r() * 40, 'rgba(120,70,40,0.35)');
+  return c;
+}
+
+// ───────── 같은 벽 앞에서 찍은 사진 스물네 장 ─────────
+
+function photosPage(st) {
+  const s = new Sheet(452, 396, 'slip', 19);
+  const x = s.x;
+  const r = rng(77);
+  const names = { 3: '이정애', 9: '김만복', 14: '강두식', 20: '오태식', 21: '(긁힘)' };
+  if (st.f.ohTaken) names[22] = '오태민';
+  names[23] = '관리원';
+  const box = (px, py, w, h, c) => {
+    x.fillStyle = c;
+    x.fillRect(Math.round(px), Math.round(py), Math.round(w), Math.round(h));
+  };
+  for (let i = 0; i < 24; i++) {
+    const px = 20 + (i % 6) * 70;
+    const py = 14 + Math.floor(i / 6) * 94;
+    box(px + 2, py + 3, 62, 74, 'rgba(0,0,0,0.25)');
+    box(px, py, 62, 74, '#efe9d8');
+    // 마지막 한 장은 아직 비어 있다
+    const empty = i === 23 || (i === 22 && !st.f.ohTaken);
+    box(px + 4, py + 4, 54, 62, '#8c8a7a');
+    box(px + 4, py + 4 + 38, 54, 24, '#5c5b50');
+    box(px + 4 + 34, py + 4, 9, 40, '#7d7a69');
+    if (!empty) {
+      const skin = ['#b99a80', '#a98a70', '#c4a68c', '#9c7f68'][Math.floor(r() * 4)];
+      const hair = ['#1d1916', '#2a221d', '#8a8780', '#4a3a2e'][Math.floor(r() * 4)];
+      const top = ['#3b4048', '#5a3a36', '#4a5142', '#6a6154', '#2f3a4a', '#77684e'][Math.floor(r() * 6)];
+      const h = 40 + r() * 5;
+      const cx = px + 31 + (r() - 0.5) * 3;
+      const ty = py + 66 - h;
+      box(cx - 13, ty + 21, 26, h - 21, top);
+      box(cx - 16, ty + 25, 5, h - 27, top);
+      box(cx + 11, ty + 25, 5, h - 27, top);
+      box(cx - 6, ty + 3, 12, 16, skin);
+      box(cx - 7, ty, 14, 6, hair);
+      if (r() < 0.5) box(cx - 8, ty + 2, 3, 13, hair), box(cx + 5, ty + 2, 3, 13, hair);
+      // 모두 눈이 지워져 있다
+      box(cx - 5, ty + 9, 10, 3, '#15120f');
+      box(cx - 2, ty + 19, 4, 3, skin);
+    }
+    for (let k = 0; k < 60; k++) box(px + 4 + r() * 54, py + 4 + r() * 62, 1, 1, r() < 0.5 ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.14)');
+    if (names[i]) s.t(names[i], px + 31, py + 78, { font: FONT.small, align: 'center', color: i === 23 ? PEN.red : PEN.black });
+    else s.line(px + 18, py + 82, 26, PEN.gray, 0.5);
+  }
+  return s.c;
+}
+
+// ───────── 백백 헌납 및 퇴거 대장 ─────────
+
+/** 세로로, 오른쪽 줄부터 */
+function vertical(s, str, x, y, per, o = {}) {
+  let i = 0;
+  let cx = x;
+  const lh = o.lh ?? 18;
+  for (const ch of str) {
+    if (i === per) {
+      i = 0;
+      cx -= o.gap ?? 26;
+    }
+    if (ch === ' ') {
+      if (i) i++;
+      continue;
+    }
+    s.t(ch, cx, y + i * lh, { font: o.font ?? FONT.talk, align: 'center', color: o.color });
+    i++;
+  }
+  return cx;
+}
+
+/** 문틈에 꽂힌 전단지. 위아래는 친절하고, 가운데만 뜻을 알 수 없다 */
+function flyerPage(marked) {
+  const s = new Sheet(372, 396, 'slip', 31);
+  s.box(12, 12, 348, 372, PEN.red, 0.7);
+  s.t(FLYER.head, 186, 24, { font: FONT.h3, align: 'center' });
+  s.p(FLYER.body, 32, 54, 308, { lh: 18 });
+  s.line(32, 96, 308, PEN.black, 0.5);
+  const o = { lh: 17, gap: 27 };
+  let x = vertical(s, CHANT[0], 294, 106, 13, o);
+  s.vline(x - 20, 106, 219, PEN.black, 0.4);
+  x = vertical(s, CHANT[1], x - 40, 106, 13, { ...o, color: PEN.red });
+  s.vline(x - 20, 106, 219, PEN.black, 0.4);
+  vertical(s, CHANT[2], x - 40, 106, 13, o);
+  s.line(32, 333, 308, PEN.black, 0.5);
+  s.t(FLYER.when, 186, 341, { font: FONT.bold, align: 'center' });
+  s.t(FLYER.how, 186, 360, { align: 'center' });
+  if (marked) {
+    s.x.font = FONT.body;
+    const x0 = 186 - s.x.measureText(FLYER.how).width / 2;
+    const w = s.x.measureText('흰 옷').width;
+    for (const y of [375, 378]) s.pen([[x0 - 1, y], [x0 + w * 0.5, y + 1], [x0 + w + 2, y - 1]]);
+  }
   return s.c;
 }
 
@@ -467,15 +775,27 @@ function ledgerPages(st) {
     out.push(s.c);
   }
   {
+    const s = new Sheet(420, 396, 'hanji', 27);
+    s.t('소리', 210, 20, { font: FONT.h3, align: 'center' });
+    s.line(40, 48, 340, PEN.black, 0.7);
+    let x = vertical(s, CHANT[0], 366, 62, 15);
+    s.vline(x - 18, 60, 274, PEN.black, 0.4);
+    x = vertical(s, CHANT[1], x - 36, 62, 15, { color: PEN.red });
+    s.vline(x - 18, 60, 274, PEN.black, 0.4);
+    vertical(s, CHANT[2], x - 36, 62, 15);
+    s.t('입으로 외지 말 것. 틀어 두면 저절로 난다.', 40, 352, { font: FONT.bold });
+    out.push(s.c);
+  }
+  {
     const s = new Sheet(452, 396, 'hanji', 25);
     s.t('헌납 · 퇴거', 226, 18, { font: FONT.h3, align: 'center' });
-    const cols = [22, 106, 166, 268, 350];
+    const cols = [22, 106, 160, 260, 338];
     s.line(18, 46, 416, PEN.black, 0.9, 2);
     ['이름', '호수', '헌납', '퇴거', '처리'].forEach((h, i) => s.t(h, cols[i], 53, { font: FONT.bold }));
     s.line(18, 71, 416);
     let y = 72;
     for (const r of ledgerRows(st)) {
-      const you = r[0].startsWith('(');
+      const you = r[0] === '(묻지 않음)';
       const mine = r[4].startsWith('관리원이');
       s.x.font = FONT.body;
       r.forEach((c, i) => {
@@ -491,22 +811,21 @@ function ledgerPages(st) {
   }
   {
     const s = new Sheet(452, 396, 'hanji', 26);
-    s.t('관리원을 들이는 법', 226, 18, { font: FONT.h3, align: 'center' });
-    s.line(30, 46, 392);
-    let y = 58;
+    s.t('관리원을 들이는 법', 226, 14, { font: FONT.h3, align: 'center' });
+    s.line(30, 40, 392);
+    let y = 48;
     for (const [n, t] of RULE_TRUTH) {
-      const k = Number(n[0]);
-      const ok = st.rules[k];
+      const ok = st.rules[Number.parseInt(n, 10)];
       s.t(n, 32, y, { font: FONT.bold, color: PEN.red });
-      s.t(t, 68, y);
+      s.t(t, 72, y);
       // 지킨 것은 볼펜 체크, 어긴 것은 꽉 찬 고무인
-      if (ok === true) s.check(402, y + 2);
-      else if (ok === false) s.mark('어김', 388, y - 2, 36, 16, { solid: true, tilt: 0.04 });
-      y += 27;
+      if (ok === true) s.check(402, y + 1);
+      else if (ok === false) s.mark('어김', 388, y - 3, 36, 16, { solid: true, tilt: 0.04 });
+      y += 26;
     }
-    s.line(30, y + 2, 392);
-    s.p(RULE_TRUTH_END, 32, y + 14, 330, { lh: 21, font: FONT.bold, color: PEN.red });
-    s.seal(382, y + 18, 42);
+    s.line(30, y, 392);
+    s.p(RULE_TRUTH_END, 32, y + 11, 336, { lh: 20, font: FONT.bold, color: PEN.red });
+    s.seal(384, y + 14, 42);
     out.push(s.c);
   }
   return out;
@@ -530,22 +849,36 @@ export class Documents {
       a.osd = 'RULEBOOK';
       st.f.rulesRead = st.rulesUpTo;
     } else if (id === 'register') {
-      a.pages = [registerPage(st), parcelPage(st)];
+      a.pages = [registerPage(), parcelPage(st)];
       a.tabs = ['입주자 명부', '택배 대장'];
       a.page = o.page ?? 0;
       a.osd = 'REGISTER';
       st.f.registerRead = true;
-    } else if (id === 'memo') {
-      a.pages = [memoPage()];
-      a.osd = 'LETTER';
+    } else if (id === 'log') {
+      a.pages = logPages(st);
+      // 처음에는 전임자가 적은 첫 장부터, 그다음부터는 방금 적은 장을 편다
+      a.page = st.f.logRead ? a.pages.length - 1 : 0;
+      a.osd = 'LOGBOOK';
+      st.f.logRead = true;
+    } else if (id === 'page25' || id === 'page26') {
+      a.pages = [tornPage(LOG_OLD[id === 'page25' ? 4 : 5], 452)];
+      if (id === 'page26') a.pages.push(tornBack());
+      a.osd = 'TORN PAGE';
     } else if (id === 'mail') {
       a.pages = [mailPage()];
       a.osd = 'MAILBOX';
     } else if (id === 'board') {
       a.pages = [boardPage(st)];
       a.osd = 'NOTICE';
-    } else if (id === 'photo') {
-      a.pages = [photoPage()];
+    } else if (id === 'flyer101' || id === 'flyer201') {
+      a.pages = [flyerPage(id === 'flyer101')];
+      a.osd = 'LEAFLET';
+    } else if (id === 'meters') {
+      a.pages = [meterPage()];
+      a.osd = 'METER';
+      st.f.meter = true;
+    } else if (id === 'photos') {
+      a.pages = [photosPage(st)];
       a.osd = 'PHOTO';
     } else if (id === 'ledger') {
       a.pages = ledgerPages(st);
@@ -632,7 +965,7 @@ export class Documents {
     }
     this.settleView(v);
     if (d.x || d.y || d.zoom !== 1) this.taught = true;
-    if (a.opts.erase || !inp.mouse.clicked) return;
+    if (!inp.mouse.clicked) return;
     // 두 번 누르면 그 자리를 키우고, 다시 두 번 누르면 되돌린다
     const { x, y } = inp.mouse;
     inp.eatClick();
@@ -651,21 +984,11 @@ export class Documents {
     if (!a) return;
     a.t += dt;
     const inp = this.g.input;
-    if (a.erase) {
-      a.erase.t += dt;
-      if (a.erase.t > 1.5) {
-        this.g.s.f.struck = true;
-        a.erase = null;
-        a.opts.erase = false;
-        this.close();
-      }
-      return;
-    }
     if (inp.touch) this.handle(a, inp);
     if (inp.eat('ArrowLeft', 'KeyA')) this.turn(-1);
     if (inp.eat('ArrowRight', 'KeyD')) this.turn(1);
     if (inp.mouse.wheel) this.turn(Math.sign(inp.mouse.wheel));
-    if (a.t > 0.2 && !a.opts.erase && inp.eat('Escape', 'KeyE', 'KeyQ', 'KeyR', 'Space', 'Enter')) this.close();
+    if (a.t > 0.2 && inp.eat('Escape', 'KeyE', 'KeyQ', 'KeyR', 'KeyL', 'Space', 'Enter')) this.close();
   }
 
   draw(ui) {
@@ -685,7 +1008,6 @@ export class Documents {
     ui.image(pg, x, y, pg.width, pg.height, e);
     if (a.t < 0.18) return;
 
-    if (a.opts.erase) this.drawErase(ui, a, x, y);
     if (a.tabs) {
       a.tabs.forEach((t, i) => {
         if (ui.button(`tab${i}`, t, x + pg.width - 2, y + 24 + i * 34, 84, 28, { selected: a.page === i, font: FONT.body })) this.show(i);
@@ -698,13 +1020,9 @@ export class Documents {
       ui.osd(`${a.page + 1}/${a.pages.length}`, 320, by + 5, { font: FONT.body, align: 'center', color: INK.white });
     }
     ui.osd(a.osd, 24, by - 2, { font: FONT.h2, color: INK.red });
-    if (a.erase) return;
-    if (a.opts.erase) ui.osd('202호를 눌러 지운다', 320, 452, { font: FONT.talk, align: 'center', color: INK.yellow });
-    else {
-      const w = 128;
-      if (ui.area('close', 640 - w - 22, by - 4, w, 26)) this.close();
-      else ui.osd('ESC : EXIT', 616, by + 1, { font: FONT.talk, color: ui.hot === 'close' ? INK.white : INK.yellow, align: 'right' });
-    }
+    const w = 128;
+    if (ui.area('close', 640 - w - 22, by - 4, w, 26)) this.close();
+    else ui.osd('ESC : EXIT', 616, by + 1, { font: FONT.talk, color: ui.hot === 'close' ? INK.white : INK.yellow, align: 'right' });
   }
 
   /** 종이를 화면에 맞춰 키우고, 아래 띠에 이름과 쪽수를 적는다. 닫기와 넘기기는 화면 밖 단추가 맡는다 */
@@ -713,39 +1031,13 @@ export class Documents {
     ui.at(v.k, v.x + v.sx * 0.3, v.y + (1 - e) * 60, () => {
       ui.rect(4, 5, pg.width, pg.height, '#000', 0.4 * e);
       ui.sheet(pg, 0, 0, e);
-      if (a.opts.erase && a.t > 0.18) this.drawErase(ui, a, 0, 0);
     });
     const { big } = ui;
     ui.rect(0, 446, 640, 34, '#000', 0.78);
     const font = big ? FONT.h3 : FONT.talk;
     const y = big ? 452 : 455;
-    if (a.opts.erase) {
-      if (!a.erase) ui.osd('202호를 눌러 지운다', 320, y, { font, align: 'center', color: INK.yellow });
-      return;
-    }
     ui.osd(a.osd, 22, y, { font, color: INK.red });
     if (a.pages.length > 1 && !a.tabs) ui.osd(`${a.page + 1}/${a.pages.length}`, 230, y, { font, align: 'center', color: INK.white });
     if (!this.taught) ui.osd('끌어서 보고, 두 번 눌러 키운다', 618, y, { font, align: 'right', color: INK.white });
-  }
-
-  /** 3일차: 명부에서 202호를 제 손으로 지운다 */
-  drawErase(ui, a, x, y) {
-    const rx = x + 84;
-    const ry = y + 46 + 24 + 35 * 3 + 5;
-    const w = 338;
-    const h = 25;
-    if (a.erase) {
-      const k = Math.min(1, a.erase.t / 1.1);
-      for (let i = 0; i < 3; i++) {
-        const kk = Math.max(0, Math.min(1, k * 3 - i));
-        ui.rect(rx + (i % 2 ? w * (1 - kk) : 0), ry + i * 8, w * kk, 9, '#efece0');
-      }
-      return;
-    }
-    if (ui.blink(1.5)) ui.frame(rx - 2, ry - 2, w + 4, h + 4, '#c03020');
-    if (ui.area('erase', rx, ry, w, h) || this.g.input.eat('KeyE', 'Enter')) {
-      a.erase = { t: 0 };
-      this.g.audio.play('drag', { dur: 0.9, gain: 0.5 });
-    }
   }
 }

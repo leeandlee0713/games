@@ -391,7 +391,7 @@ export class Presence {
   /** 실수하면 한 걸음 더 다가온다 */
   push(m) {
     this.dist = Math.max(this.min, this.dist - m);
-    this.g.audio.play('chant', { pos: this.pos, n: 3, whisper: true, gain: 1.2 });
+    this.g.audio.play('whisper', { pos: this.pos, n: 5, gain: 1.3 });
   }
 
   update(dt) {
@@ -436,7 +436,7 @@ export class Presence {
       this.voiceT = 3.4 + Math.random() * 3.2;
       const near = this.dist < 3.2;
       if (near && Math.random() < 0.4) g.audio.play('whisper', { pos: this.pos, gain: 1.5, n: 8 });
-      else g.audio.play('chant', { pos: this.pos, n: near ? 4 : 3, whisper: near, voices: near ? 1 : 3, gain: near ? 1.5 : 1.1 });
+      else g.audio.play('chant', { pos: this.pos, n: near ? 5 : 3, voices: near ? 1 : 2, gain: near ? 1.5 : 1.1 });
       // 부르는 소리에 고개가 저절로 끌린다
       if (this.t > 5) this.pull = 0.9;
     }

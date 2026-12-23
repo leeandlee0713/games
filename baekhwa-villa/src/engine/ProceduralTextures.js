@@ -456,120 +456,6 @@ const nailBoard = (p, x0, y0, x1, y1, w = 9) => {
 
 // ───────────────────────── 얼굴 ─────────────────────────
 
-function face(seed, o) {
-  const p = new Paint(64, 64, seed);
-  const skin = hex(o.skin);
-  p.fill(skin);
-  p.map((r, g, b, x, y) => {
-    const u = Math.abs(x / 63 - 0.5) * 2;
-    const k = 1.06 - 0.42 * u ** 2.2 - 0.18 * smooth(0.6, 1, y / 63);
-    return [r * k, g * k, b * k];
-  });
-  p.grime(0.86, 1.06, 6, seed);
-  const ey = o.eyeY ?? 28;
-  const L = 21;
-  const R = 43;
-  p.ellipse(L, ey, 8, 5, [skin[0] * 0.42, skin[1] * 0.36, skin[2] * 0.34], o.socket ?? 0.5);
-  p.ellipse(R, ey, 8, 5, [skin[0] * 0.42, skin[1] * 0.36, skin[2] * 0.34], o.socket ?? 0.5);
-  for (const cx of [L, R]) {
-    if (o.smileEyes) {
-      p.line(cx - 6, ey + 1, cx, ey - 1, '#1a120d', 0.95).line(cx, ey - 1, cx + 6, ey + 1, '#1a120d', 0.95);
-      p.line(cx - 5, ey + 2, cx, ey, '#1a120d', 0.7).line(cx, ey, cx + 5, ey + 2, '#1a120d', 0.7);
-    } else {
-      p.ellipse(cx, ey, 5, 2.4, o.white ?? '#b9b09c');
-      p.rect(cx - 1 + (o.gaze ?? 0), ey - 2, 3, 4, '#0c0908');
-      p.rect(cx + (o.gaze ?? 0), ey - 1, 1, 1, '#d8d0c0');
-      p.line(cx - 5, ey - 2, cx + 5, ey - 2, '#150f0b', 0.9);
-    }
-    const bs = cx === L ? 1 : -1;
-    const tilt = (o.brow ?? 0) * bs;
-    p.line(cx - 6, ey - 7 - tilt, cx + 6, ey - 7 + tilt, o.browCol ?? '#1b1410', 0.85, o.browW ?? 2);
-  }
-  p.line(30, 30, 28, 40, [skin[0] * 0.55, skin[1] * 0.46, skin[2] * 0.42], 0.75, 2);
-  p.line(34, 28, 34, 39, [skin[0] * 1.18, skin[1] * 1.14, skin[2] * 1.08], 0.6);
-  p.rect(28, 40, 8, 1, [skin[0] * 0.45, skin[1] * 0.36, skin[2] * 0.33], 0.9);
-  p.rect(29, 40, 2, 1, '#120a08').rect(34, 40, 2, 1, '#120a08');
-  const my = o.mouthY ?? 49;
-  const sm = o.smile ?? 0;
-  for (let x = -9; x <= 9; x++) {
-    const y = my - Math.round(sm * (x / 9) ** 2 * 4);
-    p.rect(32 + x, y, 1, 1, '#1c0c0a', 0.95);
-    if (Math.abs(x) < 7) p.rect(32 + x, y + 1, 1, 2, o.lip ?? [skin[0] * 0.75, skin[1] * 0.5, skin[2] * 0.46], 0.75);
-  }
-  if (o.teeth) for (let x = -7; x <= 7; x++) p.rect(32 + x, my - Math.round(sm * (x / 9) ** 2 * 4) + 1, 1, 2, x % 3 ? '#c9bf9e' : '#6e5f48');
-  if (o.wrinkle) {
-    const wc = [skin[0] * 0.5, skin[1] * 0.42, skin[2] * 0.38];
-    p.line(19, 40, 15, 52, wc, 0.6).line(45, 40, 49, 52, wc, 0.6);
-    p.line(18, 14, 46, 13, wc, 0.4).line(20, 17, 44, 17, wc, 0.35);
-    p.line(10, ey + 1, 5, ey - 2, wc, 0.6).line(54, ey + 1, 59, ey - 2, wc, 0.6);
-    p.line(14, ey + 6, 27, ey + 7, wc, 0.5).line(37, ey + 7, 50, ey + 6, wc, 0.5);
-  }
-  if (o.stubble) p.map((r, g, b, x, y) => (y > 42 && p.r() < 0.4 ? [r * 0.72, g * 0.72, b * 0.74] : null));
-  if (o.hair) {
-    const f = fbm(seed + 77, 8, 2);
-    const line = o.hairLine ?? 13;
-    p.mask(o.hair, (u, v, x, y) => {
-      const side = o.sideHair ? smooth(0.8, 1, Math.abs(u - 0.5) * 2) * (y < (o.sideTo ?? 30) ? 1 : 0) : 0;
-      return y < line + (f(u, v) - 0.5) * 9 ? 1 : side;
-    });
-  }
-  if (o.glasses) {
-    for (const cx of [L, R]) {
-      p.frame(cx - 8, ey - 5, 17, 11, '#3b3630', '#15120f');
-      p.frame(cx - 7, ey - 4, 15, 9, '#3b3630', '#15120f', 0.8);
-      p.line(cx - 5, ey + 2, cx - 1, ey - 3, '#e8e4d2', 0.4).line(cx - 3, ey + 3, cx + 2, ey - 3, '#e8e4d2', 0.25);
-    }
-    p.rect(29, ey - 1, 6, 1, '#15120f');
-  }
-  if (o.extra) o.extra(p);
-  return p.quant(26).tex(false);
-}
-
-function clothFace(seed) {
-  const p = new Paint(64, 64, seed);
-  p.fill('#b8b3a4');
-  const f = fbm(seed, 4, 3);
-  p.map((r, g, b, x, y) => {
-    const u = x / 63;
-    const fold = Math.sin(u * 19 + f(u, y / 64) * 5) * 0.09;
-    const k = 0.98 + fold - 0.34 * (Math.abs(u - 0.5) * 2) ** 2;
-    return [r * k, g * k, b * k];
-  });
-  // 천 아래 눌린 눈과 입
-  p.ellipse(21, 27, 7, 5, '#4a463c', 0.36).ellipse(43, 27, 7, 5, '#4a463c', 0.36);
-  p.ellipse(21, 28, 4, 3, '#2c2922', 0.34).ellipse(43, 28, 4, 3, '#2c2922', 0.34);
-  p.ellipse(32, 48, 6, 4, '#3b362c', 0.42).ellipse(32, 49, 3, 2, '#241f18', 0.45);
-  p.mask('#5b4a30', (u, v) => smooth(0.55, 0.75, f(u + 0.4, v)) * smooth(0.6, 1, v) * 0.6);
-  return p.quant(22).tex(false);
-}
-
-function thingFace(seed) {
-  const p = new Paint(64, 64, seed);
-  const f = fbm(seed, 6, 4);
-  p.fill('#c6bda8');
-  p.map((r, g, b, x, y) => {
-    const u = Math.abs(x / 63 - 0.5) * 2;
-    const k = (1.05 - 0.62 * u ** 1.8) * (0.72 + 0.42 * f(x / 64, y / 64));
-    return [r * k, g * k, b * k * 0.96];
-  });
-  // 살이 아래로 끌려 내려간 자국
-  for (let i = 0; i < 26; i++) p.drip(p.r() * 64, 14 + p.r() * 24, 14 + p.r() * 26, 1, '#5e5242', 0.34);
-  const hole = (cx, cy, rx, ry, soft) => {
-    p.mask('#050304', (u, v, x, y) => {
-      const d = Math.hypot((x - cx) / rx, (y - cy) / ry) + (f(u * 1.7, v * 1.7) - 0.5) * 0.55;
-      return smooth(1 + soft, 1 - soft, d);
-    });
-  };
-  hole(19, 22, 9.5, 8, 0.22);
-  hole(45, 24, 10, 9, 0.22);
-  hole(32, 48, 9.5, 15, 0.16);
-  p.rect(20, 23, 2, 2, '#efe6cc').rect(43, 21, 2, 2, '#efe6cc');
-  for (let x = 25; x < 40; x += 3) p.rect(x, 35 + Math.abs(x - 32) * 0.3, 2, 3 + p.r() * 3, '#a59872').rect(x + 1, 59 - Math.abs(x - 32) * 0.4, 2, 3, '#8d815f');
-  for (let i = 0; i < 9; i++) p.drip(15 + p.r() * 34, 28 + p.r() * 6, 8 + p.r() * 22, 1, '#0d0706', 0.8);
-  p.crack(8, 6, 26, 1.1, '#2a1c14').crack(56, 10, 30, 2.0, '#2a1c14');
-  return p.quant(24).tex(false);
-}
-
 function robe(seed, dirty = 0.6, o = {}) {
   const p = new Paint(64, 64, seed);
   const f = fbm(seed, 4, 3);
@@ -585,14 +471,6 @@ function robe(seed, dirty = 0.6, o = {}) {
     p.line(36, 24, 40, 44, '#8d8877', 0.9, 2);
   }
   return p.quant(22).tex();
-}
-
-function fabric(seed, base, o = {}) {
-  const p = new Paint(64, 64, seed);
-  p.fill(base).grime(0.68, 1.1, 5, seed);
-  for (let x = 0; x < 64; x += 2) p.rect(x, 0, 1, 64, '#000000', 0.07);
-  if (o.paint) o.paint(p);
-  return p.quant(20).tex();
 }
 
 // ───────────────────────── 전체 묶음 ─────────────────────────
@@ -644,30 +522,43 @@ export function buildTextures() {
     paint: (p) => {
       // 손잡이 쪽 틈으로 번져 나온 긁힌 자국
       for (let i = 0; i < 6; i++) p.line(8 + i * 2, 84 + p.r() * 6, 11 + i * 2, 100 + p.r() * 6, '#9da69a', 0.5);
-      // 문 바깥쪽에 달린 걸쇠
-      p.rect(0, 47, 15, 7, '#8d8468').frame(0, 47, 15, 7, '#cfc39c', '#1c1912').rect(5, 49, 6, 3, '#15130e');
+      // 디지털 도어락
+      p.rect(3, 52, 12, 24, '#23262a').frame(3, 52, 12, 24, '#6d747c', '#0a0b0d');
+      for (let i = 0; i < 12; i++) p.rect(5 + (i % 3) * 3, 55 + Math.floor(i / 3) * 3, 2, 2, i === 10 ? '#d8ecff' : '#8fb2cc');
+      p.rect(5, 69, 8, 4, '#3b4148').rect(11, 53, 2, 1, '#58e07a');
     },
   });
-  T.door404 = steelDoor(75, '#3a332b', {
+  // 벽돌로 막은 자리에 나타나는 문. 안쪽에서 긁은 자국이 밖으로 비친다
+  T.door401 = steelDoor(75, '#3a332b', {
     rust: '#54270f',
     slot: false,
     paint: (p) => {
-      p.mask('#0a0806', () => 0.28);
-      nailBoard(p, 0, 34, 63, 44, 10);
-      nailBoard(p, 0, 74, 63, 62, 10);
-      nailBoard(p, 0, 98, 63, 104, 9);
-      p.rect(24, 12, 18, 16, '#cfc7ab', 0.95).text('封', 27, 13, F11, '#8a1a10').frame(24, 12, 18, 16, '#e5dec2', '#6d6650');
+      p.mask('#0a0806', () => 0.3);
+      for (let i = 0; i < 11; i++) {
+        const x = 8 + p.r() * 44;
+        const y = 44 + p.r() * 44;
+        for (let k = 0; k < 4; k++) p.line(x + k * 3, y, x + k * 3 - 3 + p.r() * 4, y + 14 + p.r() * 14, k % 2 ? '#7a6a58' : '#15100b', 0.55);
+      }
+      p.rect(22, 10, 20, 20, '#cfc7ab', 0.95).text('封', 32, 14, F11, '#8a1a10', 'center').frame(22, 10, 20, 20, '#e5dec2', '#6d6650');
+      p.line(24, 30, 40, 24, '#0a0806', 0.9, 2);
     },
   });
   T.doorOffice = steelDoor(76, '#5a5648', { slot: false, paint: (p) => p.rect(14, 16, 36, 13, '#c9c1a4').frame(14, 16, 36, 13, '#e5dec2', '#5e5745').text('관리실', 18, 18, F9, '#26221a') });
-  T.shutter = once(128, 128, 77, (p) => {
-    p.fill('#55564f');
-    for (let y = 0; y < 128; y += 8) p.rect(0, y, 128, 2, '#8a8b80', 0.6).rect(0, y + 5, 128, 3, '#23241f', 0.7);
-    p.grime(0.5, 1.1, 3, 77);
-    const m = fbm(78, 4, 4);
-    p.mask('#5a2c14', (u, v) => smooth(0.52, 0.7, m(u, v)) * 0.8);
-    p.rect(26, 40, 76, 40, '#c4bc9f').frame(26, 40, 76, 40, '#e5dec2', '#575140');
-    p.text('3층 폐쇄', 64, 45, F14, '#8a1a10', 'center').text('철거 예정 구역', 64, 64, F9, '#2b261c', 'center');
+  // 3층으로 올라가는 철문. 사슬을 두 번 감았다
+  T.door3 = once(96, 128, 77, (p) => {
+    p.fill('#4d5a52').grime(0.5, 1.12, 4, 77);
+    const m = fbm(78, 5, 4);
+    p.mask('#5a2c14', (u, v) => smooth(0.5, 0.68, m(u, v)) * 0.8 + smooth(0.86, 1, v) * 0.5);
+    for (const x of [0, 48]) {
+      p.frame(x, 0, 48, 128, '#8b998d', '#161c18').frame(x + 6, 8, 36, 46, '#2c352f', '#75837a').frame(x + 6, 70, 36, 50, '#2c352f', '#75837a');
+    }
+    p.rect(47, 0, 2, 128, '#080a09');
+    for (const x of [38, 53]) p.rect(x, 58, 5, 10, '#8d8878').frame(x, 58, 5, 10, '#c4bda6', '#1c1a14');
+    for (let i = 0; i < 9; i++) p.rect(30 + i * 4, 62 + Math.round(Math.sin((i / 8) * 3.14) * 4), 3, 2, i % 2 ? '#a8aaa4' : '#5d605c');
+    p.rect(44, 67, 8, 9, '#a8873a').frame(44, 67, 8, 9, '#d9ba6a', '#2f2408').rect(47, 71, 2, 3, '#120d04');
+    p.rect(14, 18, 68, 30, '#c9c1a6').frame(14, 18, 68, 30, '#e8e1c8', '#4d4636');
+    p.text('3층 폐쇄', 48, 20, F11B, '#8c1810', 'center').text('관리자 외 출입금지', 48, 35, F7, '#2b261c', 'center');
+    p.drip(24, 48, 24, 2, '#5a2c14', 0.6).drip(70, 48, 32, 2, '#5a2c14', 0.6);
   });
   T.doorIron = once(64, 128, 79, (p) => {
     p.fill('#4c4139').grime(0.5, 1.15, 4, 79);
@@ -699,13 +590,13 @@ export function buildTextures() {
   // 로비 소품
   T.mailbox = once(128, 64, 91, (p) => {
     p.fill('#6d7470');
-    const labels = ['101', '102', '201', '202', '301', '302', '404', '관리'];
+    const labels = ['101', '102', '201', '202', '301', '302', '401', '관리'];
     labels.forEach((t, i) => {
       const x = (i % 4) * 32;
       const y = Math.floor(i / 4) * 32;
       p.rect(x + 1, y + 1, 30, 30, '#7d857f').frame(x + 1, y + 1, 30, 30, '#b3bab0', '#262a27');
       p.rect(x + 5, y + 7, 22, 4, '#0d0f0e').rect(x + 5, y + 11, 22, 1, '#aab1a6', 0.7);
-      p.rect(x + 8, y + 15, 17, 10, t === '404' ? '#d6cfb4' : '#a9a386').text(t, x + 16, y + 16, F7, '#201c14', 'center');
+      p.rect(x + 8, y + 15, 17, 10, t === '401' ? '#d6cfb4' : '#a9a386').text(t, x + 16, y + 16, F7, '#201c14', 'center');
       p.rect(x + 25, y + 26, 3, 3, '#1c1a16');
     });
     // 301호 칸에서 넘쳐 나온 고지서
@@ -812,6 +703,12 @@ export function buildTextures() {
     p.fill('#24384a').grime(0.75, 1.12, 4, 124).frame(0, 0, 64, 64, '#4f6d85', '#0d161f').rect(4, 0, 3, 64, '#13202c');
     p.rect(13, 12, 42, 22, '#cfc7ab').frame(13, 12, 42, 22, '#e5dec2', '#7d765f').text('입주자명부', 34, 14, F7, '#2a1610', 'center').text('택배대장', 34, 23, F7, '#2a1610', 'center');
   });
+  T.logbook = once(64, 64, 268, (p) => {
+    p.fill('#1f211f').grime(0.7, 1.2, 4, 268).frame(0, 0, 64, 64, '#4c504b', '#050605').rect(4, 0, 4, 64, '#0f100f');
+    for (const y of [10, 50]) p.rect(1, y, 9, 4, '#9a9c98').rect(2, y + 1, 7, 1, '#e0e2dc');
+    p.rect(14, 9, 42, 26, '#d3ccb4').frame(14, 9, 42, 26, '#efe8d0', '#7d765f').text('민원 및', 35, 11, F7, '#2a1610', 'center').text('업무처리일지', 35, 22, F7, '#8a1a10', 'center');
+    p.rect(44, 42, 13, 13, '#a02a1c', 0.12).frame(44, 42, 13, 13, '#a02a1c', '#a02a1c', 0.7);
+  });
   T.paperEdge = once(16, 16, 125, (p) => {
     for (let y = 0; y < 16; y++) p.rect(0, y, 16, 1, y % 2 ? '#a8a088' : '#d3ccb4');
   }, true);
@@ -849,7 +746,7 @@ export function buildTextures() {
       const y = 56 + Math.floor((d - 1) / 7) * 8;
       p.rect(x, y, 5, 4, (d - 1) % 7 === 0 ? '#a8402f' : '#5e584a', 0.85);
       if (d < 10) p.line(x - 1, y - 1, x + 5, y + 5, '#8a1a10', 0.9);
-      if (d >= 12 && d <= 14) p.frame(x - 2, y - 2, 9, 8, '#c02a1c', '#c02a1c');
+      if (d >= 12 && d <= 16) p.frame(x - 2, y - 2, 9, 8, '#c02a1c', '#c02a1c');
     }
     p.grime(0.75, 1.03, 4, 132);
   });
@@ -938,7 +835,7 @@ export function buildTextures() {
   plate('102', '102', '#c4bca0', '#1c1812');
   plate('201', '201', '#c4bca0', '#1c1812');
   plate('202', '202', '#c4bca0', '#1c1812');
-  T.plates['404'] = once(32, 16, 171, (p) => p.fill('#e2dcc6').frame(0, 0, 32, 16, '#fffbe8', '#8d8570').text('404', 16, 3, F9, '#0c0a08', 'center'));
+  T.plates['401'] = once(32, 16, 171, (p) => p.fill('#e2dcc6').frame(0, 0, 32, 16, '#fffbe8', '#8d8570').text('401', 16, 3, F9, '#0c0a08', 'center'));
 
   // 제단
   T.cloth = once(128, 128, 181, (p) => {
@@ -996,34 +893,93 @@ export function buildTextures() {
   }, true);
   T.candle = once(16, 16, 189, (p) => p.fill('#c9c2aa').grime(0.8, 1.1, 4, 189), true);
   T.salt = once(16, 16, 191, (p) => p.fill('#c9c6ba').speck(40, ['#efece0', '#8d8a7e'], 1, 1), true);
-  T.saltBlack = once(16, 16, 192, (p) => p.fill('#2a2622').speck(40, ['#55504a', '#0d0b0a', '#6b655a'], 1, 1), true);
   T.brass = once(16, 16, 193, (p) => p.fill('#8a7236').grime(0.6, 1.3, 4, 193), true);
 
   // 사람
   T.robe = robe(201, 0.55, { collar: true });
-  T.robeDirty = robe(203, 0.95);
-  T.clothFace = clothFace(205);
-  T.clothHood = robe(207, 0.25, { base: '#aaa595' });
-  T.skin = once(16, 16, 209, (p) => p.fill('#a58468').grime(0.8, 1.05, 4, 209), true);
-  T.skinPale = once(16, 16, 210, (p) => p.fill('#aea48e').grime(0.7, 1.05, 4, 210), true);
-  T.hairBlack = once(16, 16, 211, (p) => p.fill('#17120e').speck(40, ['#2e251d', '#0b0806'], 1, 2), true);
-  T.hairGray = once(16, 16, 212, (p) => p.fill('#8f8b80').speck(50, ['#b9b5a8', '#5e5b52'], 1, 2), true);
-  T.vestBeige = fabric(213, '#8d7c57', { paint: (p) => p.line(32, 0, 32, 64, '#4d4228', 1, 2).rect(18, 0, 4, 22, '#c9c4b2').rect(42, 0, 4, 22, '#c9c4b2') });
-  T.pantsGray = fabric(214, '#3e3c38');
-  T.courier = fabric(215, '#7a3a1c', { paint: (p) => p.rect(0, 26, 64, 6, '#c9b23a').line(32, 0, 32, 64, '#2a1409', 1, 2).rect(8, 10, 15, 9, '#cfc7ab').text('택배', 9, 10, F7, '#26221a') });
-  T.padding = fabric(216, '#28303a', { paint: (p) => { for (let y = 6; y < 64; y += 10) p.rect(0, y, 64, 2, '#10151b').rect(0, y + 2, 64, 1, '#46525f', 0.7); } });
-  T.police = fabric(217, '#2c3a4d', { paint: (p) => p.line(32, 0, 32, 64, '#111a24', 1, 2).rect(8, 14, 13, 6, '#c9c4b2').text('경찰', 6, 13, F7, '#1a2a4a').rect(42, 13, 8, 8, '#b59a3a') });
-  T.cardigan = fabric(218, '#6b4a4a', { paint: (p) => p.rect(28, 0, 8, 64, '#b9b19b') });
   T.rubberShoe = once(16, 16, 219, (p) => p.fill('#cfcabb').grime(0.85, 1.03, 4, 219), true);
-  T.shoeBlack = once(16, 16, 220, (p) => p.fill('#15120f'), true);
-  T.faceOwner = face(231, { skin: '#b08f70', smileEyes: true, smile: 1, teeth: true, wrinkle: true, glasses: true, hair: '#a5a196', hairLine: 9, browCol: '#c9c5b8', eyeY: 29 });
-  T.faceOwnerCold = face(231, { skin: '#a58a70', smile: 0.9, teeth: true, wrinkle: true, glasses: true, hair: '#a5a196', hairLine: 9, browCol: '#c9c5b8', eyeY: 29, socket: 0.75, white: '#d8d2c0' });
-  T.faceYun = face(233, { skin: '#c4a68c', socket: 0.62, brow: -2, hair: '#1a1410', hairLine: 14, sideHair: true, sideTo: 64, lip: '#8a5a50', browW: 1 });
-  T.faceOh = face(235, { skin: '#ad8a6a', brow: -2, stubble: true, hair: '#1a1410', hairLine: 12, wrinkle: true });
-  T.faceCourier = face(237, { skin: '#b08c6a', hair: '#1a1410', hairLine: 6, stubble: true });
-  T.facePolice = face(239, { skin: '#b29a80', socket: 0.7, smile: 0.55, hair: '#101010', hairLine: 5, gaze: 0, white: '#d0cabb' });
-  T.faceHan = face(241, { skin: '#9c9484', socket: 0.85, hair: '#17120e', hairLine: 15, sideHair: true, stubble: true, wrinkle: true, brow: -2 });
-  T.faceThing = thingFace(251);
+  // 벽면 계량기. 호수마다 둥근 창이 하나씩, 301호의 원판만 서 있다
+  T.meters = once(128, 80, 269, (p) => {
+    p.fill('#6f7468').grime(0.6, 1.1, 4, 269).frame(0, 0, 128, 80, '#a8ad9f', '#1a1d18');
+    ['101', '102', '201', '202', '301', '302'].forEach((t, i) => {
+      const x = 22 + (i % 3) * 42;
+      const y = 22 + Math.floor(i / 3) * 38;
+      p.ellipse(x, y, 16, 16, '#2a2d29').ellipse(x, y, 14, 14, '#c8c6b2').ellipse(x, y + 4, 10, 5, '#a3a28e');
+      p.rect(x - 9, y - 7, 18, 8, '#15140f').text(t === '301' ? '0000' : ['4182', '0961', '8840', '2077', '', '3310'][i], x, y - 7, F7, t === '301' ? '#ffd9c8' : '#d8d6c2', 'center');
+      p.rect(x - 9, y + 4, 18, 1, '#5e5c4c').rect(x + (t === '301' ? 7 : i * 2 - 6), y + 3, 3, 3, '#a02a1c');
+      p.rect(x - 9, y + 11, 18, 7, '#d9d3bd').text(t, x, y + 10, F7, t === '301' ? '#a01a10' : '#26221a', 'center');
+      p.line(x - 8, y - 10, x - 2, y - 13, '#ffffff', 0.5);
+    });
+    p.grime(0.72, 1.05, 5, 270);
+  });
+  T.bins = once(96, 40, 271, (p) => {
+    [['#3f5a44', '종이'], ['#6a5a34', '병·캔'], ['#4c5058', '비닐']].forEach(([c, t], i) => {
+      const x = i * 32;
+      p.rect(x, 0, 32, 40, c).rect(x, 0, 32, 5, '#15181a', 0.45).rect(x, 5, 32, 1, '#ffffff', 0.18).rect(x + 14, 1, 5, 3, '#0c0e0f');
+      p.rect(x + 5, 12, 22, 12, '#cfc7ab').text(t, x + 16, 14, F7, '#26221a', 'center');
+      for (let k = 0; k < 4; k++) p.rect(x + 3 + k * 8, 28, 2, 12, '#000000', 0.2);
+    });
+    p.grime(0.55, 1.08, 4, 271);
+  });
+  T.binNote = once(80, 56, 281, (p) => {
+    p.fill('#d8cfb0').frame(2, 2, 76, 52, '#a3271b', '#a3271b');
+    p.text('입주민 외', 40, 7, F9, '#23201a', 'center').text('투기 금지', 40, 20, F11B, '#a3271b', 'center').text('관리실', 40, 38, F9, '#23201a', 'center');
+    p.line(41, 3, 40, 52, '#b3a886').grime(0.76, 1.05, 4, 281);
+    for (const x of [6, 66]) p.rect(x, 0, 8, 4, '#e9e4cf', 0.7);
+  });
+  // 문틈에 꽂힌 흰 종이. 글자는 세로로 빽빽하고, 맨 위 두 자만 읽힌다
+  T.flyer = once(32, 72, 283, (p) => {
+    p.fill('#ddd8c6');
+    p.text('白', 16, 3, F11, '#a3271b', 'center').text('白', 16, 15, F11, '#a3271b', 'center');
+    for (const [x, h] of [[25, 38], [20, 34], [15, 38], [10, 22], [5, 30]]) {
+      for (let y = 30; y < 30 + h; y += 3) p.rect(x, y, 3, 2, x === 10 ? '#a3271b' : '#2a2722', 0.75);
+    }
+    p.rect(0, 35, 32, 1, '#b7b09a').grime(0.78, 1.05, 4, 283);
+  });
+  T.sack = once(64, 64, 272, (p) => {
+    p.fill('#b9b3a0');
+    for (let y = 0; y < 64; y += 2) p.rect(0, y, 64, 1, '#a49d88', 0.5);
+    for (let x = 0; x < 64; x += 3) p.rect(x, 0, 1, 64, '#cec8b6', 0.4);
+    p.rect(8, 16, 48, 32, '#c9c3b0').frame(8, 16, 48, 32, '#8a1a10', '#8a1a10').text('굵은소금', 32, 20, F9, '#8a1a10', 'center').text('20kg', 32, 34, F9, '#26304a', 'center');
+    p.mask('#4a4030', (u, v) => smooth(0.7, 1, v) * 0.6).grime(0.7, 1.05, 4, 272);
+  });
+  // 때가 낀 유리. 가장자리로 갈수록 탁하다
+  T.glass = (() => {
+    const p = new Paint(64, 64, 273);
+    const f = fbm(273, 4, 3);
+    p.map((r, g, b, x, y) => {
+      const e = Math.max(Math.abs(x - 31.5), Math.abs(y - 31.5)) / 31.5;
+      return [96, 108, 100, 255 * clamp(0.06 + smooth(0.6, 1, e) * 0.35 + smooth(0.5, 0.8, f(x / 64, y / 64)) * 0.22)];
+    });
+    p.line(10, 52, 34, 10, '#c8d8cc', 0.4).line(14, 54, 38, 12, '#c8d8cc', 0.25);
+    return p.tex(false);
+  })();
+  // 엔딩의 안테나 TV
+  T.tvFront = once(128, 96, 274, (p) => {
+    p.fill('#4b3221').grime(0.6, 1.15, 4, 274);
+    for (let y = 0; y < 96; y += 3) p.line(0, y, 128, y + (p.r() - 0.5) * 5, '#2c1c11', 0.4);
+    p.frame(0, 0, 128, 96, '#8a6847', '#170d06').rect(5, 6, 92, 80, '#1b1c1a').frame(5, 6, 92, 80, '#050505', '#6b6d66').rect(11, 12, 80, 68, '#0a0c0b');
+    p.rect(100, 6, 23, 80, '#2a2b28').frame(100, 6, 23, 80, '#6b6d66', '#0a0a09');
+    for (const y of [18, 39]) p.ellipse(111, y, 8, 8, '#0d0d0c').ellipse(111, y, 6, 6, '#8d8f86').rect(110, y - 5, 2, 6, '#2a2b28');
+    for (let y = 54; y < 82; y += 3) p.rect(103, y, 17, 1, '#0a0a09');
+    p.rect(14, 88, 26, 5, '#b59a5a').text('백화전자', 27, 86, F7, '#2a1c0c', 'center');
+  });
+  T.tvWood = once(32, 32, 275, (p) => {
+    p.fill('#3f2a1b');
+    for (let y = 0; y < 32; y += 2) p.line(0, y, 32, y + (p.r() - 0.5) * 4, '#24170d', 0.5);
+    p.grime(0.6, 1.1, 3, 275);
+  }, true);
+  T.policeTape = once(128, 16, 276, (p) => {
+    p.fill('#d2b52c').grime(0.75, 1.06, 5, 276).rect(0, 0, 128, 1, '#6d5c0c').rect(0, 15, 128, 1, '#6d5c0c');
+    p.text('출입금지', 32, 2, F11B, '#14120a', 'center').text('수사중', 96, 2, F11B, '#14120a', 'center');
+  }, true);
+  T.studio = once(128, 64, 277, (p) => {
+    p.fill('#16223e').map((r, g, b, x, y) => [22 + x * 0.1, 34 + y * 0.3, 62 + (64 - y) * 0.7]);
+    for (let x = 0; x < 128; x += 16) p.rect(x, 0, 1, 64, '#5a78a8', 0.3);
+    for (let y = 4; y < 64; y += 12) p.rect(0, y, 128, 1, '#5a78a8', 0.3);
+    const f = fbm(278, 6, 3);
+    p.mask('#6f90c0', (u, v) => (f(u, v) > 0.55 && v > 0.15 && v < 0.8 ? 0.35 : 0));
+  });
   T.shadow = (() => {
     const p = new Paint(32, 32, 1);
     p.map((r, g, b, x, y) => [0, 0, 0, 255 * smooth(1, 0.25, Math.hypot(x - 15.5, y - 15.5) / 15.5) * 0.8]);
@@ -1041,9 +997,10 @@ export function buildTextures() {
   });
   T.windowWatch = once(32, 32, 267, (p) => {
     p.fill('#2a2c26').grime(0.6, 1.3, 3, 267).frame(0, 0, 32, 32, '#7d8480', '#2a2e2c');
-    // 얼굴 없는 흰 두건과 어깨
-    p.rect(11, 6, 10, 11, '#cfcabb').rect(12, 5, 8, 1, '#cfcabb').rect(9, 17, 14, 14, '#c2bdad').rect(7, 20, 18, 11, '#b9b4a4');
-    p.rect(13, 9, 6, 7, '#e6e2d4').rect(15, 0, 1, 32, '#4c524e');
+    // 광목을 두른 어깨와 눈이 꺼진 얼굴
+    p.rect(9, 19, 14, 12, '#c2bdad').rect(7, 22, 18, 10, '#b9b4a4').line(9, 22, 20, 30, '#8f8a78', 0.8);
+    p.ellipse(16, 11, 5, 7, '#a89c88').rect(11, 4, 11, 4, '#17120e').rect(10, 6, 2, 7, '#17120e').rect(21, 6, 2, 7, '#17120e');
+    p.rect(12, 10, 3, 3, '#050404').rect(17, 10, 3, 3, '#050404').rect(15, 15, 3, 1, '#2a1c16').rect(15, 0, 1, 4, '#4c524e');
   });
   T.windowBoard = once(32, 32, 263, (p) => {
     p.fill('#0c0f10').frame(0, 0, 32, 32, '#6b726d', '#2a2e2c');

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Renderer } from './engine/Renderer.js';
 import { shared } from './engine/PS1Material.js';
 import { buildTextures } from './engine/ProceduralTextures.js';
+import { buildPeople } from './engine/PeopleTextures.js';
 import { AudioEngine } from './engine/AudioEngine.js';
 import { Input } from './engine/Input.js';
 import { UICanvas } from './engine/UICanvas.js';
@@ -17,6 +18,7 @@ import { FieldMode } from './systems/FieldMode.js';
 import { Pursuit } from './systems/Pursuit.js';
 import { Director, newState } from './systems/Director.js';
 import { Endings } from './systems/Endings.js';
+import { NewsTV } from './systems/NewsTV.js';
 import { Menu } from './systems/Menu.js';
 import { TouchPad } from './systems/TouchPad.js';
 import { view } from './engine/view.js';
@@ -25,6 +27,9 @@ import f9 from './assets/fonts/Galmuri9.woff2?url';
 import f11 from './assets/fonts/Galmuri11.woff2?url';
 import f11b from './assets/fonts/Galmuri11-Bold.woff2?url';
 import f14 from './assets/fonts/Galmuri14.woff2?url';
+import h9 from './assets/fonts/BaekhwaHanja9.ttf?url';
+import h11 from './assets/fonts/BaekhwaHanja11.ttf?url';
+import h14 from './assets/fonts/BaekhwaHanja14.ttf?url';
 
 const BLACK = 0x030405;
 const FOG_IN = 0.14;
@@ -41,6 +46,7 @@ class Game {
     this.R = new Renderer(root);
     this.fx = this.R.fx;
     this.T = buildTextures();
+    buildPeople(this.T);
     this.scene = new THREE.Scene();
     this.map = new VillaMap(this.scene, this.T, this.R.monitorRT.texture);
     this.figs = new Figures(this.scene, this.T);
@@ -51,6 +57,8 @@ class Game {
     this.ui = new UICanvas(this.R.uiCanvas, this.input, this.audio);
     this.flow = new Flow();
     this.cutCam = new THREE.PerspectiveCamera(58, 4 / 3, 0.04, 60);
+    // 뒷골목은 사람의 눈에만 보이고 CCTV 에는 잡히지 않는다
+    for (const c of [this.cutCam, this.player.cam]) c.layers.enable(1);
     this.titleCam = new THREE.PerspectiveCamera(this.map.titleCam.fov, 4 / 3, 0.1, 60);
     this.time = 0;
     this.s = null;
@@ -67,6 +75,7 @@ class Game {
     this.field = new FieldMode(this);
     this.pursuit = new Pursuit(this);
     this.director = new Director(this);
+    this.tv = new NewsTV(this);
     this.endings = new Endings(this);
 
     // 손가락이 주된 입력인 기기는 처음부터 터치 조작으로 연다
@@ -219,6 +228,7 @@ class Game {
         this.audio.zone(this.player.zone);
       }
       this.pursuit.update(dt);
+      this.tv.update(dt);
       this.endings.update(dt);
       this.figs.update(dt, this.time);
       map.rig.update(dt, fx.calm);
@@ -239,7 +249,7 @@ class Game {
   draw(dt) {
     const { ui, menu, docs, dlg, hud, desk, field, input, mode } = this;
     const live = !menu.active && !docs.active;
-    ui.cursor = menu.active || !!docs.active || mode !== 'field' || (!input.locked && !!dlg.choices);
+    ui.cursor = menu.active || !!docs.active || mode === 'title' || mode === 'desk' || (!input.locked && !!dlg.choices);
     ui.begin(dt);
     ui.blocked = menu.active || !!docs.active;
     if (this.s) {
@@ -278,7 +288,7 @@ class Game {
 
   get camera() {
     if (this.mode === 'desk') return this.desk.view;
-    if (this.mode === 'field') return this.player.cam;
+    if (this.mode === 'field') return this.field.view ?? this.player.cam;
     if (this.mode === 'cut' || this.mode === 'street') return this.cutCam;
     if (this.mode === 'title') {
       // 전봇대에 매단 감시 카메라라 바람이 불 때마다 조금씩 흔들린다
@@ -298,6 +308,7 @@ class Game {
     const { R, map, scene } = this;
     const cam = this.camera;
     if (this.mode === 'desk') this.desk.drawMonitor(dt);
+    this.tv.render(dt);
     R.update(dt, this.time);
     if (cam) {
       map.rig.apply(cam.position);
@@ -335,11 +346,15 @@ async function main() {
     return;
   }
   // 캔버스에 글자를 그리기 전에 폰트가 모두 올라와 있어야 한다
-  const fonts = [['Galmuri7', f7], ['Galmuri9', f9], ['Galmuri11', f11], ['Galmuri11Bold', f11b], ['Galmuri14', f14]];
-  await Promise.all(fonts.map(async ([name, url]) => {
-    const f = new FontFace(name, `url(${url})`);
-    document.fonts.add(await f.load());
-  }));
+  const HANJA = 'U+3400-9FFF, U+F900-FAFF';
+  // 주문에 나오는 禱, 尙 은 갈무리에 없어서 따로 찍어 넣었다. 굵은 글꼴에는 한자가 없어 보통 글꼴로 채운다
+  const OWN = 'U+79B1, U+5C19';
+  const fonts = [
+    ['Galmuri7', f7], ['Galmuri9', f9], ['Galmuri11', f11], ['Galmuri11Bold', f11b], ['Galmuri14', f14],
+    ['Galmuri11Bold', f11, HANJA], ['Galmuri9', h9, OWN], ['Galmuri11', h11, OWN], ['Galmuri11Bold', h11, OWN], ['Galmuri14', h14, OWN],
+  ];
+  const faces = await Promise.all(fonts.map(([name, url, unicodeRange]) => new FontFace(name, `url(${url})`, unicodeRange ? { unicodeRange } : {}).load()));
+  for (const f of faces) document.fonts.add(f);
   const game = new Game(document.getElementById('app'));
   boot.hidden = true;
 

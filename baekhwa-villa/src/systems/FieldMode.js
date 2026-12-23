@@ -1,6 +1,16 @@
 import { FONT, INK, ALERT } from '../engine/UICanvas.js';
 import { EXAMINE } from '../data/ScenarioData.js';
 
+// 펼쳐 보는 것들: [문서, 안내]
+const PAPERS = {
+  mailbox: ['mail', '우편함을 들여다본다'],
+  board: ['board', '게시물을 읽는다'],
+  meters: ['meters', '계량기 숫자를 읽는다'],
+  photos: ['photos', '사진을 본다'],
+  flyer201: ['flyer201', '문틈의 종이를 읽는다'],
+  flyer101: ['flyer101', '문틈의 종이를 읽는다'],
+};
+
 /** 바라보는 곳의 상자까지 거리. 안 맞으면 null */
 function rayBox(o, d, b) {
   let t0 = 0;
@@ -43,6 +53,8 @@ export class FieldMode {
     this.frozen = false;
     this.tip = 0;
     this.noise = null;
+    // 잠깐 내 눈이 아닌 곳에서 비출 때 쓰는 카메라
+    this.view = null;
   }
 
   enter(o = {}) {
@@ -52,8 +64,8 @@ export class FieldMode {
     g.player.teleport(p[0], p[1], p[2], o.yaw ?? -0.6, o.pitch ?? 0);
     g.player.flash = o.flash ?? true;
     g.map.props.chair.visible = true;
-    g.map.setDoor('office', 1);
-    g.audio.play('doorOpen', { pos: [3.8, 1.2, 4.1], delay: 0.15 });
+    g.map.setDoor('office', 1, !!o.quiet);
+    if (!o.quiet) g.audio.play('doorOpen', { pos: [3.8, 1.2, 4.1], delay: 0.15 });
     this.frozen = false;
     this.tip = 9;
   }
@@ -130,7 +142,7 @@ export class FieldMode {
   }
 
   docFor(id) {
-    return id === 'mailbox' ? 'mail' : id === 'board' ? 'board' : null;
+    return PAPERS[id]?.[0] ?? null;
   }
 
   act(dt) {
@@ -162,20 +174,24 @@ export class FieldMode {
     if (a) return a.run();
     const d = this.docFor(s.id);
     if (d) {
-      g.docs.open(d).catch(() => {});
+      g.docs.open(d).then(() => {
+        const t = EXAMINE[s.id]?.(g.s);
+        if (t) g.hud.sub(t);
+      }).catch(() => {});
       return;
     }
-    g.hud.sub(EXAMINE[s.id](g.s));
-    if (s.id === 'iron' || s.id === 'shutter' || s.id === 'gate') g.audio.play('locked', { gain: 0.8 });
-    if (s.id === 'd201') g.audio.play('chant', { pos: [3.05, 4.3, 1.0], muffle: 700, n: 4, voices: 4, gain: 1.4 });
-    if (s.id === 'd404') g.audio.play('knock', { pos: [-7.7, 4.2, 2.25], n: 2, gap: 0.7, delay: 1.6, muffle: 900 });
+    const text = EXAMINE[s.id](g.s);
+    if (text) g.hud.sub(text);
+    if (['iron', 'iron3', 'gate', 'door102'].includes(s.id)) g.audio.play('locked', { gain: 0.8 });
+    if (s.id === 'd201') g.audio.play('chant', { line: 0, pos: [3.05, 4.3, 1.0], muffle: 700, voices: 3, gain: 1.4 });
+    if (s.id === 'door401') g.audio.play('knock', { pos: [-3.6, 4.2, 1.2], n: 2, gap: 0.7, delay: 1.6, muffle: 900 });
   }
 
   // ───────── 화면 ─────────
 
   draw(ui) {
     const g = this.g;
-    if (g.docs.active) return;
+    if (g.docs.active || g.hud.quiet) return;
     const { big } = ui;
     const { touch } = g.input;
     const font = big ? FONT.h3 : FONT.body;
@@ -198,7 +214,7 @@ export class FieldMode {
         ui.rect(320 + i * 14, 240 + j * 11 - (j > 0 ? 4 : 0), 1, 5, INK.yellow);
       }
       ui.osd(a?.osd ?? s.osd, 320, 262, { align: 'center' });
-      const hint = a?.hint ?? (s.id === 'mailbox' ? '우편함을 들여다본다' : s.id === 'board' ? '게시물을 읽는다' : '살펴본다');
+      const hint = a?.hint ?? PAPERS[s.id]?.[1] ?? '살펴본다';
       const how = touch ? (a?.hold ? '길게 눌러 ' : '') : a?.hold ? '[E] 누르고 있기  ' : '[E] ';
       ui.osd(how + hint, 320, 291, { font, color: INK.red, align: 'center', back: true });
       if (a?.hold && a.prog > 0) {

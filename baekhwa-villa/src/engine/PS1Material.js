@@ -223,6 +223,72 @@ export function screenMaterial(tex) {
   return m;
 }
 
+/**
+ * 엔딩의 안테나 TV 화면. map 은 뉴스 화면, over 는 자막 띠, 나머지 값으로 전파 상태를 흉내 낸다.
+ * uOn 0 = 꺼짐, 0~1 = 가로줄에서 번쩍 펴지는 중. uStatic 은 전파 잡음, uRoll 은 화면이 위아래로 도는 정도
+ */
+export function tvMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: shared.uTime,
+      uSnap: shared.uSnap,
+      map: { value: white() },
+      over: { value: white() },
+      uOn: { value: 0 },
+      uStatic: { value: 1 },
+      uRoll: { value: 0 },
+      uTint: { value: 0.5 },
+    },
+    vertexColors: true,
+    vertexShader: /* glsl */ `
+      uniform vec2 uSnap;
+      varying vec2 vUvP;
+      void main() {
+        vUvP = uv;
+        vec4 cp = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        cp.xy = floor(cp.xy / cp.w * uSnap + 0.5) / uSnap * cp.w;
+        gl_Position = cp;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D map, over;
+      uniform float uTime, uOn, uStatic, uRoll, uTint;
+      varying vec2 vUvP;
+      float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      vec3 pick(vec2 uv) {
+        vec4 o = texture2D(over, uv);
+        return mix(texture2D(map, uv).rgb, o.rgb, o.a);
+      }
+      void main() {
+        // 브라운관 유리의 배
+        vec2 c = vUvP * 2.0 - 1.0;
+        vec2 p = c * (1.0 + 0.07 * (c.yx * c.yx));
+        float edge = smoothstep(1.03, 0.97, max(abs(p.x), abs(p.y)));
+        // 켜질 때는 가운데 가로줄이 먼저 벌어진다
+        float wx = smoothstep(0.0, 0.35, uOn);
+        float wy = mix(0.012, 1.0, smoothstep(0.35, 1.0, uOn));
+        vec2 q = vec2(p.x / max(wx, 0.001), p.y / wy);
+        float inside = step(abs(q.x), 1.0) * step(abs(q.y), 1.0) * step(0.001, uOn);
+        vec2 uv = q * 0.5 + 0.5;
+        float line = floor(uv.y * 120.0);
+        float jit = (h(vec2(line, floor(uTime * 15.0))) - 0.5) * (uStatic * uStatic * 0.16 + 0.0012);
+        jit += smoothstep(0.06, 0.0, abs(fract(uv.y - uTime * 0.21) - 0.5)) * uStatic * 0.06;
+        uv = vec2(uv.x + jit, fract(uv.y + uRoll));
+        float s = 0.0035 + uStatic * 0.022;
+        vec3 col = vec3(pick(uv + vec2(s, 0.0)).r, pick(uv).g, pick(uv - vec2(s, 0.0)).b);
+        col = mix(vec3(dot(col, vec3(0.3, 0.59, 0.11))), col, 0.72);
+        // 전파가 겹쳐 생기는 흐린 두 번째 상
+        col += pick(uv + vec2(0.045, 0.0)) * (0.05 + uStatic * 0.1);
+        float n = h(floor(uv * vec2(160.0, 120.0)) + floor(uTime * 24.0));
+        col = mix(col, vec3(n * n * 1.1), clamp(uStatic, 0.0, 1.0));
+        col = mix(col, col * vec3(0.78, 0.92, 1.22) + vec3(0.02, 0.035, 0.07), uTint);
+        col *= 0.8 + 0.2 * step(0.5, fract(uv.y * 60.0));
+        col += (1.0 - smoothstep(0.35, 1.0, uOn)) * vec3(0.9, 1.0, 1.15) * uOn * 1.6;
+        vec3 off = vec3(0.018, 0.022, 0.022) + 0.03 * smoothstep(0.5, 0.0, length(c - vec2(-0.5, 0.55)));
+        gl_FragColor = vec4(mix(off, col, inside) * edge, 1.0);
+      }`,
+  });
+}
+
 /** 방 단위로 광원을 관리한다. 매 프레임 카메라에 가까운 여덟 개만 쉐이더로 보낸다. */
 export class LightRig {
   constructor() {

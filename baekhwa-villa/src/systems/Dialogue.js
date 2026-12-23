@@ -1,12 +1,15 @@
 import { FONT, INK } from '../engine/UICanvas.js';
-import { WHO } from '../data/ScenarioData.js';
+import { WHO, voiceOf } from '../data/ScenarioData.js';
 
 const LINES = {
   phone: { head: '전화', noise: 0.16, phone: true },
   door: { head: '인터폰  현관', noise: 0.24, phone: true },
   101: { head: '인터폰  101호', noise: 0.2, phone: true },
   202: { head: '인터폰  202호', noise: 0.36, phone: true },
-  404: { head: '인터폰  404호', noise: 0.7, phone: true },
+  301: { head: '인터폰  301호', noise: 0.28, phone: true },
+  401: { head: '인터폰  401호', noise: 0.7, phone: true },
+  '000': { head: '내선  000', noise: 0.6, phone: true },
+  knock: { head: '경비실 문', noise: 0, phone: false },
   face: { head: '', noise: 0, phone: false },
 };
 
@@ -37,6 +40,7 @@ export class Dialogue {
     this.age = 0;
     this.memo = null;
     this.mute = 0;
+    this.auto = null;
     this.g.audio.loop('line', 0);
   }
 
@@ -69,7 +73,16 @@ export class Dialogue {
     this.age = 0;
     this.done = false;
     this.choices = null;
+    this.auto = null;
     return this.g.flow.until(() => this.done);
+  }
+
+  /** 누르지 않아도 sec 초 뒤에 지나가는 말. 전화에 섞여 든 소리에 쓴다 */
+  pass(who, text, sec) {
+    const r = this.say(who, text);
+    this.n = text.length;
+    this.auto = sec;
+    return r;
   }
 
   /** list 는 함수다. 통화 중에 새 단서를 찾으면 선택지가 그 자리에서 늘어난다 */
@@ -113,6 +126,14 @@ export class Dialogue {
       this.mute -= dt;
       return;
     }
+    if (this.auto != null) {
+      this.auto -= dt;
+      if (this.auto <= 0) {
+        this.auto = null;
+        this.done = true;
+      }
+      return;
+    }
     if (this.typing) {
       this.hold -= dt;
       while (this.hold <= 0 && this.typing) {
@@ -120,7 +141,7 @@ export class Dialogue {
         this.hold += 0.03 + (PAUSE[ch] ?? 0);
         if (ch.trim()) {
           g.audio.play('type', { bus: g.audio.ui, gain: 0.55 });
-          const v = WHO[this.who]?.voice;
+          const v = voiceOf(this.who, g.s);
           if (v && this.n % 2 === 0) g.audio.talk(v, { phone: !!this.line?.phone });
         }
       }
@@ -191,13 +212,15 @@ export class Dialogue {
     const top = y + (tight ? 11 : 17) + (big ? 5 : 0);
     const lh = big ? (tight ? 28 : 36) : tight ? 21 : 25;
     let used = 0;
+    const color = this.who === 'sys' ? '#c9c6b8' : this.who === 'chant' ? '#ff9a86' : INK.white;
+    const jolt = this.auto != null && Math.random() < 0.35 ? Math.round((Math.random() - 0.5) * 14) : 0;
     for (let i = 0; i < lines.length; i++) {
       const s = lines[i].slice(0, Math.max(0, left - used));
-      if (s) ui.text(s, x + (big ? 18 : 22), top + i * lh, { font, color: this.who === 'sys' ? '#c9c6b8' : INK.white });
+      if (s) ui.text(s, x + (big ? 18 : 22) + jolt, top + i * lh, { font, color });
       used += lines[i].length + 1;
     }
     if (!this.choices) {
-      if (!this.typing && ui.blink(1.8)) ui.text('▼', x + w - 26, y + h - 20, { font: FONT.body, color: INK.yellow });
+      if (!this.typing && this.auto == null && ui.blink(1.8)) ui.text('▼', x + w - 26, y + h - 20, { font: FONT.body, color: INK.yellow });
       return;
     }
     // 세로로 든 휴대폰에서는 선택지가 화면 아래 단추로 나온다

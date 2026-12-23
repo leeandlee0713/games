@@ -1,168 +1,77 @@
-import { INTRO } from '../data/ScenarioData.js';
+import { INTRO, CHANT } from '../data/ScenarioData.js';
+import { shared } from '../engine/PS1Material.js';
 import { Presence, GazeTrap } from './MaintenanceMinigame.js';
 import { Patrol } from './Pursuit.js';
+import { finale } from './FinalNight.js';
 
-const at = (h, m) => (h < 12 ? h + 24 : h) * 60 + m;
+/** 밤 시각을 분으로. 자정을 넘기면 이어서 센다 */
+export const at = (h, m) => (h < 12 ? h + 24 : h) * 60 + m;
 const D201 = [3.05, 4.3, 1.0];
+const IRON3 = [6.95, 4.3, 0.7];
 
-// ═════════ 첫째 날 ═════════
+// ═════════ 여러 밤에 걸쳐 쓰는 것들 ═════════
 
-async function welcome(d) {
+/** 이어서 시작할 때, 지난 일이 남긴 물건을 제자리에 놓는다 */
+export function dress(d) {
   const { g, s } = d;
-  const { desk, docs } = g;
-  g.audio.zone('paper');
-  await d.black(INTRO, { skip: true });
-  await d.dayCard();
-  desk.enter();
-  await d.reveal(1.6);
-  await d.wait(1.2);
-  g.hud.hint = '울리는 전화기를 누르면 받는다';
-  d.bg(async () => {
-    await d.until(() => g.dlg.active);
-    g.hud.hint = '{마우스를 누르거나 Space 로|화면을 눌러} 대사를 넘긴다';
-    await d.until(() => g.dlg.choices || !g.dlg.active);
-    g.hud.hint = null;
-  });
-  await d.call('welcome', 'phone').finally(() => {
-    g.hud.hint = null;
-  });
-  await d.wait(0.5);
-  d.goal('책상 위 관리수칙집을 펼쳐 본다{ (Q)|}');
-  desk.guide = 'rulebook';
-  await d.until(() => s.f.rulesRead && !docs.active);
-  d.goal('입주자 명부를 펼쳐 본다{ (R)|}');
-  desk.guide = 'register';
-  await d.until(() => s.f.registerRead && !docs.active);
-  desk.guide = null;
-  d.goal(null);
-}
-
-async function parcel(d) {
-  await d.clockTo(at(22, 26), 5);
-  const f = d.visitor('courier');
-  await d.call('parcel1', 'intercom', '현관');
-  await (d.s.f.parcel1 ? d.deliver(f) : d.leave(f));
-}
-
-async function noise(d) {
-  const { audio } = d.g;
-  await d.clockTo(at(22, 47), 6);
-  // 무언가가 2층 바닥을 끌려간다
-  audio.play('drag', { pos: [3.5, 3, 2.4], muffle: 420, gain: 1.6, dur: 2.6 });
-  d.g.fx.glitch = 0.2;
-  await d.wait(2.9);
-  await d.call('noise101', 'intercom', '101');
-}
-
-async function brother(d) {
-  const { g, s } = d;
-  const { audio, hud } = g;
-  await d.clockTo(at(23, 12), 6);
-  const f = d.visitor('oh');
-  await d.call('oh1', 'intercom', '현관');
-  if (!s.f.ohIn) {
-    // 돌아서기 전에 위층 창문을 한참 올려다본다
-    f.lookTarget = { x: 0, y: 5.4, z: 1.5 };
-    await d.wait(2.4);
-    return d.leave(f);
+  const { map } = g;
+  const F = s.f;
+  if (s.day === 1) map.props.parcel.visible = !!F.parcel1 && s.seg >= 3 && s.seg <= 4;
+  if (s.day === 2 && F.salt && s.seg === 3) d.showSalt();
+  if (s.day === 4) map.props.parcel.visible = !!F.robe && s.seg >= 2;
+  if (s.day === 5) {
+    map.brick401(true);
+    map.props.lock202.visible = !F.yunTaken;
   }
-  f.lookTarget = null;
-  d.gate(0.9);
-  await d.wait(0.4);
-  await d.walk(f, [[-0.5, 0, 2.0], [1.4, 0, 2.05]], 1.5);
-  f.lookTarget = { x: 2, y: 1.3, z: 5.6 };
-  await d.wait(1.1);
-  f.lookTarget = null;
-  d.gate(0);
-  await d.walk(f, [[4.6, 0, 1.8], [6.9, 0, 0.75]], 1.5);
-  f.hide();
-  for (let i = 0; i < 9; i++) {
-    audio.step('concrete', { pos: [7.4 + i * 0.3, 0.6 + i * 0.25, 0.8], muffle: 900, gain: 1 - i * 0.06 });
-    await d.wait(0.42);
-  }
-  audio.play('shutter', { pos: [6.9, 4, 0.7], muffle: 700, gain: 1.4 });
-  await d.wait(2.2);
-  audio.play('creak', { pos: D201, muffle: 600, dur: 1.2, f: 120, gain: 2 });
-  await d.wait(1.6);
-  audio.play('thud', { pos: D201, muffle: 500, gain: 2 });
-  audio.play('doorClose', { pos: D201, muffle: 600, gain: 2, delay: 0.5 });
-  hud.sub('위층에서 셔터 흔드는 소리가 났다. 그다음에 문 하나가 열렸다 닫혔다.');
-  await d.wait(4.5);
 }
 
-async function room404(d) {
+/** 밖에 나와 있는 장면에서 이어서 시작하면, 있던 자리에 세운다 */
+async function afoot(d, pos, yaw) {
   const { g } = d;
-  await d.clockTo(at(23, 30), 6);
-  await d.ring('intercom', '404');
-  await d.talk('call404');
-  await d.wait(3.2);
-  g.map.lamp('404', false);
-  g.audio.play('tick', { gain: 1.2 });
+  if (g.mode === 'field') return;
+  g.hud.cover = 1;
+  g.field.enter({ pos, yaw, quiet: true });
+  await d.wait(0.3);
+  await d.reveal(0.8);
 }
 
-async function firstValve(d) {
-  const { g, s } = d;
-  const { audio, hud, map, field, player, docs } = g;
-  await d.clockTo(at(23, 48), 6);
+/** 비어 있는 3층에서 누가 뛴다. 복도 끝에서 끝까지 */
+export function runAbove(d, o = {}) {
+  const { g } = d;
+  const { audio, map, player } = g;
+  const [a, b] = o.back ? [-6.4, 5.8] : [5.8, -6.4];
+  const sec = audio.runAbove([a, 5.9, 2.2], [b, 5.9, 2.2], { n: 15, gap: 0.165, gain: 1.25, ...o });
+  map.rig.blink('f2a', 2, 0.32);
+  map.rig.blink('f2b', 3, 0.26);
+  player.shake = Math.max(player.shake, o.shake ?? 0.34);
+  return sec;
+}
+
+/** 지하 경보가 울리고, 내려가 밸브를 잠글 때까지 */
+async function pressure(d, late, o = {}) {
+  const { g } = d;
+  const { audio, hud, map, player } = g;
   hud.alarm = '지하 보일러실 수압 경고';
   map.lamp('alarm', true);
   audio.startRing('alarm', 1.15, { gain: 0.6 });
   g.fx.glitch = 0.3;
   d.goal('손전등을 챙겨 지하로 내려간다');
-  await d.goOut({ late: 'late1' });
+  await d.goOut({ late });
   audio.startRing('alarm', 1.7, { pos: [4.4, -1.4, 5.4], muffle: 1300, gain: 1.1 });
   hud.alarm = null;
   d.goal('계단을 내려가 보일러실 밸브를 잠근다');
   d.bg(async () => {
     await d.until(() => player.zone === 'b1');
-    hud.sub('경보가 울린다. 빨간 배관을 따라가면 밸브가 있다.');
+    map.props.parcel.visible = false;
+    o.below?.();
   });
-  await d.valve({ zone: [0.38, 0.54], need: 2.2, wobble: 0.018 });
+  await d.valve(o.valve);
   audio.stopRing('alarm');
   map.lamp('alarm', false);
   d.rule(3, true);
-  s.clock = at(0, 6);
-
-  // 배관 위에 끼워 둔 종이가 떨어진다
-  await d.wait(0.7);
-  audio.play('paper', { pos: [4.35, -2.4, 5.5], gain: 1.4 });
-  map.props.memo.visible = true;
-  map.spots.memo.on = true;
-  hud.sub('배관이 덜컹 떨리더니 틈에서 종이 한 장이 떨어졌다.');
-  d.goal('바닥에 떨어진 종이를 줍는다');
-  await d.action('memo', { hint: '종이를 줍는다' });
-  map.props.memo.visible = false;
-  map.spots.memo.on = false;
-  s.f.memo = true;
-  d.truth(1);
-  await docs.open('memo');
-
-  await d.wait(0.9);
-  audio.play('knock', { pos: [-3.5, -2, 5.75], n: 3, gap: 0.42, iron: true, gain: 1.5 });
-  hud.sub('서쪽 철문 안에서 누가 세 번 두드렸다.');
-  field.on('iron', {
-    hint: '철문을 두드린다',
-    run: () => d.bg(async () => {
-      field.off('iron');
-      audio.play('knock', { n: 2, gap: 0.4, iron: true });
-      await d.wait(2.4);
-      audio.play('knock', { pos: [-3.7, -2, 5.75], n: 4, gap: 0.5, iron: true, gain: 1.6 });
-      hud.sub('네 번. 이쪽은 두 번 두드렸는데, 네 번이 돌아왔다.');
-      d.truth(1);
-    }),
-  });
-
-  // 내려가 있는 사이 로비로 무언가가 지나갔다
-  map.props.drag.visible = true;
-  d.bg(async () => {
-    await d.until(() => player.zone === 'lobby');
-    audio.play('doorClose', { pos: [0, 1, 2], gain: 0.9 });
-    await d.wait(1.1);
-    hud.sub('바닥이 젖어 있다. 2층 계단에서 현관까지, 무거운 것을 끌고 간 자국이다.');
-  });
-  await d.comeBack();
 }
 
+/** 하루치 근무일지를 적어 결재를 받는다 */
 async function settle(d) {
   const { g, s } = d;
   const { hud, desk } = g;
@@ -170,6 +79,7 @@ async function settle(d) {
   await d.until(() => !hud.slips.length, 6);
   s.clock = at(6, 0);
   await d.cover(0.8);
+  g.figs.hideAll();
   hud.reset();
   hud.cover = 1;
   const signed = desk.settle();
@@ -177,8 +87,6 @@ async function settle(d) {
   await signed;
   await d.cover(0.5);
 }
-
-// ═════════ 둘째 날 ═════════
 
 /** 팩스가 들어오고, 집어 들면 새 수칙이 수칙집에 끼워진다 */
 async function fax(d) {
@@ -211,76 +119,6 @@ async function fax(d) {
   hud.hint = null;
 }
 
-async function secondNight(d) {
-  await fax(d);
-  await d.wait(1);
-  await d.call('owner2', 'phone');
-}
-
-async function wrongName(d) {
-  const { g, s } = d;
-  await d.clockTo(at(22, 31), 5);
-  const f = d.visitor('courier');
-  await d.call('salt201', 'intercom', '현관');
-  d.bg(() => (s.f.salt ? d.deliver(f, 'salt') : d.leave(f)));
-  await d.wait(1.6);
-  if (s.f.photo) {
-    g.hud.sub('등기 봉투 안에 사진이 한 장 들어 있다.');
-    await d.wait(1.6);
-    await g.docs.open('photo');
-  }
-  await d.until(() => !g.fig('courier').visible);
-}
-
-async function crowd(d) {
-  const { g } = d;
-  const { desk, hud, audio, map, fx } = g;
-  await d.clockTo(at(23, 8), 6);
-  const spots = [[2.25, 2.15], [2.75, 2.65], [3.05, 2.05], [3.45, 2.7], [3.9, 2.2]];
-  const list = spots.map(([x, z]) => {
-    const f = g.fig('cult', true);
-    f.show(x, 3, z, 0).faceTo(3.05, 1.2);
-    f.steps = false;
-    return f;
-  });
-  map.setDoor('d201', 0.95, true);
-  map.rig.get('room201').on = true;
-  desk.pin = desk.motion = 1;
-  audio.play('motion');
-  hud.hint = '감시 화면에 움직임이 잡혔다{ (C)|}';
-  audio.loop('mumble', 0.2, { pos: D201, muffle: 500 });
-  await d.watch(1, 0.5);
-  hud.hint = null;
-  audio.loop('mumble', 0.7, { muffle: 900, wet: 0.3 });
-  // 문 쪽으로 다 같이 고개를 숙였다 든다
-  for (const f of list) f.headPitch = 0.5;
-  await d.watch(1, 2.2);
-  for (const f of list) f.headPitch = 0;
-  await d.watch(1, 1.3);
-  audio.loop('mumble', 0, { fade: 0.02 });
-  const eye = map.cctv[1].cam.position;
-  for (const f of list) {
-    f.lookTarget = eye;
-    f.headSpeed = 14;
-    f.faceTo(eye.x, eye.z);
-  }
-  audio.play('stinger', { gain: 0.45 });
-  await d.wait(1.7);
-  fx.static = 1.4;
-  fx.glitch = 1;
-  audio.play('static', { dur: 0.7, gain: 0.8 });
-  for (const f of list) {
-    f.hide();
-    f.headSpeed = 5;
-  }
-  map.setDoor('d201', 0, true);
-  map.rig.get('room201').on = false;
-  desk.motion = null;
-  await d.wait(1.8);
-  desk.pin = null;
-  await d.call('owner2b', 'phone');
-}
-
 /** 202호 문이 손가락 두 개만큼 열려 있고, 그 안에 누가 서 있다 */
 function ajar(d) {
   const { g } = d;
@@ -291,6 +129,13 @@ function ajar(d) {
   f.show(0.196, 3, 3.4, 0).faceTo(0.76, 2.5);
   f.lookTarget = g.player.eye;
   return f;
+}
+
+function shut202(d) {
+  const { g } = d;
+  g.map.setDoor('d202', 0);
+  g.map.rig.get('room202').on = false;
+  g.fig('yun').hide();
 }
 
 /** 문틈으로 몸을 기울여 안쪽을 본다. 돌려주는 함수를 부르면 물러선다 */
@@ -318,113 +163,12 @@ async function lean(d, sec = 0.7) {
   };
 }
 
-function shut202(d) {
+/** 배회하는 사람이 지나갈 때까지 숨을 죽인다. 들키면 거기서 끝이다 */
+async function hush(d, o) {
   const { g } = d;
-  g.map.setDoor('d202', 0);
-  g.map.rig.get('room202').on = false;
-  g.fig('yun').hide();
-}
-
-async function saltBowl(d) {
-  const { g, s } = d;
-  const { audio, hud, map, desk, field, player } = g;
-  await d.clockTo(at(23, 26), 5);
-  desk.pin = 1;
-  desk.motion = 1;
-  map.lamp('alarm', true);
-  hud.alarm = '2층 복도등 점멸';
-  for (const k of ['f2a', 'f2b']) map.rig.blink(k, 3, 0.75);
-  for (let i = 0; i < 3; i++) {
-    audio.play('flicker', { pos: [4.5, 5, 2.2], muffle: 900, gain: 1.5 });
-    g.fx.glitch = 0.18;
-    await d.wait(0.75);
-  }
-  desk.motion = null;
-  hud.sub('복도등이 세 번 깜빡였다.');
-  d.goal('수칙 4조대로 202호 앞 소금 그릇을 확인한다');
-  await d.goOut();
-  hud.alarm = null;
-  map.lamp('alarm', false);
-  audio.loop('mumble', 0.85, { pos: D201, muffle: 850, ref: 1.1, roll: 1.5 });
-  ajar(d);
-  field.gaze = new GazeTrap(g, map.gap202, {
-    angle: 10,
-    time: 0.75,
-    range: 2.6,
-    onSeen: () => d.bg(async () => {
-      g.fx.glitch = 0.8;
-      audio.play('stinger', { gain: 0.5 });
-      const back = await lean(d, 0.35);
-      await d.talk('gap1');
-      back();
-      shut202(d);
-      audio.play('doorClose', { pos: [0, 4.2, 3.1], gain: 0.7 });
-    }),
-  });
-  d.bg(async () => {
-    await d.until(() => player.zone === 'f2' && player.pos.x < 2);
-    hud.sub('202호 문이 손가락 두 개만큼 열려 있다.');
-  });
-  await d.action('salt', { hint: '검게 젖은 소금을 갈아 담는다', hold: 1.9, tick: () => {} });
-  map.saltMat.uniforms.map.value = g.T.salt;
-  audio.play('drag', { dur: 0.5, gain: 0.5 });
-  field.gaze = null;
-  if (!s.f.gap) d.rule(4, true);
-  d.goal(null);
-  await d.wait(0.9);
-  if (!s.f.gap) shut202(d);
-
-  // 막다른 쪽 등이 켜질 때마다 404호 앞의 것이 가까워진다
-  const f = g.fig('cult', true);
-  const lamp = map.rig.get('f2c');
-  lamp.mode = 'steady';
-  lamp.gain = 0.95;
-  audio.loop('mumble', 0, { fade: 0.05 });
-  for (const x of [-6.6, -5.2, -3.9]) {
-    lamp.on = true;
-    f.show(x, 3, 2.25, Math.PI / 2);
-    f.lookTarget = player.eye;
-    audio.play('flicker', { pos: [-4.6, 5.2, 2.2], gain: 1.6 });
-    await d.wait(0.42);
-    lamp.on = false;
-    f.hide();
-    await d.wait(0.7);
-  }
-  audio.play('breath', { pos: [-2.4, 4.4, 2.2], gain: 1.8 });
-  await d.comeBack('경비실로 돌아간다');
-  audio.loop('mumble', 0);
-}
-
-async function plea(d) {
-  const { g, s } = d;
-  const { audio, hud, map, desk, field, player } = g;
-  await d.clockTo(at(0, 24), 6);
-  await d.call('help202', 'intercom', '202');
-  if (s.f.yunTaken) return procession(d);
-
-  d.goal('202호 문 앞으로 올라간다');
-  await d.goOut();
-  audio.loop('mumble', 0.8, { pos: D201, muffle: 850, ref: 1.1, roll: 1.5 });
-  // 201호 앞을 뛰어서 지나가면 독경이 멎는다
-  d.bg(async () => {
-    await d.until(() => player.zone === 'f2' && player.running && Math.abs(player.pos.x - 3.05) < 2);
-    audio.loop('mumble', 0, { fade: 0.05 });
-    d.sus(8);
-    hud.sub('201호의 독경이 뚝 멎었다. 발소리를 들었다.');
-    await d.wait(4);
-    if (!field.watch) audio.loop('mumble', 0.8, { pos: D201, muffle: 850, ref: 1.1, roll: 1.5 });
-  });
-  await d.action('d202', { hint: '문틈에 대고 말을 건다' });
-  ajar(d);
-  audio.play('creak', { pos: [0, 4.2, 3.1], dur: 0.5, f: 210, gain: 0.8 });
-  const back = await lean(d);
-  await d.talk('gap2');
-  back();
-  shut202(d);
-  audio.loop('mumble', 0, { fade: 0.3 });
-  d.goal('손전등을 끄고 움직이지 않는다{ (F)|}');
   let r = null;
-  field.watch = new Patrol(g, {
+  g.field.watch = new Patrol(g, {
+    ...o,
     onCaught: (p) => {
       r = p;
     },
@@ -433,173 +177,604 @@ async function plea(d) {
     },
   });
   await d.until(() => r);
-  field.watch = null;
-  if (r !== 'ok') {
-    s.f.caught = true;
-    await d.grabbed(r.fig);
-    g.hud.cover = 1;
-    g.fx.glitch = 0;
-    r.fig.hide();
-    map.setDoor('d201', 0, true);
-    map.rig.get('room201').on = false;
-    field.leave();
-    d.goal(null);
-    g.audio.zone('paper');
-    await d.wait(0.8);
-    await d.black(['정신을 차려 보니 경비실 의자였다.', '소매에 굵은소금이 묻어 있다.']);
-    player.fov = 62;
-    desk.enter();
-    await d.reveal(1);
-    d.sus(25);
-    return d.call('owner2d', 'phone');
-  }
-  ajar(d);
-  const off = await lean(d);
-  await d.talk('gap2b');
-  off();
-  shut202(d);
-  await d.comeBack('경비실로 돌아간다');
-  await d.wait(1.2);
-  await d.call('owner2c', 'phone');
+  g.field.watch = null;
+  if (r === 'ok') return;
+  await d.grabbed(r.fig);
+  g.field.leave();
+  g.desk.reset();
+  d.end('C', 'caught');
+  await d.until(() => false);
 }
 
-/** 신고한 대가. 흰 옷 둘이 꾸러미를 메고 창 앞을 지나간다 */
-async function procession(d) {
+/** 3층 철문에 귀를 대면 7조를 어기게 된다 */
+function temptIron3(d) {
   const { g } = d;
-  const { audio, hud, map } = g;
-  await d.wait(2.2);
-  audio.play('chain', { pos: [0, 4.2, 3], muffle: 500, n: 4, gain: 1.8 });
-  await d.wait(1.4);
-  audio.play('thud', { pos: [0, 3.2, 2.2], muffle: 420, gain: 2 });
-  await d.wait(1.6);
-  audio.play('drag', { pos: [3, 3, 2.2], muffle: 420, dur: 2.4, gain: 1.7 });
-  map.props.lock202.visible = false;
-  await d.wait(3);
-  g.desk.closeCCTV();
-  const lead = g.fig('cult', true);
-  lead.show(6.7, 0, 0.8, 0);
-  const tail = g.fig('cult', true);
-  tail.show(8.0, 0.5, 0.8, 0);
-  const bundle = map.props.bundle;
-  lead.steps = tail.steps = true;
-  bundle.visible = true;
-  // 책상 스탠드 빛이 창을 넘어가 지나가는 것들에게 닿는다
+  g.field.on('iron3', {
+    hint: '철문에 귀를 댄다',
+    run: () => d.bg(async () => {
+      g.field.off('iron3');
+      d.rule(7, false, '3층 계단 철문에 접근함', 8);
+      d.truth(1);
+      g.audio.play('chant', { line: 0, n: 9, rate: 1.15, pos: IRON3, muffle: 900, voices: 2, gain: 1.5 });
+      await d.wait(1.6);
+      runAbove(d, { back: true, gap: 0.12, n: 18, shake: 0.6 });
+      await d.wait(1.4);
+      g.hud.sub('문 바로 너머를 누가 전속력으로 지나갔다. 발이 바닥에 닿는 소리만 난다. 숨소리가 없다.', 4);
+    }),
+  });
+}
+
+// ═════════ 첫째 날 ═════════
+
+async function welcome(d) {
+  const { g, s } = d;
+  const { desk, docs, hud } = g;
+  g.audio.zone('paper');
+  await d.black(INTRO, { skip: true });
+  await d.dayCard();
+  desk.enter();
+  await d.reveal(1.6);
+  await d.wait(1.2);
+  hud.hint = '울리는 전화기를 누르면 받는다';
+  d.bg(async () => {
+    await d.until(() => g.dlg.active);
+    hud.hint = '{마우스를 누르거나 Space 로|화면을 눌러} 대사를 넘긴다';
+    await d.until(() => g.dlg.choices || !g.dlg.active);
+    hud.hint = null;
+  });
+  await d.call('welcome', 'phone').finally(() => {
+    hud.hint = null;
+  });
+  await d.wait(0.5);
+  d.goal('책상 위 관리수칙집을 펼쳐 본다{ (Q)|}');
+  desk.guide = 'rulebook';
+  await d.until(() => s.f.rulesRead && !docs.active);
+  d.goal('전임자가 쓰던 민원 일지를 펼쳐 본다{ (L)|}');
+  desk.guide = 'log';
+  await d.until(() => s.f.logRead && !docs.active);
+  desk.guide = null;
+  d.goal(null);
+  await d.wait(0.8);
+  await greet(d);
+}
+
+/** 건물주가 계단을 내려와 창 너머로 인사하고 올라간다 */
+async function greet(d) {
+  const { g } = d;
+  const { map, hud } = g;
+  const f = g.fig('owner');
   const sill = map.rig.get('sill');
   sill.on = true;
-  sill.gain = 1.5;
-  const carry = () => {
-    const a = lead.pos;
-    const b = tail.pos;
-    bundle.position.set((a.x + b.x) / 2, (a.y + b.y) / 2 + 1.12, (a.z + b.z) / 2);
-    bundle.rotation.set(0, Math.atan2(-(a.z - b.z), a.x - b.x), Math.atan2(a.y - b.y, 9) + (d.twitch ?? 0));
-  };
-  d.tick = carry;
-  carry();
-  d.bg(() => d.walk(tail, [[6.2, 0, 1.6], [3.25, 0, 2.55]], 0.95));
-  await d.walk(lead, [[4.6, 0, 2.55], [1.55, 0, 2.55]], 0.95);
-  await d.wait(0.9);
-  // 창 너머로 고개를 숙인다. 고맙다는 뜻이다
-  for (const f of [lead, tail]) {
-    f.faceTo(2, 5.6);
-    f.lookTarget = null;
-  }
-  await d.wait(1.1);
-  for (const f of [lead, tail]) f.headPitch = 0.75;
-  hud.sub('두 사람이 창 앞에 멈춰 고개를 숙였다. 고맙다는 인사다.');
-  await d.wait(2.6);
-  d.tick = (dt) => {
-    d.twitch = Math.sin(g.time * 31) * 0.05;
-    carry(dt);
-  };
-  audio.play('breath', { pos: [2.4, 1.2, 2.6], muffle: 700, gain: 1.6 });
+  f.steps = true;
+  f.stepGain = 0.4;
+  f.show(6.9, 0, 0.9, 0);
+  await d.walk(f, [[5.2, 0, 1.9], [2.7, 0, 2.5], [1.95, 0, 3.42]], 1.25);
+  f.faceTo(2.02, 5.6);
+  f.lookTarget = { x: 2.02, y: 1.34, z: 5.6 };
   await d.wait(0.5);
-  d.twitch = 0;
-  d.tick = carry;
-  hud.sub('꾸러미가 한 번 움직였다.');
-  for (const f of [lead, tail]) f.headPitch = 0;
-  await d.wait(1.4);
-  d.bg(() => d.walk(lead, [[0.9, 0, 3.1], [2.4, 0, 3.5], [6.9, 0, 2.3]], 1.05));
-  await d.walk(tail, [[1.8, 0, 2.7], [1.7, 0, 3.3], [6.2, 0, 2.5]], 1.02);
-  lead.hide();
-  tail.hide();
-  bundle.visible = false;
+  hud.sub('어머, 여기 계시네. 잘 부탁해요, 관리원 양반.', 1.8, 'owner');
+  await d.wait(4);
+  hud.sub('추우면 난로 켜세요. 저는 올라가 볼게요.', 1.5, 'owner');
+  await d.wait(3.2);
+  f.lookTarget = null;
+  await d.walk(f, [[3.4, 0, 2.5], [6.2, 0, 1.3], [7.4, 0.2, 0.75]], 1.25);
+  f.hide();
   sill.on = false;
-  sill.gain = 1.1;
-  d.tick = null;
-  audio.play('ironOpen', { pos: [2, -2, 5], muffle: 380, gain: 2 });
+}
+
+async function trash(d) {
+  const { g } = d;
+  const { map, audio, hud, player } = g;
+  await d.clockTo(at(22, 14), 5);
+  if ((await d.call('trash101', 'intercom', '101')) !== 'go') return;
+  const f = g.fig('granny');
+  f.show(5.05, 0, 0.62, 0).faceTo(0.7, 3.6);
+  d.goal('현관 앞 분리수거함을 확인한다');
+  await d.goOut();
+  f.lookTarget = player.eye;
+  d.bg(async () => {
+    await d.until(() => player.zone === 'lobby');
+    await d.wait(1);
+    hud.sub('저기여, 저기. 저 흰 봉다리. 아주 지독혀.', 2, 'granny');
+  });
+  await d.action('bins', { hint: '흰 봉투를 풀어 본다' });
+  audio.play('paper', { pos: [0.7, 0.7, 3.5], gain: 1.3 });
+  hud.sub('음식물이 아니다. 젖은 쑥 찌꺼기와 굵은소금이 들어 있다.', 3.4);
+  d.truth(1);
+  await d.wait(0.6);
+  await d.action('bins', { hint: '봉투를 치운다', hold: 1.2 });
+  map.bags(0);
+  audio.play('drag', { pos: [0.7, 0.4, 3.5], dur: 0.6, gain: 0.7 });
+  d.log('101호', '박순덕', '현관 앞 분리수거함에 음식물 쓰레기가 무단 투기되어 악취가 난다고 불편 호소.', '현장 확인. 봉투 수거 완료. (내용물: 젖은 쑥, 굵은소금)');
+  await d.wait(1);
+  hud.sub('아이고, 시원하네. 들어가 봐, 총각.', 2, 'granny');
+  await d.comeBack();
+  f.hide();
+}
+
+async function parcel(d) {
+  const { g, s } = d;
+  await d.clockTo(at(22, 27), 4);
+  const f = d.visitor('courier');
+  g.desk.guide = 'register';
+  d.goal('송장과 입주자 명부를 대조한다{ (R)|}');
+  await d.call('parcel1', 'intercom', '현관');
+  g.desk.guide = null;
+  d.goal(null);
+  await (s.f.parcel1 ? d.deliver(f) : d.leave(f));
+  await d.clockTo(at(22, 41), 4);
+  await d.call('yun1', 'intercom', '202');
+  if (!s.f.parcel1) return;
+  await d.clockTo(at(22, 46), 3);
+  await d.call('owner1', 'phone');
+}
+
+async function brother(d) {
+  const { g, s } = d;
+  const { audio, map } = g;
+  await d.clockTo(at(22, 55), 4);
+  const f = d.visitor('oh');
+  const sill = map.rig.get('sill');
+  // 들여보내면 3층까지 올라갔다가 되돌아온다
+  d.scene = async () => {
+    g.dlg.full = '';
+    f.lookTarget = null;
+    d.gate(0.9);
+    await d.wait(0.4);
+    await d.walk(f, [[-0.5, 0, 2.0], [1.4, 0, 2.05]], 1.7);
+    d.gate(0);
+    await d.walk(f, [[4.6, 0, 1.8], [6.9, 0, 0.75]], 1.7);
+    f.hide();
+    for (let i = 0; i < 9; i++) {
+      audio.step('concrete', { pos: [7.4 + i * 0.3, 0.6 + i * 0.25, 0.8], muffle: 900, gain: 1 - i * 0.06 });
+      await d.wait(0.36);
+    }
+    audio.play('locked', { pos: IRON3, muffle: 700, gain: 2 });
+    audio.play('knock', { pos: IRON3, n: 4, gap: 0.24, iron: true, muffle: 700, gain: 1.6, delay: 0.7 });
+    await d.wait(2.6);
+    sill.on = true;
+    f.show(6.4, 0, 1.2, 0);
+    d.bg(() => d.clockTo(at(23, 5), 3));
+    await d.walk(f, [[4.4, 0, 2.2], [1.9, 0, 3.4]], 1.8);
+    f.faceTo(2.02, 5.6);
+    f.lookTarget = { x: 2.02, y: 1.34, z: 5.6 };
+    g.dlg.setLine('face');
+  };
+  await d.call('oh1', 'intercom', '현관').finally(() => {
+    delete d.scene;
+  });
+  f.lookTarget = null;
+  if (s.f.ohIn) {
+    d.gate(0.9);
+    await d.walk(f, [[1.0, 0, 2.1], [-0.5, 0, 2.0]], 1.6);
+    d.gate(0);
+    sill.on = false;
+  } else {
+    // 돌아서기 전에 위층 창문을 한참 올려다본다
+    f.lookTarget = { x: 0, y: 5.4, z: 1.5 };
+    await d.wait(2.4);
+  }
+  await d.leave(f);
+}
+
+async function firstValve(d) {
+  const { g, s } = d;
+  const { audio, hud, player, docs, map } = g;
+  await d.clockTo(at(23, 14), 4);
+  await pressure(d, 'late1', {
+    valve: { zone: [0.38, 0.54], need: 2.2, wobble: 0.018 },
+    below: () => hud.sub('경보가 울린다. 빨간 배관을 따라가면 밸브가 있다.'),
+  });
+  s.clock = at(23, 31);
+  d.log('지하 1층', '보일러실', '밤 11시 14분 수압 경고 발생.', '감압 밸브 조정 완료.');
+  await d.wait(1.4);
+  audio.play('knock', { pos: [-3.5, -2, 5.75], n: 3, gap: 0.42, iron: true, gain: 1.5 });
+  hud.sub('서쪽 철문 안에서 무언가 세 번 두드렸다. 배관이 식는 소리일 것이다.', 3.4);
+  d.goal('경비실로 돌아간다');
+
+  await d.until(() => player.zone === 'lobby');
+  await d.wait(0.5);
+  audio.play('creak', { pos: [3.4, 1.4, 0.1], dur: 0.6, f: 300, gain: 1 });
+  hud.sub('우편함 하나가 저 혼자 열려 있다. 102호 칸이다.');
+  d.goal('로비 우편함을 들여다본다');
+  await d.action('mailbox', { hint: '102호 칸을 들여다본다' });
+  await docs.open('mail');
+  hud.sub('전단지 사이에 찢어진 종이가 한 장 끼워져 있다.', 1.2);
+  audio.play('paper', { delay: 0.7 });
+  await d.wait(2.6);
+  await docs.open('page25');
+  s.f.page25 = true;
+  d.truth(1);
+  hud.toast = { text: '민원 일지에 뒷장을 끼웠다', t: 0 };
+  await d.wait(0.8);
+  await d.comeBack();
+  map.props.parcel.visible = false;
+  if (!s.f.parcel1) return;
+  await d.wait(0.6);
+  hud.sub(s.f.chainKept ? '창문 앞에 쪽지만 남아 있다. ‘202호 택배, 제가 전했어요. — 건물주’' : '창문 앞에 두었던 택배가 없다. 사모님이 가져간 모양이다.', 3.2);
+  await d.wait(6.4);
+}
+
+// ═════════ 둘째 날 ═════════
+
+async function secondNight(d) {
+  await fax(d);
+  await d.wait(1);
+  await d.call('owner2', 'phone');
+}
+
+async function quietCalls(d) {
+  await d.clockTo(at(22, 18), 4);
+  await d.call('call301', 'intercom', '301');
+  await d.clockTo(at(22, 31), 5);
+  await d.call('tv101', 'intercom', '101');
+}
+
+async function salt(d) {
+  await d.clockTo(at(22, 42), 4);
+  const f = d.visitor('courier');
+  await d.call('parcel2', 'intercom', '현관');
+  await (d.s.f.salt ? d.deliver(f, 'salt') : d.leave(f));
+}
+
+/** 전화 너머에서는 울리는데, 화면에는 아무도 없다 */
+async function emptyScreen(d) {
+  await d.clockTo(at(22, 57), 4);
+  await d.call('yun2', 'intercom', '202');
+  await d.clockTo(at(23, 4), 3);
+  await d.call('lie2', 'phone');
+}
+
+/** 등이 세 번 깜빡이고, 2층에서 누가 철문을 두드린다 */
+async function riot(d) {
+  const { g, s } = d;
+  const { audio, hud, map, field, player, pursuit, docs } = g;
+  await d.clockTo(at(23, 16), 4);
+  g.desk.closeCCTV();
+  map.lamp('alarm', true);
+  hud.alarm = '2층 복도등 점멸';
+  for (const k of ['f2a', 'f2b']) map.rig.blink(k, 3, 0.75);
+  for (let i = 0; i < 3; i++) {
+    audio.play('flicker', { pos: [4.5, 5, 2.2], muffle: 900, gain: 1.5 });
+    g.fx.glitch = 0.18;
+    await d.wait(0.75);
+  }
+  audio.startRing('knock', 2.4, { pos: IRON3, n: 4, gap: 0.26, iron: true, muffle: 620, gain: 1.7 });
+  hud.sub('복도등이 세 번 깜빡였다. 위에서 누가 철문을 두드린다.', 3);
+  d.goal('2층에 올라가 무슨 일인지 확인한다');
+  const oh = g.fig('oh');
+  oh.show(6.42, 3, 0.72, Math.PI / 2);
+  oh.reach = true;
+  map.props.threads.visible = true;
+  if (s.f.salt) {
+    map.props.saltBags.visible = false;
+    map.saltBlock.on = false;
+    map.props.drag.visible = true;
+  }
+  await d.goOut({ late: 'late2' });
+  hud.alarm = null;
+  map.lamp('alarm', false);
+  if (s.f.salt) d.bg(async () => {
+    await d.until(() => player.zone === 'lobby' && player.pos.z < 3.6);
+    hud.sub('소금 포대가 없다. 계단 쪽으로 끌고 올라간 자국이 있다.', 2.6);
+  });
+  await d.until(() => player.zone === 'f2');
+  audio.stopRing('knock');
+  audio.play('knock', { pos: IRON3, n: 4, gap: 0.26, iron: true, gain: 1.4 });
+  hud.sub('형! 나야, 태민이! 안에 있어?', 1.4, 'oh');
+  audio.play('scrape', { pos: IRON3, dur: 1.5, gain: 1.2, delay: 1.2 });
+  await d.until(() => Math.hypot(player.pos.x - 6.4, player.pos.z - 0.72) < 2.1);
+  oh.reach = false;
+  oh.lookTarget = player.eye;
+  oh.faceTo(player.pos.x, player.pos.z);
+  await d.action('iron3', { osd: '오태민', hint: '말을 건다' });
+  oh.faceTo(player.pos.x, player.pos.z);
+  const r = await d.talk('riot2');
+  if (r === 'hide') pursuit.addFriend('oh', oh.pos.x, 3, oh.pos.z);
+  else await handOver(d, oh);
+
+  // 남은 일 둘은 순서가 없다
+  const task = {
+    meter: { t: '벽면 계량기에서 301호를 찾아본다' },
+    salt: { t: '수칙 4조대로 202호 앞 소금 자루를 확인한다' },
+  };
+  hud.tasks = Object.values(task);
+  hud.sub('철문 너머에 사람이 산다면 계량기가 돌고 있을 것이다.', 3);
+  let gap = false;
+  ajar(d);
+  field.gaze = new GazeTrap(g, map.gap202, {
+    angle: 10,
+    time: 0.75,
+    range: 2.6,
+    onSeen: () => d.bg(async () => {
+      gap = true;
+      g.fx.glitch = 0.5;
+      const back = await lean(d, 0.45);
+      await d.talk('gap2');
+      back();
+      shut202(d);
+      audio.play('doorClose', { pos: [0, 4.2, 3.1], gain: 0.7 });
+    }),
+  });
+  d.bg(async () => {
+    await d.until(() => player.zone === 'f2' && player.pos.x < 2);
+    if (!hud.subs.length) hud.sub('202호 문이 손가락 두 개만큼 열려 있다.');
+  });
+  const meter = async () => {
+    await d.action('meters', { hint: '계량기 숫자를 읽는다' });
+    await docs.open('meters');
+    d.truth(1);
+    task.meter.done = true;
+    hud.sub('301호는 전기도 수도도 0에 멈춰 있다. 아까 인터폰을 건 사람은 누구였을까.', 2.2);
+    await d.wait(3.4);
+    runAbove(d);
+    await d.wait(2.6);
+    hud.sub('비어 있는 3층에서 누가 뛰었다. 복도 끝에서 끝까지, 또렷하게.', 3);
+    await d.wait(1.8);
+  };
+  const sack = async () => {
+    await d.until(() => !g.dlg.active);
+    await d.action('salt', { hint: '소금 자루를 살핀다', hold: 1.6 });
+    task.salt.done = true;
+    audio.play('drag', { dur: 0.5, gain: 0.5 });
+    hud.sub('소금이 흠뻑 젖어 있다. 흰 광목 실오라기가 문고리에서 자루까지 이어져 있다.', 3.2);
+    d.truth(1);
+    if (!gap) d.rule(4, true);
+    d.log('202호', '윤서진', '2층 복도등 점멸. 수칙 4조에 따라 현장 확인.', '문 앞 소금 자루 젖어 있음. 흰 광목 실오라기 확인. CCTV에는 기록 없음.');
+    await d.wait(1);
+  };
+  await Promise.all([meter(), sack()]);
+  await d.until(() => !g.dlg.active);
+  field.gaze = null;
+  hud.tasks = null;
+  shut202(d);
+  d.bg(async () => {
+    await d.until(() => player.zone !== 'f2');
+    runAbove(d, { muffle: 700, gain: 0.9, shake: 0 });
+  });
+  await d.comeBack(s.f.ohShelter ? '오태민을 경비실로 데려간다' : '경비실로 돌아간다');
+  pursuit.reset();
+  g.fig('oh').hide();
+  map.props.drag.visible = false;
+  if (!s.f.ohShelter) return;
+  await d.wait(0.6);
+  hud.sub('고맙습니다. 여기 간이침대에 잠깐만 앉아 있겠습니다.', 2, 'oh');
+  await d.wait(4.6);
+}
+
+/** 신고한 대가. 201호가 열리고, 흰 옷 입은 사람이 그를 데려간다 */
+async function handOver(d, oh) {
+  const { g } = d;
+  const { audio, map, hud, player } = g;
+  await d.wait(1);
+  const c = g.fig('cha');
+  map.setDoor('d201', 1);
+  map.rig.get('room201').on = true;
+  audio.play('creak', { pos: [3.05, 4.2, 1.4], dur: 1.3, f: 120, gain: 1.4 });
+  audio.play('chant', { line: 0, n: 8, pos: D201, muffle: 1100, gain: 1.2, delay: 0.4 });
+  c.steps = true;
+  c.show(3.05, 3, 0.4, 0);
+  await d.walk(c, [[3.05, 3, 1.95], [4.9, 3, 1.75]], 1.15);
+  c.faceTo(oh.pos.x, oh.pos.z);
+  c.lookTarget = player.eye;
+  oh.lookTarget = c.pos.clone().setY(4.6);
+  oh.faceTo(c.pos.x, c.pos.z);
+  await d.talk('take2');
+  oh.lookTarget = c.lookTarget = null;
+  oh.steps = true;
+  d.bg(async () => {
+    await d.walk(c, [[3.5, 3, 1.95], [3.05, 3, 1.6], [3.05, 3, 0.2]], 1.05);
+    c.hide();
+  });
+  await d.wait(0.9);
+  await d.walk(oh, [[4.6, 3, 1.9], [3.05, 3, 1.9], [3.05, 3, 0.4]], 1.05);
+  await d.wait(0.5);
+  oh.hide();
+  map.setDoor('d201', 0);
+  audio.play('doorClose', { pos: [3.05, 4.2, 1.4], gain: 1 });
+  audio.play('key', { pos: [3.05, 4.2, 1.4], delay: 0.8 });
+  map.rig.get('room201').on = false;
+  await d.wait(1.4);
+  hud.sub('201호 문이 잠겼다. 안에서 여러 사람이 한꺼번에 숨을 들이쉬는 소리가 났다.', 3);
+  await d.wait(3.6);
+}
+
+/** 11시 뒤에는 내려오지 않는다던 사람이 경비실 문을 두드린다 */
+async function fakeKnock(d) {
+  const { g, s } = d;
+  const { audio, hud, map } = g;
+  await d.clockTo(at(23, 52), 5);
+  g.desk.closeCCTV();
+  const door = [4.2, 1.2, 4.05];
+  audio.play('knock', { pos: door, n: 3, gap: 0.42 });
   await d.wait(2.4);
-  audio.play('ironClose', { pos: [2, -2, 5], muffle: 380, gain: 2 });
+  audio.play('knock', { pos: door, n: 3, gap: 0.3, gain: 1.1 });
+  hud.sub('경비실 문을 누가 두드린다.', 1.2);
+  await d.wait(2);
+  const r = await d.talk('knock2');
+  if (r !== 'open') {
+    if (!s.f.ohShelter) return d.wait(1.2);
+    await d.wait(0.8);
+    hud.sub('…방금 그 목소리, 아까 철문 안에서도 들었습니다.', 2.4, 'oh');
+    await d.wait(5.4);
+    hud.sub('내일부터는 102호에 숨어 있겠습니다. 빈방인데 문이 열려 있더군요.', 2.6, 'oh');
+    return d.wait(6);
+  }
+  hud.subs = [];
+  audio.play('doorOpen', { pos: door });
+  await d.cover(0.5);
+  audio.play('chant', { line: 2, n: 5, pos: door, gain: 1.4 });
+  g.fx.glitch = 0.8;
+  await d.wait(1.4);
+  const lost = !!s.f.ohShelter;
+  if (lost) {
+    s.f.ohShelter = false;
+    s.f.ohTaken = true;
+    audio.play('drag', { pos: [1, 0.3, 6], dur: 1.6, gain: 1.2 });
+    await d.wait(1.8);
+  }
+  await d.black(lost ? ['문밖에는 아무도 없었다.', '돌아보니 간이침대도 비어 있었다.'] : ['문밖에는 아무도 없었다.', '문턱에 굵은소금이 한 줌 놓여 있었다.']);
+  audio.play('doorClose', { pos: door });
+  map.setDoor('office', 0, true);
+  await d.reveal(0.8);
+  d.rule(5, false, '밤 11시 이후 경비실 문을 열어 줌', 15);
+  await d.wait(3);
+}
+
+// ═════════ 셋째 날 ═════════
+
+async function coldNight(d) {
+  await fax(d);
+  d.g.hud.sub('늘 붙어 있던 인사말이 없다.', 2);
+  await d.clockTo(at(22, 14), 5);
+  await d.call('light3', 'intercom', '101');
+}
+
+async function room401(d) {
+  const { g } = d;
+  const { hud, desk, docs, fx } = g;
+  await d.clockTo(at(22, 36), 5);
+  await d.call('call401', 'intercom', '401');
+  await d.wait(1.8);
+  // 적은 적 없는 줄이 하나 늘어 있다
+  fx.glitch = 0.5;
+  d.log('401호', '', '이상 없음.', '아무 이상 없음.', { odd: true });
+  await d.wait(1);
+  hud.sub('볼펜이 저 혼자 굴렀다. 일지에 적은 적 없는 줄이 하나 늘었다.', 3);
+  desk.guide = 'log';
+  await d.until(() => docs.active?.id === 'log', 9);
+  desk.guide = null;
+  await d.until(() => !docs.active);
+}
+
+async function coldOwner(d) {
+  await d.clockTo(at(22, 52), 4);
+  await d.call('owner3', 'phone');
+}
+
+/** 2층 분전함을 만지다가, 복도 끝 창밖을 보게 된다 */
+async function alley(d) {
+  const { g } = d;
+  const { audio, hud, map } = g;
+  const { rig } = map;
+  await d.clockTo(at(23, 9), 4);
+  g.desk.closeCCTV();
+  hud.alarm = '2층 복도등 점멸';
+  map.lamp('alarm', true);
+  for (const k of ['f2a', 'f2b']) rig.blink(k, 4, 0.5);
+  audio.play('flicker', { pos: [4.5, 5, 2.2], muffle: 900, gain: 1.5 });
+  g.fx.glitch = 0.2;
+  d.goal('2층 복도의 분전함을 내렸다 올린다');
+  await d.goOut({ late: 'late3' });
+  hud.alarm = null;
+  map.lamp('alarm', false);
+  await d.action('panel2', { hint: '분전함을 내렸다 올린다', hold: 1.1 });
+  const P = { pos: [1.7, 4.6, 3.07] };
+  const hall = ['f2a', 'f2b'].map((k) => rig.get(k));
+  audio.play('breaker', P);
+  for (const l of hall) l.dead = true;
+  await d.wait(1.3);
+  audio.play('breaker', P);
+  audio.play('flicker', { pos: [4.5, 5, 2.2], delay: 0.1 });
+  for (const l of hall) l.dead = false;
+  d.log('101호', '박순덕', '2층 복도 형광등 점멸로 통행 불편 호소.', '분전함 재기동 완료. 점등 정상.');
+  await d.wait(1);
+  audio.loop('mumble', 0.7, { line: 1, pos: [-8.4, 4.3, 2.3], muffle: 1500, ref: 1.6 });
   await d.wait(1.6);
+  hud.sub('복도 끝 창문 밖에서 소리가 난다. 고장 난 라디오 같은 소리다.', 3);
+  d.goal('복도 끝 창문을 내다본다');
+  await d.action('window2', { hint: '창밖을 내다본다' });
+  await prayer(d);
+}
+
+/** 뒷골목. 꽃무늬 조끼 위에 흰 광목을 두르고, 위층을 올려다보는 사람 */
+async function prayer(d) {
+  const { g } = d;
+  const { audio, hud, map, fx, field, player, cutCam, flow } = g;
+  field.frozen = true;
+  player.flash = false;
+  d.goal(null);
+  await d.stand(-6.95, 2.25, { x: -8.6, y: 4.2, z: 2.25 });
+  const f = g.fig('ownerTrue');
+  const { x, z } = map.alleySpot;
+  f.show(x, 0, z, 1.5).pose('pray');
+  f.headSpeed = 1.6;
+  await d.cover(0.25);
+  const lens = (fov, fog) => {
+    cutCam.fov = fov;
+    cutCam.updateProjectionMatrix();
+    shared.uFogDensity.value = fog;
+  };
+  cutCam.position.set(-7.2, 4.75, 2.05);
+  cutCam.lookAt(x, 0.95, z);
+  lens(44, 0.09);
+  field.view = cutCam;
+  hud.quiet = true;
+  audio.loop('mumble', 0, { fade: 0.05 });
+  audio.loop('chantOut', 0);
+  await d.reveal(0.5);
+  await d.wait(1.1);
+  audio.play('chant', { line: 1, n: 21, from: 0, rate: 0.86, voices: 2, pos: [x, 1.5, z], ref: 5, gain: 1.7 });
+  hud.sub(CHANT[1], 4.6, 'chant');
+  await d.wait(4.6);
+  await flow.tween(3.4, (k) => lens(44 - 27 * k, 0.09 - 0.02 * k));
+  await d.wait(0.9);
+  // 소리가 끊기고, 고개가 천천히 내려와 이쪽을 본다
+  hud.subs = [];
+  audio.stopAll();
+  f.lookTarget = cutCam.position;
+  await d.wait(2.6);
+  d.truth(1);
+  g.s.f.sawOwner = true;
+  audio.play('stinger', { gain: 0.8 });
+  fx.glitch = 0.8;
+  await d.wait(1.1);
+  cutPower(d);
+  await d.wait(0.5);
+  f.hide();
+  field.view = null;
+  hud.quiet = false;
+  shared.uFogDensity.value = 0.14;
+}
+
+/** 빌라 전체가 꺼진다 */
+export function cutPower(d) {
+  const { g, s } = d;
+  const { audio, map, fx } = g;
+  audio.play('powerDown');
+  audio.setPower(false);
+  map.rig.power = false;
+  map.monitorMat.uniforms.uOn.value = 0;
+  s.f.power = false;
+  fx.glitch = 0.9;
+  g.player.shake = Math.max(g.player.shake, 0.5);
 }
 
 const CIRCUIT = [
   ['b1a', 'b1b', 'b1c'],
   ['lobby', 'lamp', 'monitorGlow', 'heater'],
-  ['stairUp', 'stairDown'],
+  ['stairUp', 'stairDown', 'stairMoon'],
   ['f2a', 'f2b'],
 ];
 
+/** 지하 두꺼비집을 올리는 동안, 등 뒤에서 무언가 주문을 왼다 */
 async function blackout(d) {
   const { g, s } = d;
-  const { audio, hud, map, field, player, fx } = g;
+  const { audio, hud, map, field, player } = g;
   const { rig } = map;
-  await d.clockTo(at(1, 40), 6);
-  g.desk.closeCCTV();
-  audio.play('powerDown');
-  rig.power = false;
-  audio.setPower(false);
-  s.f.power = false;
-  map.monitorMat.uniforms.uOn.value = 0;
-  fx.glitch = 0.9;
+  if (g.mode !== 'field') cutPower(d);
+  await afoot(d, [-6.7, 3, 2.25], -Math.PI / 2);
+  field.frozen = false;
+  player.flash = true;
+  s.clock = Math.max(s.clock, at(23, 26));
+  hud.sub('건물 전체가 꺼졌다. 골목에는 아무도 없다.', 2.4);
+  d.goal('지하 두꺼비집을 아래층부터 올린다');
   const dark = () => {
     rig.power = false;
     for (const l of rig.lights) l.dead = false;
   };
-  await d.wait(2.4);
-  hud.sub('건물 전체가 꺼졌다. 손전등을 켰다.');
-  await d.wait(1.6);
-  await d.call('blackout', 'phone');
-
-  // 유리문 바깥에 흰 것들이 줄지어 서 있다
-  const out = [1.35, 1.68, 2.0, 2.33, 2.66].map((z, i) => {
-    const f = g.fig('cult', true);
-    f.steps = false;
-    f.show(-0.75 - (i % 2) * 0.35, 0, z, Math.PI / 2);
-    return f;
-  });
-  d.goal('2층 복도의 분전함을 내린다');
-  await d.goOut();
-  for (const f of out) f.lookTarget = player.eye;
-  d.bg(async () => {
-    await d.until(() => player.zone === 'lobby' && player.pos.x < 5.5);
-    await d.wait(0.6);
-    audio.play('whisper', { pos: [-0.6, 1.4, 2], gain: 1.2 });
-    hud.sub('유리문 밖에 흰 옷들이 붙어 서 있다. 아무도 문을 두드리지 않는다.');
-  });
-  await d.action('panel2', {
-    hint: '분전함을 내린다',
-    hold: 0.9,
-  });
-  audio.play('breaker', { pos: [1.7, 4.6, 3.07] });
-  audio.play('breaker', { pos: [1.7, 4.6, 3.07], delay: 0.16 });
-  d.bg(async () => {
-    await d.wait(1.3);
-    if (s.f.yunTaken) {
-      map.setDoor('d202', 0.5);
-      audio.play('creak', { pos: [0, 4.2, 3.1], dur: 1.6, f: 150, gain: 1.4 });
-      await d.wait(1.8);
-      hud.sub('202호 문이 저절로 열렸다. 안은 비어 있다.');
-    } else {
-      audio.play('knock', { pos: [0, 4.2, 3.2], n: 3, gap: 0.5, gain: 1.2 });
-      await d.wait(1.6);
-      hud.sub('202호 안에서 세 번 두드렸다. 아직 있다는 뜻이다.');
-    }
-  });
-  d.goal('지하 두꺼비집을 아래층부터 올린다');
-  for (const f of out) f.hide();
-
   let presence = null;
-  const begin = async () => {
+  d.bg(async () => {
     await d.until(() => player.zone === 'b1' && player.pos.x < 4.2);
     presence = field.presence = new Presence(g, {
       dist: 6.2,
@@ -607,15 +782,16 @@ async function blackout(d) {
       onSeen: (p) => g.run(async () => {
         s.f.lookedBack = true;
         d.rule(6, false, '지하에서 뒤를 돌아봄', 0);
-        g.hud.slips.length = 0;
+        hud.slips.length = 0;
         await d.lookedBack(p);
         await g.endings.play('C', 'seen');
       }),
     });
     await d.wait(1.6);
-    hud.sub('젖은 발소리가 따라온다. 돌아보지 않는다.');
-  };
-  d.bg(begin);
+    hud.sub('젖은 발소리가 따라온다. 돌아보지 않는다.', 2.6);
+    await d.wait(6);
+    if (!g.dlg.active) hud.sub(CHANT[0], 3.4, 'chant');
+  });
   await d.fuse({
     onStep: (n) => {
       if (n === 1) {
@@ -634,471 +810,340 @@ async function blackout(d) {
   s.f.power = true;
   map.monitorMat.uniforms.uOn.value = 1;
   d.goal(null);
-  await d.wait(1.5);
-
-  // 전기가 들어오자 이번에는 물이 말썽이다. 저수조를 끼고 한 바퀴를 돌아야 한다
-  map.lamp('alarm', true);
-  audio.startRing('alarm', 1.7, { pos: [4.4, -1.4, 5.4], muffle: 1500, gain: 0.9 });
-  hud.sub('왼쪽 통로 끝에서 수압 경고가 울린다. 앞만 보고 걷는다.');
-  d.goal('왼쪽으로 돌아 남쪽 밸브를 잠근다');
-  await d.valve({ zone: [0.4, 0.52], need: 2.6, wobble: 0.034 });
-  audio.stopRing('alarm');
-  map.lamp('alarm', false);
-  d.rule(3, true);
-  await d.wait(0.8);
+  d.log('지하 1층', '보일러실', '밤 11시 26분 건물 전체 정전.', '두꺼비집 복구 완료. 뒤돌아보지 않음.');
+  await d.wait(1.8);
   if (presence) {
-    audio.play('whisper', { pos: presence.pos, n: 6, gain: 1.8 });
-    hud.sub('…안 봤네.');
+    audio.play('whisper', { pos: presence.pos, line: 1, n: 7, gain: 1.8 });
+    hud.sub('…안 봤네.', 1.6);
     presence.stop();
     field.presence = null;
     for (let i = 0; i < 6; i++) audio.step('wet', { pos: [player.pos.x + presence.dir.x * (2 + i), -2.9, player.pos.z + presence.dir.z * (2 + i)], delay: 1 + i * 0.6, gain: 0.9 });
   }
   d.rule(6, true);
-  await d.wait(2.4);
+  await d.wait(2.2);
   await d.comeBack('경비실로 돌아간다');
+  await glare(d);
 }
 
-// ═════════ 셋째 날 ═════════
-
-async function lastNight(d) {
-  await fax(d);
-  await d.wait(1);
-  await d.call('owner3', 'phone');
-}
-
-async function badPolice(d) {
-  const { g, s } = d;
-  const { desk, hud } = g;
-  await d.clockTo(at(22, 24), 5);
-  const f = d.visitor('police');
-  let seen = 0;
-  desk.viewer = (cam, dt) => {
-    if (cam !== 0 || !f.visible || s.f.sawShoes) return;
-    seen += dt;
-    if (seen > 1.6) {
-      s.f.sawShoes = true;
-      hud.sub('경찰 점퍼 밑으로 흰 옷자락이 나와 있다. 신발은 고무신이다.', 4);
-    }
-  };
-  await d.call('police3', 'intercom', '현관');
-  desk.viewer = null;
-  if (s.f.policeIn) {
-    d.gate(0.1);
-    g.audio.play('chain', { pos: [0.1, 1, 2], n: 5, muffle: 1300 });
-    await d.wait(1.4);
-    d.gate(0);
-  }
-  await d.leave(f);
-  if (s.f.policeIn) {
-    await d.wait(1);
-    await d.call('owner3b', 'phone');
-  }
-}
-
-async function aboutYun(d) {
-  const { g, s } = d;
-  await d.clockTo(at(22, 51), 6);
-  if (s.f.yunTaken) return d.call('strike', 'phone');
-  await d.call('yun3', 'intercom', '202');
-  if (s.f.yunTaken) {
-    await d.wait(1.6);
-    g.audio.play('drag', { pos: [3, 3, 2.2], muffle: 420, dur: 2.6, gain: 1.7 });
-    g.map.props.lock202.visible = false;
-    await d.wait(3);
-  }
-}
-
-async function han(d) {
+/** 웃음기가 가신 얼굴이 유리 너머에서 경비실 안을 들여다본다 */
+async function glare(d) {
   const { g } = d;
-  await d.clockTo(at(23, 8), 6);
-  await d.ring('intercom', '404');
-  await d.talk('han3');
+  const { audio, map, hud, fx } = g;
+  const f = g.fig('ownerTrue');
+  await d.wait(1.1);
+  // 먼저 책상 위 모니터에 잡힌다. 다음 순간에는 카메라 바로 앞이다
+  f.show(-1.2, 0, 1.9, 0).faceTo(-0.18, 2.62);
+  f.lookTarget = map.cctv[0].cam.position;
+  g.desk.closeCCTV();
+  g.desk.pin = 0;
+  audio.play('knock', { pos: [0, 1.4, 1.6], n: 2, gap: 0.6, gain: 1.1 });
+  await d.wait(0.7);
+  hud.sub('CAM 1에 누가 서 있다. 현관 바로 앞이다.', 1.2);
+  await d.wait(2.9);
+  f.show(-0.5, 0, 1.55, 0).faceTo(-0.18, 2.62);
+  audio.play('static', { dur: 0.3, gain: 0.5 });
+  await d.wait(1.5);
+  const dip = async () => {
+    map.rig.power = false;
+    fx.glitch = 0.5;
+    audio.play('flicker', { gain: 1.2 });
+    await d.wait(0.26);
+  };
+  await dip();
+  g.desk.closeCCTV();
+  g.desk.pin = null;
+  const sill = map.rig.get('sill');
+  sill.on = true;
+  f.show(1.72, 0, 3.5, 0).faceTo(2.02, 5.66);
+  f.lookTarget = { x: 2.02, y: 1.36, z: 5.6 };
+  f.headSpeed = 30;
+  map.rig.power = true;
+  hud.subs = [];
+  audio.play('stinger', { gain: 0.45 });
+  audio.loop('mumble', 0.35, { line: 2, pos: [1.7, 1.4, 3.5], muffle: 900 });
+  await d.wait(3.6);
+  audio.loop('mumble', 0, { fade: 0.03 });
+  await dip();
+  f.hide();
+  sill.on = false;
+  map.rig.power = true;
+  await d.wait(1.2);
+  hud.sub('유리에 손자국 두 개가 남아 있다. 안쪽에.', 2.6);
+  await d.wait(4.4);
+}
+
+// ═════════ 넷째 날 ═════════
+
+async function fourthNight(d) {
+  const { g, s } = d;
+  await fax(d);
+  await d.clockTo(at(22, 12), 5);
+  g.audio.runAbove([5.8, 5.9, 3.9], [-2, 5.9, 3.9], { n: 14, gap: 0.12, muffle: 420, gain: 1.3 });
+  await d.wait(1.8);
+  await d.call('yun4', 'intercom', '202');
+  if (!s.f.yunTaken) return;
+  await d.wait(1.8);
+  g.audio.play('chain', { pos: [0, 4.2, 3], muffle: 500, n: 4, gain: 1.8 });
+  g.audio.play('scrape', { pos: [0, 4.2, 3], muffle: 800, dur: 1, gain: 1.7, delay: 0.3 });
+  await d.wait(1.4);
+  g.audio.play('drag', { pos: [3, 3, 2.2], muffle: 420, dur: 2.4, gain: 1.7 });
+  await d.wait(2.4);
+}
+
+async function wrongFloor(d) {
+  const { g, s } = d;
+  await d.clockTo(at(22, 30), 5);
+  const f = d.visitor('courier');
+  await d.call('parcel4', 'intercom', '현관');
+  await (s.f.robe ? d.deliver(f) : d.leave(f));
+  await d.clockTo(at(22, 47), 5);
+  await d.call('call000', 'intercom', '000');
   g.fx.glitch = 0.5;
   g.audio.play('static', { dur: 0.6, gain: 0.5 });
-  await d.wait(1);
-  g.map.lamp('404', false);
 }
 
-/** 마지막 외근. 순서는 정해져 있지 않고, 무엇을 하느냐가 엔딩을 가른다 */
-async function finale(d) {
-  const { g, s } = d;
-  const { audio, hud, map, field, player, pursuit, desk } = g;
-  const F = s.f;
-  const { rig } = map;
-  for (const k of ['ledger', 'burned', 'locked', 'freed', 'opened', 'waited', 'ledgerRead']) F[k] = false;
-
-  await d.clockTo(at(23, 40), 5);
-  await d.call('time3', 'phone');
-
-  const task = {
-    mail: { t: '로비 우편함에서 관리실 칸을 연다' },
-    burn: { t: '흰 봉투를 소각로에 태운다', hidden: true },
-    lock: { t: '지하 철문을 잠근다', hidden: true },
-    call: { t: '지하 인터폰으로 알린다', hidden: true },
-    yun: { t: '202호 사슬을 푼다', hidden: true, alt: true },
-    out: { t: '현관 사슬을 풀고 나간다', hidden: true, alt: true },
-  };
-  hud.tasks = Object.values(task);
-  let phase = 'normal';
-  let outcome = null;
-  let reported = false;
-  const friends = () => pursuit.friends.length > 0;
-  const owner = g.fig('owner');
-  owner.setFace('cold');
-  owner.steps = true;
-
-  await d.goOut();
-  audio.loop('mumble', 0.7, { pos: D201, muffle: 850, ref: 1.1, roll: 1.5 });
-
-  // ── 추격 ──
-  const chase = (nodes, line = null, delay = 1.1) => {
-    if (phase === 'chase' || outcome) return;
-    phase = 'chase';
-    F.chase = true;
-    field.noise = null;
-    field.mini = null;
-    hud.tasks = null;
-    audio.loop('mumble', 0, { fade: 0.05 });
-    audio.loop('steam', 0);
-    audio.stopRing('buzzer');
-    map.b1PhoneMat.uniforms.uEmit.value.setScalar(0);
-    audio.play('powerDown');
-    audio.play('stinger', { gain: 0.75 });
-    rig.power = false;
-    audio.setPower(false);
-    s.f.power = false;
-    for (const k of ['em1', 'em2', 'emS', 'emB']) rig.get(k).on = true;
-    g.fx.glitch = 0.9;
-    player.shake = 0.7;
-    // 로비에서 들켰으면 경비실 문으로 나오고, 다른 층이면 로비에서 기다린다.
-    // 벽 쪽으로 붙어 뛰면 지나칠 수 있고, 머뭇거리면 손이 닿는 자리다
-    const near = Math.hypot(player.pos.x - 4.2, player.pos.z - 3.5) < 2;
-    const door = player.zone !== 'lobby' ? [3.6, 3.2] : near ? [3.85, 4.9] : [4.2, 3.5];
-    owner.show(door[0], 0, door[1], 0).faceTo(player.zone === 'lobby' ? player.pos.x : 6.8, player.zone === 'lobby' ? player.pos.z : 2.2);
-    sayT = 0.6;
-    d.goal('현관 사슬을 풀고 나간다{  (SHIFT 뛰기)|}');
-    for (const id of ['mailbox', 'furnace', 'iron', 'phoneB1', 'd202']) field.off(id);
-    if (!friends() && !F.yunTaken && !F.freed) field.on('d202', { hint: '사슬을 푼다', run: () => hud.sub('계단에서 발소리가 올라온다. 지금 멈추면 둘 다 갇힌다.') });
-    pursuit.start(nodes, {
-      delay,
-      onCaught: (c) => {
-        outcome = { id: 'C', why: 'caught', by: c.fig };
-      },
-    });
-    if (line) hud.sub(line[1], 3.4, line[0]);
-  };
-
-  // 집주인은 뛰지 않는다. 로비에서 기다렸다가 천천히 걸어온다
-  let said = 0;
-  let sayT = 0;
-  let sit = 0;
-  const TALK = ['밖에 나가면 뭐가 있나.', '보증금도 떼이고, 갈 데도 없지 않나.', '여기서는 자네 이름을 아무도 안 묻네.'];
-  d.tick = (dt) => {
-    if (outcome) return;
-    if (phase === 'quiet') {
-      // 경비실에 앉아 창밖을 본다. 고개를 들 때 빛이나 뜀박질을 들키면 끝이다
-      sit += dt;
-      const up = sit % 7 > 3.4;
-      owner.lookTarget = up ? (player.zone === 'lobby' ? player.eye : { x: 2, y: 1.4, z: 2 }) : { x: 2, y: 0.75, z: 4.4 };
-      if (player.zone === 'lobby') {
-        field.noise ??= { v: 0 };
-        if (player.flash) field.noise.v += dt * (up ? 1.5 : 0.9);
-        if (player.running) field.noise.v += dt * 1.3;
-        if (field.noise.v >= 1) chase(['off1', 'l1'], ['owner', '거기 누군가. …자네구먼.'], 0.7);
-      }
-      return;
-    }
-    if (phase !== 'chase' || player.zone !== 'lobby') return;
-    owner.lookTarget = player.eye;
-    const dx = player.pos.x - owner.pos.x;
-    const dz = player.pos.z - owner.pos.z;
-    const L = Math.hypot(dx, dz);
-    owner.speed = 0.52;
-    owner.pos.x += (dx / L) * owner.speed * dt;
-    owner.pos.z += (dz / L) * owner.speed * dt;
-    owner.faceTo(player.pos.x, player.pos.z);
-    sayT -= dt;
-    if (sayT <= 0 && said < TALK.length) {
-      hud.sub(TALK[said++], 1.4, 'owner');
-      sayT = 3;
-    }
-    if (L < 0.75) outcome = { id: 'C', why: 'grab', by: owner };
-  };
-
-  // ── 현관 ──
-  let chainT = 0;
-  const gate = {
-    hint: '사슬을 푼다',
-    keep: true,
-    hold: () => (friends() ? 2.0 : phase === 'chase' ? 3.0 : phase === 'quiet' ? 3.6 : 4.4),
-    tick: (dt, k) => {
-      chainT -= dt;
-      if (chainT <= 0) {
-        chainT = 0.34;
-        audio.play('chain', { pos: [0.1, 1, 2], n: 2, gain: 0.8 });
-      }
-      if (phase === 'quiet') {
-        field.noise ??= { v: 0 };
-        field.noise.v += dt * 0.9;
-      } else if (phase === 'normal' && k > 0.35) chase(['u3', 'f1'], ['owner', '자네, 거기서 뭐 하나.'], 0.3);
-    },
-    run: () => {
-      field.off('gate');
-      outcome = { id: friends() || F.ledger ? 'B' : 'C', why: 'empty', out: true };
-    },
-  };
-
-  // ── 지하에서 울리는 인터폰 ──
-  const report = () => {
-    field.on('phoneB1', {
-      hint: '집주인에게 보고한다',
-      run: () => d.bg(async () => {
-        field.off('phoneB1');
-        audio.stopRing('buzzer');
-        map.b1PhoneMat.uniforms.uEmit.value.setScalar(0);
-        audio.play('pickup');
-        d.verdict = null;
-        const r = await d.talk('report3');
-        if (r === 'chase' || d.verdict === 'chase') return chase(['iron', 'b1sw'], null, 0.9);
-        if (r === 'wait') return report();
-        reported = true;
-        task.call.done = true;
-        if (d.verdict === 'A') {
-          await d.wait(0.8);
-          outcome = { id: 'A' };
-          return;
-        }
-        quiet();
-      }),
-    });
-  };
-  d.judgeReport = async () => {
-    const { dlg } = g;
-    if (F.burned && F.locked) {
-      d.verdict = 'A';
-      await dlg.say('owner', F.ledgerRead ? '읽고도 태웠구먼. 다 알고 있네. 그게 더 낫지.' : '잘했네. 안 읽었겠지. 자네는 그럴 줄 알았네.');
-      return dlg.say('owner', '올라오게. 월급을 줘야지.');
-    }
-    if (s.suspicion < 60) {
-      d.verdict = 'quiet';
-      await dlg.say('owner', '그래. 그런데 목소리가 떨리는구먼. 지하가 춥지.');
-      return dlg.say('owner', '경비실에 내려와 앉아 있겠네. 천천히 올라오게.');
-    }
-    d.verdict = 'chase';
-    await dlg.say('owner', '자네는 거짓말할 때 숨을 참는구먼.');
-    return dlg.say('owner', '거기 있게. 사람을 보내지.');
-  };
-  const quiet = () => {
-    phase = 'quiet';
-    for (const k of ['burn', 'lock', 'call']) task[k].hidden = true;
-    for (const id of ['furnace', 'iron']) field.off(id);
-    task.out.hidden = false;
-    owner.show(2.0, -0.33, 5.35, Math.PI);
-    rig.get('lobby').gain = 0.55;
-    hud.sub('집주인이 경비실에 앉아 있다. 로비에서는 손전등을 끄고 뛰지 않는다.', 5);
-  };
-
-  // ── 우편함 ──
-  field.on('mailbox', {
-    hint: '관리실 칸을 연다',
-    run: () => d.bg(async () => {
-      field.off('mailbox');
-      audio.play('key');
-      await d.talk('mailbox3');
-      F.ledger = true;
-      task.mail.done = true;
-      for (const k of ['burn', 'lock', 'call', 'out']) task[k].hidden = false;
-      if (!F.yunTaken) task.yun.hidden = false;
-      field.on('gate', gate);
-      report();
-      below();
-      if (!F.yunTaken) rescue();
-      hud.sub('노란 줄은 집주인이 시킨 일이다. 붉은 줄은 아무도 시키지 않았다.', 4.5);
-      // 너무 오래 걸리면 저쪽에서 먼저 묻는다
-      await d.until(() => reported || phase !== 'normal' || (F.burned && F.locked), 200);
-      if (reported || phase !== 'normal') return;
-      await d.until(() => !g.dlg.active && !g.docs.active);
-      audio.startRing('buzzer', 2.4, { pos: [6.9, -1.5, 1.85], gain: 1.3 });
-      map.b1PhoneMat.uniforms.uEmit.value.setScalar(1);
-    }),
-  });
-
-  // ── 202호 ──
-  const rescue = () => {
-    let t = 0;
-    field.on('d202', {
-      osd: 'CHAIN',
-      hint: '열쇠로 사슬을 푼다',
-      hold: 2.4,
-      tick: (dt) => {
-        t -= dt;
-        if (t <= 0) {
-          t = 0.4;
-          audio.play('chain', { pos: [0.4, 4.2, 3], n: 2 });
-        }
-      },
-      run: () => d.bg(async () => {
-        field.off('d202');
-        F.freed = true;
-        task.yun.done = true;
-        audio.play('unchain', { pos: [0.4, 4.2, 3] });
-        map.props.lock202.visible = false;
-        map.rig.get('room202').on = true;
-        const f = g.fig('yun');
-        f.show(0, 3, 3.9, Math.PI);
-        await d.wait(0.5);
-        map.setDoor('d202', 0.95);
-        audio.play('creak', { pos: [0, 4.2, 3.1], dur: 0.8, f: 170 });
-        await d.wait(0.7);
-        pursuit.addFriend('yun', 0, 3, 3.7);
-        await d.walk(f, [[0, 3, 3.0], [0, 3, 2.4]], 1.5);
-        hud.sub('신발 신고 있었어요. 가요.', 1.8, 'yun');
-        if (phase !== 'normal') return;
-        await d.wait(2.2);
-        audio.play('creak', { pos: [-7.4, 4.2, 2.25], dur: 1.4, f: 90, gain: 2 });
-        await d.wait(0.9);
-        chase(['f5', 'f5'], ['yun', '404호에서 나와요! 뛰어요!'], 0.6);
-      }),
-    });
-  };
-
-  // ── 소각로와 철문 ──
-  const below = () => {
-    const fire = rig.get('fire');
-    field.on('furnace', {
-      hint: '흰 봉투를 넣는다',
-      run: () => d.bg(async () => {
-        fire.on = true;
-        audio.play('ignite', { pos: [6.1, -2, 6.2] });
-        audio.loop('fire', 0.5, { pos: [6.1, -2.2, 6.2] });
-        await d.talk('furnace3');
-        if (F.burned) {
-          field.off('furnace');
-          task.burn.done = true;
-          d.sus(-10);
-          await d.wait(4);
-        }
-        fire.on = false;
-        audio.loop('fire', 0, { fade: 1.2 });
-      }),
-    });
-    field.on('iron', { hint: '열쇠를 꽂는다', run: () => d.bg(() => d.talk('iron3')) });
-  };
-  d.burnLedger = async () => {
-    F.burned = true;
-    F.ledger = false;
-    d.rule(7, true);
-    audio.play('burn', { pos: [6.1, -2, 6.2] });
-    rig.get('fire').gain = 1.7;
-    await d.wait(1.2);
-    rig.get('fire').gain = 1;
-  };
-  d.lockIron = async () => {
-    F.locked = true;
-    d.rule(8, true);
-    task.lock.done = true;
-    field.off('iron');
-    audio.play('key', { pos: [-3.4, -2, 5.6] });
-    await d.wait(0.6);
-    audio.play('ironClose', { pos: [-3.4, -2, 5.6], gain: 0.6 });
-  };
-  d.openIron = async () => {
-    F.opened = true;
-    s.rules[8] = false;
-    task.lock.hidden = true;
-    field.off('iron');
-    audio.play('key', { pos: [-3.4, -2, 5.6] });
-    await d.wait(0.7);
-    audio.play('ironOpen', { pos: [-3.5, -2, 5.75] });
-    map.setDoor('iron', 1);
-    rig.get('altarL').on = rig.get('altarR').on = true;
-    const held = [...(F.yunTaken ? ['yun'] : []), ...(F.ohIn ? ['oh'] : [])];
-    if (held.length) d.bg(() => prison(held));
-    else d.bg(service);
-  };
-
-  /** 창살 안에 갇힌 사람을 꺼낸다 */
-  const prison = async (held) => {
-    const cells = [[-8.35, 7.35], [-7.75, 7.6]];
-    held.forEach((k, i) => {
-      const f = g.fig(k);
-      f.show(cells[i][0], -3, cells[i][1], 0).faceTo(-7.7, 5.5);
-      f.lookTarget = player.eye;
-    });
-    await d.until(() => player.zone === 'altar');
+/** 할머니의 목소리가 찢어지고, 지하 화면에는 전임자가 서 있다 */
+async function tornVoice(d) {
+  const { g } = d;
+  const { audio, desk, hud, map, fx } = g;
+  await d.clockTo(at(23, 2), 4);
+  await d.ring('intercom', '101');
+  await d.talk('granny4');
+  await d.wait(1.4);
+  const f = g.fig('exguard');
+  const cam = map.cctv[2].cam.position;
+  f.show(4.9, -3, 5.55, 0).faceTo(3.4, 4.4);
+  desk.pin = desk.motion = 2;
+  audio.play('motion');
+  hud.hint = '감시 화면에 움직임이 잡혔다{ (C)|}';
+  if (await d.watch(2, 1.5, 22)) {
+    hud.hint = null;
+    hud.sub('벽에 걸린 점퍼와 같은 옷이다. 수첩에 무언가 적고 있다.', 2);
+    await d.watch(2, 2.8, 8);
+    f.faceTo(cam.x, cam.z);
+    f.lookTarget = cam;
+    f.headSpeed = 16;
+    audio.play('chant', { line: 0, n: 5, rate: 0.7, gain: 0.9 });
+    await d.watch(2, 1.4, 5);
+    fx.static = 1.4;
+    fx.glitch = 0.9;
+    audio.play('static', { dur: 0.7, gain: 0.8 });
     d.truth(1);
-    hud.sub(held[0] === 'yun' ? '진짜 열었네. 잠그라고 했을 텐데.' : '관리원님! 여기요. 형은… 어제부터 말이 없어요.', 2.4, held[0]);
-    await d.action('cell', { hint: '걸쇠를 벗긴다', hold: 1.6 });
-    audio.play('unchain', { pos: [-7.7, -2, 6.7] });
-    map.setDoor('cell', 1);
-    await d.wait(0.5);
-    held.forEach((k, i) => pursuit.addFriend(k, cells[i][0], -3, cells[i][1]));
-    F.savedYun = held.includes('yun');
-    F.savedOh = held.includes('oh');
-    F.freed = true;
-    await d.until(() => player.pos.x > -3.1 || phase !== 'normal');
-    // 나갈 길은 하나뿐이다. 쫓는 쪽은 제단 안쪽과 두꺼비집 구석, 등 뒤에서만 나온다
-    chase(['alt2', 'b1fuse'], ['owner', '열었구먼. 전임자도 그 문을 열었지.'], 1.4);
-  };
-
-  /** 갇힌 사람이 없으면, 안에 있는 것은 기도하던 사람들이다 */
-  const service = async () => {
-    const list = [[-6.8, 4.9], [-6.8, 5.75], [-5.95, 4.9], [-5.95, 5.75]].map(([x, z]) => {
-      const f = g.fig('cult', true);
-      f.steps = false;
-      f.show(x, -3.52, z, -Math.PI / 2);
-      return f;
-    });
-    audio.loop('mumble', 0.9, { pos: [-6.4, -2, 5.3], ref: 1.4 });
-    await d.until(() => player.pos.x < -2.2 && map.doors.iron.open > 0.6);
-    await d.wait(1.3);
-    audio.loop('mumble', 0, { fade: 0.02 });
-    await d.wait(0.9);
-    for (const f of list) {
-      f.lookTarget = player.eye;
-      f.headSpeed = 16;
-      f.faceTo(player.pos.x, player.pos.z);
-    }
-    audio.play('stinger', { gain: 0.6 });
-    await d.wait(1.0);
-    for (const f of list) {
-      f.headSpeed = 5;
-      f.hide();
-    }
-    d.truth(1);
-    chase(['alt2', 'alt2'], ['owner', '열었구먼. 전임자도 그 문을 열었지.'], 1.6);
-  };
-
-  await d.until(() => outcome);
-  d.tick = null;
-  const o = outcome;
-  if (o.out) {
-    field.frozen = true;
-    pursuit.on = false;
-    audio.play('unchain', { pos: [0.1, 1, 2] });
-    map.props.gateChain.visible = false;
-    await d.wait(0.35);
-    d.gate(1);
-    hud.objective = null;
-    await d.wait(0.5);
-    await d.cover(0.5);
-    pursuit.stop();
-  } else if (o.id === 'A') {
-    field.frozen = true;
-    await d.cover(1.2);
-  } else {
-    pursuit.on = false;
-    await d.grabbed(o.by);
   }
-  field.leave();
-  desk.reset();
-  d.end(o.id, o.why);
-  // 엔딩이 이 흐름을 끊고 이어받는다
-  await d.until(() => false);
+  hud.hint = null;
+  f.hide();
+  desk.motion = null;
+  await d.wait(1.2);
+  desk.pin = null;
+  await d.clockTo(at(23, 16), 3);
+  await d.call('owner4', 'phone');
+}
+
+/** 밸브를 잠그고 나면, 계단에서 누가 내려온다 */
+async function hideBelow(d) {
+  const { g, s } = d;
+  const { audio, hud, map, docs, player } = g;
+  await d.clockTo(at(23, 30), 5);
+  map.lamp('101', false);
+  await pressure(d, 'late4', { valve: { zone: [0.4, 0.53], need: 2.4, wobble: 0.03 } });
+  d.log('지하 1층', '보일러실', '밤 11시 30분 수압 경고 발생.', '감압 밸브 조정 완료.');
+  await d.wait(0.8);
+  audio.play('chant', { line: 2, n: 9, pos: [9.9, 0.2, 2.2], muffle: 1100, gain: 1.5 });
+  hud.sub('계단에서 누가 내려온다. 사람 소리가 아니다.', 2.4);
+  d.goal('손전등을 끄고 저수조 뒤로 비켜선다{ (F)|}');
+  await d.wait(0.6);
+  const fire = map.rig.get('fire');
+  await hush(d, {
+    from: [10.4, -1.5, 1.5],
+    grace: 7,
+    line: 2,
+    legs: [
+      { to: [[9.9, -1.5, 0.7], [7.4, -2.8, 0.7], [6.1, -3, 0.75]], v: 0.95 },
+      { to: [[5.2, -3, 3.3]], v: 0.8, wait: 1.6, peer: true },
+      { to: [[4.75, -3, 5.2], [5.4, -3, 5.55]], v: 0.8 },
+      {
+        face: [6.1, 6.4], wait: 3.4,
+        at: () => {
+          fire.on = true;
+          audio.play('ignite', { pos: [6.1, -2, 6.2] });
+          audio.loop('fire', 0.5, { pos: [6.1, -2.2, 6.2] });
+          audio.play('paper', { pos: [6, -2, 6], delay: 1.2, gain: 1.4 });
+        },
+        end: () => {
+          fire.on = false;
+          audio.loop('fire', 0, { fade: 1 });
+        },
+      },
+      { to: [[4.75, -3, 5.2], [5.2, -3, 3.3]], v: 0.85, wait: 1.2, peer: true },
+      { to: [[6.1, -3, 0.75], [7.4, -2.8, 0.7], [9.9, -1.5, 0.7], [10.4, -1.5, 1.5]], v: 1 },
+    ],
+  });
+  await d.wait(0.7);
+  map.props.memo.visible = true;
+  map.spots.memo.on = true;
+  hud.sub('소각로에 무언가를 던져 넣고 갔다. 한 장은 타지 않고 바닥에 남았다.', 3);
+  d.goal('소각로 앞에 떨어진 종이를 줍는다');
+  await d.action('memo', { hint: '종이를 줍는다' });
+  map.props.memo.visible = false;
+  map.spots.memo.on = false;
+  await docs.open('page26');
+  s.f.page26 = true;
+  d.truth(1);
+  hud.toast = { text: '민원 일지에 뒷장을 끼웠다', t: 0 };
+  s.clock = Math.max(s.clock, at(23, 52));
+  await d.until(() => player.zone !== 'altar');
+}
+
+/** 2층. 문을 두 번 두드려 약속을 하고, 돌아가는 길에는 숨을 죽인다 */
+async function promises(d) {
+  const { g, s } = d;
+  const { audio, hud, map, player, field } = g;
+  const F = s.f;
+  await afoot(d, [3.4, -3, 5.4], 0.6);
+  temptIron3(d);
+  if (F.yunTaken) {
+    d.goal('2층 202호가 조용하다. 올라가 본다');
+    map.setDoor('d202', 0.5, true);
+    map.props.threads.visible = true;
+  } else d.goal('202호 문을 두 번 두드린다');
+  // 벽돌로 막은 자리에, 보지 않는 사이 문이 생긴다
+  d.bg(async () => {
+    await d.until(() => player.zone === 'f2' && player.pos.x < 5);
+    await d.until(() => player.look.x > 0.2 || player.pos.x < -4.6);
+    map.brick401(true);
+    await d.until(() => player.zone === 'f2' && player.pos.x < -1 && Math.abs(player.pos.x + 3.6) < 2.4 && player.look.z < -0.3);
+    d.truth(1);
+    audio.play('chant', { line: 0, n: 5, pos: [-3.6, 4.2, 1.1], muffle: 900, gain: 1.3 });
+    hud.sub('벽돌로 막혀 있던 자리에 문이 있다. 401호.', 3);
+  });
+  await d.until(() => player.zone === 'f2');
+  audio.loop('mumble', 0.7, { line: 2, pos: D201, muffle: 850, ref: 1.1, roll: 1.5 });
+  await d.wait(0.6);
+  runAbove(d, { gap: 0.115, n: 20, shake: 0.4 });
+
+  if (F.yunTaken) {
+    await d.action('d202', { hint: '안을 들여다본다' });
+    hud.sub('불이 꺼져 있다. 신발 한 켤레가 현관에 나란히 놓여 있고, 체인을 달 자리에 연필 자국만 있다.', 4);
+    await d.wait(4.6);
+  } else {
+    await d.action('d202', { hint: '두 번 두드린다' });
+    audio.play('knock', { pos: [0, 4.2, 3.1], n: 2, gap: 0.5 });
+    await d.wait(1.7);
+    ajar(d);
+    audio.play('creak', { pos: [0, 4.2, 3.1], dur: 0.5, f: 210, gain: 0.8 });
+    const back = await lean(d);
+    await d.talk('plan202');
+    back();
+    shut202(d);
+    audio.play('key', { pos: [0, 4.2, 3.1], delay: 0.5 });
+  }
+  audio.loop('mumble', 0, { fade: 0.2 });
+  audio.play('chant', { line: 1, n: 8, pos: [9.9, 1.8, 2.2], muffle: 1000, gain: 1.6 });
+  hud.sub('계단에서 그 소리가 올라온다.', 1.8);
+  // 그가 지나갈 길목에 서 있으면 비켜서라고 일러 준다
+  const inWay = player.pos.x > 4.4 || Math.abs(player.pos.x - 3.05) < 1.4;
+  d.goal(inWay ? '복도 안쪽으로 비켜서고 손전등을 끈다{ (F)|}' : '손전등을 끄고 움직이지 않는다{ (F)|}');
+  const near = (p) => Math.max(-5.4, Math.min(5, p.x + (p.x < 6 ? 1.4 : -1.4)));
+  await hush(d, {
+    from: [10.4, 1.5, 1.5],
+    grace: 6,
+    line: 1,
+    legs: [
+      { to: [[9.9, 1.5, 2.3], [7.3, 2.85, 2.3], [6.2, 3, 2.3]], v: 0.95 },
+      { to: (p) => [[near(p), 3, 1.95]], v: 0.8, wait: 3.6, peer: true, breath: true },
+      {
+        to: [[3.05, 3, 2.0]], v: 0.95,
+        at: () => {
+          map.setDoor('d201', 0.95);
+          map.rig.get('room201').on = true;
+          audio.play('creak', { pos: [3.05, 4.2, 1.4], dur: 1.3, f: 120, gain: 1.3 });
+        },
+        wait: 0.7,
+      },
+      { to: [[3.05, 3, 0.3]], v: 0.8 },
+    ],
+  });
+  map.setDoor('d201', 0);
+  map.rig.get('room201').on = false;
+  audio.play('doorClose', { pos: [3.05, 4.2, 1.4], gain: 0.9, delay: 0.3 });
+
+  if (F.ohShelter) {
+    d.goal('1층 102호 문을 두 번 두드린다');
+    await d.action('door102', { hint: '두 번 두드린다' });
+    audio.play('knock', { pos: [5.6, 1.2, 4], n: 2, gap: 0.5 });
+    await d.wait(1.6);
+    map.setDoor('door102', 0.82);
+    map.rig.get('room102').on = true;
+    audio.play('doorOpen', { pos: [5.6, 1.2, 4], gain: 0.6 });
+    const f = g.fig('oh');
+    f.show(5.84, 0, 4.46, Math.PI);
+    f.lookTarget = player.eye;
+    await d.stand(5.66, 2.95, { x: 5.8, y: 1.46, z: 4.46 });
+    await d.talk('plan102');
+    map.setDoor('door102', 0);
+    audio.play('doorClose', { pos: [5.6, 1.2, 4], gain: 0.6 });
+    await d.wait(0.7);
+    map.rig.get('room102').on = false;
+    f.hide();
+  }
+  field.off('iron3');
+  await d.comeBack('경비실로 돌아간다');
+  map.brick401(false);
+  await d.wait(1.2);
+}
+
+// ═════════ 다섯째 날 ═════════
+
+async function lastNight(d) {
+  const { audio } = d.g;
+  await fax(d);
+  await d.wait(0.6);
+  // 전화보다 소리가 먼저 온다. 현관에 사슬이 쇠를 긁으며 감긴다
+  const pos = [0, 1.2, 1.8];
+  audio.play('scrape', { pos, dur: 1.7, muffle: 3200, gain: 1.5 });
+  audio.play('scrape', { pos, dur: 1.3, muffle: 3200, gain: 1.4, delay: 1.9 });
+  audio.play('chain', { pos, n: 6, muffle: 3200, gain: 1.2, delay: 3.2 });
+  await d.wait(4.2);
+  await d.call('owner5', 'phone');
+}
+
+async function lastCalls(d) {
+  const { g } = d;
+  const { audio, map, hud } = g;
+  await d.clockTo(at(22, 26), 5);
+  await d.call('granny5', 'intercom', '101');
+  await d.clockTo(at(22, 44), 5);
+  const door = [4.2, 1.1, 4.05];
+  d.bg(async () => {
+    await d.until(() => g.dlg.active);
+    for (;;) {
+      await d.wait(2.2 + Math.random() * 1.4);
+      if (!g.dlg.active) return;
+      audio.play('locked', { pos: door, gain: 1.1 });
+      g.player.shake = Math.max(g.player.shake, 0.25);
+    }
+  });
+  await d.ring('intercom', '401');
+  if ((await d.talk('call401b')) === 'open') {
+    audio.play('doorOpen', { pos: door });
+    map.setDoor('office', 1);
+    await d.wait(0.5);
+    d.end('C', 'door');
+    return d.until(() => false);
+  }
+  map.lamp('401', false);
+  audio.play('knock', { pos: door, n: 6, gap: 0.16, gain: 1.4 });
+  await d.wait(1.8);
+  hud.sub('문고리가 멈췄다. 발소리는 들리지 않았다.', 2);
+  await d.wait(3.4);
 }
 
 export const NIGHTS = {
-  1: [welcome, parcel, noise, brother, room404, firstValve, settle],
-  2: [secondNight, wrongName, crowd, saltBowl, plea, blackout, settle],
-  3: [lastNight, badPolice, aboutYun, han, finale],
+  1: [welcome, trash, parcel, brother, firstValve, settle],
+  2: [secondNight, quietCalls, salt, emptyScreen, riot, fakeKnock, settle],
+  3: [coldNight, room401, coldOwner, alley, blackout, settle],
+  4: [fourthNight, wrongFloor, tornVoice, hideBelow, promises, settle],
+  5: [lastNight, lastCalls, finale],
 };
+// 밖에 나와 있는 채로 이어지는 조각
+for (const fn of [blackout, promises]) fn.afoot = true;
