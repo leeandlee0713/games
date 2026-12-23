@@ -6,6 +6,8 @@ import { ENDINGS, JOB_BOARD } from '../data/ScenarioData.js';
 import { Sheet, PEN } from './Documents.js';
 
 const META = 'baekhwa.meta';
+// 게시판의 머리띠와 단추
+const BRICK = '#7e1f14';
 const AMBIENT = shared.uAmbient.value.clone();
 const FOG = shared.uFogColor.value.clone();
 
@@ -20,6 +22,7 @@ export class Endings {
     this.board = null;
     this.page = null;
     this.clear = null;
+    this.lost = null;
     this.veil = 0;
     shared.uAmbient.value.copy(AMBIENT);
     shared.uFogColor.value.copy(FOG);
@@ -301,16 +304,19 @@ export class Endings {
       await d.black(lines, { hold: 1.7 });
     }
 
-    // 화면이 지직거리고, 다음 공고가 올라온다
+    // 경비실 모니터의 신호가 끊기고, 다음 공고가 올라온다
+    const day = 12 + s.day;
     audio.zone('paper');
-    audio.play('static', { dur: 1.5, gain: 0.7 });
+    audio.play('cut');
+    audio.play('static', { dur: 2.3, gain: 0.6 });
     hud.cover = 0;
     g.setMode('black');
-    await g.flow.tween(1.4, () => {
-      fx.static = 1;
-      fx.glitch = 0.8;
+    this.lost = `2026-11-${day}  05:59`;
+    await g.flow.tween(2.2, (k) => {
+      fx.static = k > 0.88 ? 1 : 0.42;
+      fx.glitch = 0.35 + 0.45 * k;
     });
-    const day = 12 + s.day;
+    this.lost = null;
     const b = { t: 0, view: 'list', x: 560, y: 420, hot: false, date: `2026-11-${day} 06:0${s.day}` };
     this.board = b;
     fx.static = 0.7;
@@ -334,7 +340,7 @@ export class Endings {
     audio.stopRing('bell');
     audio.play('pickup', { gain: 0.8 });
     await d.wait(1);
-    audio.play('tapeStop');
+    audio.play('cut');
     fx.static = 1.2;
     fx.glitch = 1;
     await d.cover(0.9);
@@ -348,7 +354,21 @@ export class Endings {
     if (this.clear) this.clear.t += dt;
   }
 
+  /** 감시 카메라의 신호가 끊긴 모니터 */
+  drawLost(ui) {
+    const { big } = ui;
+    const f = big ? FONT.h3 : FONT.talk;
+    ui.osd('CAM 3', 26, 44, { font: FONT.h2, color: INK.white });
+    ui.osd('B1 보일러실', 26, 72, { font: f, color: INK.white });
+    ui.osd(this.lost, 26, big ? 438 : 440, { font: f, color: INK.white });
+    if (!ui.blink(1.4)) return;
+    ui.rect(190, 206, 260, 58, '#0b0d10', 0.92);
+    ui.frame(190, 206, 260, 58, '#cfd3d6', 0.9);
+    ui.osd('영상 신호 없음', 320, 223, { align: 'center', color: INK.white });
+  }
+
   draw(ui) {
+    if (this.lost) this.drawLost(ui);
     if (this.board) this.drawBoard(ui);
     if (this.page) this.drawPage(ui);
     if (this.veil > 0) {
@@ -363,26 +383,28 @@ export class Endings {
 
   drawPage(ui) {
     const p = this.page;
-    const x = 120;
-    const y = 66;
     ui.dim(0.86);
-    ui.rect(x + 6, y + 7, 400, 330, '#000', 0.5);
-    ui.image(p.c, x, y, 400, 330);
-    let left = p.n;
-    let ty = y + 72;
-    for (const [head, text] of p.rows) {
-      if (left <= 0) break;
-      ui.text(head, x + 34, ty + 2, { font: FONT.bold, color: PEN.red, shadow: false });
-      let used = 0;
-      for (const l of ui.wrap(text, FONT.talk, 270)) {
-        const t = l.slice(0, Math.max(0, left - used));
-        ui.text(t, x + 92, ty, { font: FONT.talk, color: PEN.blue, shadow: false });
-        used += l.length + 1;
-        ty += 24;
+    ui.zoom(ui.big ? 1.45 : 1, 320, ui.big ? 236 : 231, () => {
+      const x = 120;
+      const y = 66;
+      ui.rect(x + 6, y + 7, 400, 330, '#000', 0.5);
+      ui.sheet(p.c, x, y);
+      let left = p.n;
+      let ty = y + 72;
+      for (const [head, text] of p.rows) {
+        if (left <= 0) break;
+        ui.text(head, x + 34, ty + 2, { font: FONT.bold, color: PEN.black, shadow: false });
+        let used = 0;
+        for (const l of ui.wrap(text, FONT.talk, 270)) {
+          const t = l.slice(0, Math.max(0, left - used));
+          ui.text(t, x + 92, ty, { font: FONT.talk, color: PEN.ball, shadow: false });
+          used += l.length + 1;
+          ty += 24;
+        }
+        left -= text.length;
+        ty += 14;
       }
-      left -= text.length;
-      ty += 14;
-    }
+    });
   }
 
   drawClear(ui) {
@@ -391,57 +413,46 @@ export class Endings {
     const n = Math.floor(c.t * 14);
     ui.osd(c.a.slice(0, n), 320, 192, { font: FONT.h0, align: 'center', color: INK.yellow });
     if (c.t > 1.6) ui.osd(c.b, 320, 262, { font: FONT.h2, align: 'center', color: INK.white, alpha: Math.min(1, (c.t - 1.6) * 1.4) });
-    if (c.t > 2.6 && ui.blink(1)) ui.osd('▶▶', 320, 306, { font: FONT.h3, align: 'center', color: INK.blue });
+    if (c.t > 2.6 && ui.blink(1)) ui.osd('▶▶', 320, 306, { font: FONT.h3, align: 'center', color: INK.red });
   }
 
   /** 오래된 구인 게시판 */
   drawBoard(ui) {
     const b = this.board;
+    const { big } = ui;
     const X = 30;
     const Y = 30;
     const W = 580;
     const H = 420;
-    ui.rect(0, 0, 640, 480, '#0d2a2e');
+    ui.rect(0, 0, 640, 480, '#241713');
     ui.rect(X, Y, W, H, '#cfcbbd');
     ui.frame(X, Y, W, H, '#f4f1e4');
-    ui.rect(X + 3, Y + 3, W - 6, 20, '#1c3b8f');
+    ui.rect(X + 3, Y + 3, W - 6, 20, BRICK);
     ui.text(`${JOB_BOARD.site} : ${JOB_BOARD.tag}`, X + 12, Y + 7, { font: FONT.bold, color: '#f2efe2', shadow: false });
     ui.rect(X + W - 21, Y + 6, 14, 14, '#cfcbbd');
     ui.text('×', X + W - 14, Y + 6, { font: FONT.bold, color: '#1a1a1a', align: 'center', shadow: false });
     const T = (t, x, y, o = {}) => ui.text(t, x, y, { color: '#1d1c18', shadow: false, ...o });
     ui.rect(X + 8, Y + 30, W - 16, H - 38, '#f1eee1');
-    T(JOB_BOARD.site, X + 22, Y + 42, { font: FONT.h2, color: '#1c3b8f' });
-    T(JOB_BOARD.tag, X + 104, Y + 53, { color: '#5b574a' });
-    T('야간 > 경비 · 관리', X + W - 26, Y + 53, { align: 'right', color: '#5b574a' });
-    ui.rect(X + 20, Y + 74, W - 40, 2, '#1c3b8f');
-    if (b.view === 'list') {
-      const cols = [X + 26, X + 70, X + 470, X + 516];
-      ui.rect(X + 20, Y + 86, W - 40, 22, '#d9d5c4');
-      ['번호', '제목', '지역', '급여'].forEach((h, i) => T(h, cols[i], Y + 91, { font: FONT.bold }));
-      JOB_BOARD.rows.forEach((r, i) => {
-        const y = Y + 116 + i * 36;
-        const on = i === 1;
-        const hot = on && b.hot;
-        if (hot) ui.rect(X + 20, y, W - 40, 32, '#fff3a6');
-        r.forEach((c, k) => T(c, cols[k], y + 10, { color: on && k === 1 ? '#b3241a' : '#1d1c18' }));
-        if (hot) ui.rect(cols[1], y + 23, ui.measure(r[1], FONT.body), 1, '#b3241a');
-        ui.rect(X + 20, y + 33, W - 40, 1, '#c9c4b2');
-      });
-      T('1  2  3  다음', X + W / 2, Y + 312, { align: 'center', color: '#1c3b8f' });
-      T(`마지막 등록  ${b.date}`, X + 26, Y + H - 34, { font: FONT.small, color: '#6b6756' });
-    } else {
-      T(JOB_BOARD.rows[1][1], X + 24, Y + 92, { font: FONT.bold, color: '#b3241a' });
-      T(`등록  ${b.date}     조회  1`, X + 24, Y + 112, { font: FONT.small, color: '#6b6756' });
+    T(JOB_BOARD.site, X + 22, Y + 42, { font: FONT.h2, color: BRICK });
+    T(JOB_BOARD.tag, X + 104, Y + (big ? 48 : 53), { font: big ? FONT.talk : FONT.body, color: '#5b574a' });
+    if (!big) T('야간 > 경비 · 관리', X + W - 26, Y + 53, { align: 'right', color: '#5b574a' });
+    ui.rect(X + 20, Y + 74, W - 40, 2, BRICK);
+    if (b.view === 'list') this.drawList(ui, b, X, Y, W, H, T);
+    else {
+      const font = big ? FONT.h3 : FONT.talk;
+      const lh = big ? 41 : 34;
+      T(JOB_BOARD.rows[1][1], X + 24, Y + 90, { font: big ? FONT.talk : FONT.bold, color: '#b3241a' });
+      T(`등록  ${b.date}     조회  1`, X + 24, Y + 112, { font: big ? FONT.body : FONT.small, color: '#6b6756' });
       ui.rect(X + 20, Y + 130, W - 40, 1, '#a9a48f');
       JOB_BOARD.detail.forEach(([k, v], i) => {
-        const y = Y + 146 + i * 34;
-        ui.rect(X + 20, y - 7, 84, 27, '#d9d5c4');
-        T(k, X + 34, y, { font: FONT.bold });
-        T(v, X + 122, y - 1, { font: FONT.talk });
-        ui.rect(X + 20, y + 21, W - 40, 1, '#c9c4b2');
+        const y = Y + (big ? 142 : 146) + i * lh;
+        ui.rect(X + 20, y - 7, 76, lh - 7, '#d9d5c4');
+        T(k, X + 34, y, { font });
+        T(v, X + 110, y - (big ? 0 : 1), { font });
+        ui.rect(X + 20, y + lh - 13, W - 40, 1, '#c9c4b2');
       });
-      ui.rect(X + W / 2 - 60, Y + 338, 120, 28, '#1c3b8f');
-      T('전화로 지원하기', X + W / 2, Y + 346, { font: FONT.bold, color: '#fff7d6', align: 'center' });
+      ui.rect(X + W / 2 - 80, Y + 352, 160, 34, BRICK);
+      T('전화로 지원하기', X + W / 2, Y + (big ? 359 : 363), { font: big ? FONT.h3 : FONT.bold, color: '#fff7d6', align: 'center' });
     }
     // 저절로 움직이는 커서
     const c = ui.x;
@@ -450,5 +461,35 @@ export class Endings {
     c.fillRect(Math.round(b.x), Math.round(b.y), 10, 3);
     c.fillStyle = '#ffffff';
     for (let i = 0; i < 10; i++) c.fillRect(Math.round(b.x) + 1, Math.round(b.y) + 1 + i, Math.max(1, 9 - i), 1);
+  }
+
+  /** 공고 목록. 작은 화면에서는 번호와 제목만 크게 보여 준다 */
+  drawList(ui, b, X, Y, W, H, T) {
+    const { big } = ui;
+    const font = big ? FONT.h3 : FONT.body;
+    const rh = big ? 56 : 36;
+    const cols = big ? [X + 26, X + 84] : [X + 26, X + 70, X + 470, X + 516];
+    const top = Y + (big ? 86 : 116);
+    if (!big) {
+      ui.rect(X + 20, Y + 86, W - 40, 22, '#d9d5c4');
+      ['번호', '제목', '지역', '급여'].forEach((h, i) => T(h, cols[i], Y + 91, { font: FONT.bold }));
+    }
+    JOB_BOARD.rows.forEach((r, i) => {
+      const y = top + i * rh;
+      const ours = i === 1;
+      const hot = ours && b.hot;
+      if (hot) ui.rect(X + 20, y, W - 40, rh - 4, '#fff3a6');
+      cols.forEach((x, k) => {
+        const lines = ui.wrap(r[k], font, big ? 460 : 400);
+        lines.forEach((l, j) => {
+          const ly = y + (big ? (lines.length > 1 ? 4 : 15) : 10) + j * 23;
+          T(l, x, ly, { font, color: ours && k === 1 ? '#b3241a' : '#1d1c18' });
+          if (hot && k === 1) ui.rect(x, ly + (big ? 21 : 13), ui.measure(l, font), 1, '#b3241a');
+        });
+      });
+      ui.rect(X + 20, y + rh - 3, W - 40, 1, '#c9c4b2');
+    });
+    if (!big) T('1  2  3  다음', X + W / 2, Y + 312, { align: 'center', color: BRICK });
+    T(`마지막 등록  ${b.date}`, X + 26, Y + H - 34, { font: big ? FONT.body : FONT.small, color: '#6b6756' });
   }
 }

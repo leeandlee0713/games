@@ -163,7 +163,7 @@ export class Pursuit {
     this.on = true;
     this.time = 0;
     this.onCaught = o.onCaught;
-    g.audio.loop('emergency', 1, { bus: g.audio.sfx });
+    g.audio.loop('emergency', 0.82, { bus: g.audio.sfx });
   }
 
   stop() {

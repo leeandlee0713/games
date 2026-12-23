@@ -103,7 +103,7 @@ void main() {
   float t = uTime;
   float ln = floor(uv.y * LOW.y);
 
-  // 테이프 흔들림
+  // 녹화 화면의 잔떨림
   float fine = (h2(vec2(ln, floor(t * 24.0))) - 0.5) * 0.0016 * uWobble + sin(uv.y * 9.0 + t * 1.3) * 0.0007 * uWobble;
   float warp = 0.0;
 
@@ -148,13 +148,13 @@ void main() {
   float gr = h2(pp + floor(t * 24.0) * vec2(17.0, 31.0));
   float lum = dot(col, vec3(0.3, 0.59, 0.11));
   col += (gr - 0.5) * uNoise * (1.0 - 0.6 * lum);
-  // 테이프 드롭아웃: 짧고 흰 가로줄
+  // 녹화가 빠진 자리: 짧고 흰 가로줄
   float dropout = step(0.99925, h2(vec2(floor(uv.x * 26.0), ln) + floor(t * 24.0) * 1.37));
   col += dropout * 0.22 * uNoise * 9.0 * h1(ln + t);
   col = mix(col, vec3(h2(pp * 1.3 + floor(t * 30.0))) * 0.85, bar * 0.5 * step(0.42, bn));
   col = mix(col, vec3(gr) * vec3(0.8, 0.86, 0.9), clamp(uStatic, 0.0, 1.0));
 
-  // 비디오의 검정은 완전한 검정이 아니다
+  // 감시 화면의 검정은 완전한 검정이 아니다
   col = col * 0.965 + vec3(0.011, 0.014, 0.020);
 
   float pxPer = uOut.y / LOW.y;
@@ -249,23 +249,27 @@ export class Renderer {
     this.postScene.add(this.quad);
 
     this.rect = { left: 0, top: 0, width: 1, height: 1 };
+    // 화면 1px 에 그리는 픽셀 수의 상한. 휴대폰은 TouchPad 가 올려 잡고, 버거우면 다시 내린다
+    this.cap = 2;
     this.resize = this.resize.bind(this);
     window.addEventListener('resize', this.resize);
     this.resize();
   }
 
   resize() {
-    const ww = Math.max(160, window.innerWidth);
-    const wh = Math.max(120, window.innerHeight);
+    const ww = Math.max(160, this.container.clientWidth);
+    const wh = Math.max(120, this.container.clientHeight);
     const k = Math.min(ww / 4, wh / 3);
     const w = Math.floor(k * 4);
     const h = Math.floor(k * 3);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.cap);
     // 주사선이 물결무늬로 깨지지 않을 만큼만 픽셀을 쓴다
     const s = Math.min(dpr, 1440 / h);
     this.gl.setSize(Math.round(w * s), Math.round(h * s), false);
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
+    /** UI 1px 이 화면에서 차지하는 크기 */
+    this.scale = w / UI_W;
     this.uniforms.uOut.value.set(Math.round(w * s), Math.round(h * s));
     this.updateRect();
   }
@@ -275,7 +279,7 @@ export class Renderer {
     this.rect = { left: r.left, top: r.top, width: Math.max(1, r.width), height: Math.max(1, r.height) };
   }
 
-  /** 화면 좌표(px) → 곡률이 적용된 UI 좌표(640x480) */
+  /** 화면 좌표(px) → 곡률이 적용된 UI 좌표(640x480). out 은 화면 바깥을 가리켰다는 뜻이다 */
   toUI(cx, cy) {
     let x = ((cx - this.rect.left) / this.rect.width) * 2 - 1;
     let y = ((cy - this.rect.top) / this.rect.height) * 2 - 1;
@@ -284,7 +288,7 @@ export class Renderer {
     const ny = y + y * x * x * CURVE_Y * k;
     x = Math.min(1, Math.max(-1, nx));
     y = Math.min(1, Math.max(-1, ny));
-    return { x: ((x + 1) / 2) * UI_W, y: ((y + 1) / 2) * UI_H };
+    return { x: ((x + 1) / 2) * UI_W, y: ((y + 1) / 2) * UI_H, out: x !== nx || y !== ny };
   }
 
   update(dt, time) {

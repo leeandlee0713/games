@@ -6,7 +6,7 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
     <title>백화빌라 관리사무소</title>
     <meta name="description" content="재개발이 멈춘 낡은 빌라의 야간 관리원으로 사흘 밤을 근무하는 1인칭 공포 게임. 관리수칙집에 적힌 대로만 하면 아무 일도 없다." />
@@ -21,30 +21,41 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23080a0c' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23d8d2c0' d='M7 1h2v2H7zM3 3h10v11H3z'/%3E%3Cpath fill='%23080a0c' d='M5 5h6v2H5zM5 9h6v3H5z'/%3E%3C/svg%3E" />
     <style>
-      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-      body { color: #b9b4a6; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; }
-      #app { position: fixed; inset: 0; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+      body { color: #b9b4a6; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+      #app { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
       #app canvas { display: block; cursor: none; image-rendering: pixelated; outline: none; }
       #boot { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; line-height: 1.8; font-size: 15px; pointer-events: none; }
-      #touch { position: fixed; inset: 0; overflow: auto; display: grid; align-content: center; justify-items: center; gap: 28px; padding: 24px; text-align: center; line-height: 1.8; font-size: 16px; box-sizing: border-box; }
-      #touch img { display: block; width: min(100%, 560px); height: auto; }
-      #touch h1 { margin: 0 0 8px; color: #e6e0cf; font-size: 20px; font-weight: 700; }
-      #touch p { margin: 0; }
-      #touch button { font: inherit; color: #ffe45c; background: none; border: 1px solid #ffe45c; min-height: 48px; padding: 8px 24px; }
-      #boot[hidden], #touch[hidden] { display: none; }
+      #boot[hidden] { display: none; }
+
+      .probe { position: fixed; inset: 0; box-sizing: border-box; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+      #pad { position: fixed; inset: 0; pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font: 15px/1.2 Galmuri14, sans-serif; color: #ece8dc; }
+      #pad [hidden], #pad[hidden] { display: none !important; }
+      #pad > *, #pad canvas { position: absolute; }
+      #pad button { box-sizing: border-box; margin: 0; padding: 2px 4px; pointer-events: auto; touch-action: none; font: inherit; color: inherit; background: #0f0b0a; border: 1px solid #665f58; border-radius: 0; outline: none; word-break: keep-all; }
+      #pad button.off { color: #77716a; border-color: #35302c; }
+      #pad button.on { color: #f4df4e; border-color: #b7a94a; }
+      #pad button.call { color: #f4df4e; background: #8f1d10; border-color: #f4df4e; }
+      #pad button.hit, #pad button:focus-visible { color: #fff; background: #c0392b; border-color: #f4df4e; }
+      #pad .act, #pad .close { font-size: 15px; }
+      #pad .ccw, #pad .cw { font-size: 30px; }
+      #pad .row { display: flex; gap: 8px; }
+      #pad .pick { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 14px; text-align: left; }
+      #pad .pick .v { flex: none; color: #f4df4e; }
+      #pad .pick .v:empty { display: none; }
+      #pad .plain { background: none; border-color: transparent; }
+      #pad .step { width: 58px; font: 24px/1 Galmuri11, sans-serif; }
+      #pad .stick canvas { image-rendering: pixelated; }
+      #pad .ring { inset: 0; width: 100%; height: 100%; }
+      #pad .knob { left: 27%; top: 27%; width: 46%; height: 46%; }
+      #pad .stick.hit .ring { filter: brightness(1.5); }
+      #pad .note { margin: 0; text-align: center; color: #9a9686; }
     </style>
   </head>
   <body>
     <div id="app"></div>
-    <div id="boot" role="status">테이프를 감는 중</div>
-    <div id="touch" hidden>
-      <img alt="밤의 백화빌라. 2층 창 하나에만 불이 켜져 있다" width="1200" height="630" />
-      <div>
-        <h1>백화빌라 관리사무소</h1>
-        <p>키보드와 마우스로 하는 게임입니다.<br />PC의 크롬이나 엣지에서 열어 주세요.</p>
-      </div>
-      <button type="button">화면만 구경하기</button>
-    </div>
+    <div id="boot" role="status">경비실 CCTV 녹화분을 불러오는 중</div>
+    <div id="pad" hidden></div>
     <noscript>이 게임은 자바스크립트가 필요합니다.</noscript>
     <script type="module" src="/src/main.js"></script>
   </body>

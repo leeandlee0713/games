@@ -428,7 +428,7 @@ function steelDoor(seed, base, o = {}) {
   p.mask(o.rust ?? '#4a2413', (u, v) => smooth(0.58, 0.7, m(u, v)) * (0.25 + 0.75 * smooth(0.55, 1, v)) * 0.9);
   p.mask('#080706', (u, v) => smooth(0.86, 1, v) * 0.6);
   if (o.stickers) {
-    const ads = [['열쇠', '#b5a72c', '#7a1610'], ['24시', '#a83a2a', '#e5dcb8'], ['출장', '#c9c2a8', '#1f3a7a'], ['수리', '#3f7a4a', '#e5dcb8']];
+    const ads = [['열쇠', '#b5a72c', '#7a1610'], ['24시', '#a83a2a', '#e5dcb8'], ['출장', '#c9c2a8', '#8a1a10'], ['수리', '#3f7a4a', '#e5dcb8']];
     for (let i = 0; i < o.stickers; i++) {
       const [t, bg, fg] = ads[i % ads.length];
       const x = 6 + p.r() * 26;
@@ -693,7 +693,7 @@ export function buildTextures() {
     fr(58, 0, 6, 128);
     fr(5, 78, 54, 6);
     p.line(12, 70, 40, 12, '#dfe8e0', 0.75).line(16, 72, 46, 14, '#dfe8e0', 0.6);
-    p.rect(12, 92, 28, 12, '#c9c1a4', 0.95).text('미시오', 13, 94, F7, '#2a4a8a');
+    p.rect(12, 92, 28, 12, '#c9c1a4', 0.95).text('미시오', 13, 94, F7, '#a02a1c');
   });
 
   // 로비 소품
@@ -737,7 +737,7 @@ export function buildTextures() {
     p.mask('#d3ccb4', (u, v, x, y) => (x > 74 && x < 85 && y > 31 && y < 37 ? 0.72 : 0));
     p.text('이정애 (62)', 79, 50, F7, '#241f17', 'center');
     p.rect(103, 9, 19, 26, '#b9a65a').text('금', 112, 11, F9, '#1c1812', 'center').text('연', 112, 22, F9, '#1c1812', 'center');
-    p.rect(8, 54, 44, 32, '#bfc4bd').text('관리비 체납', 30, 57, F7, '#22303a', 'center').text('301 302 102', 30, 67, F7, '#8a1a10', 'center').text('퇴거 처리함', 30, 76, F7, '#22303a', 'center');
+    p.rect(8, 54, 44, 32, '#bfc4bd').text('관리비 체납', 30, 57, F7, '#2a1f18', 'center').text('301 302 102', 30, 67, F7, '#8a1a10', 'center').text('퇴거 처리함', 30, 76, F7, '#2a1f18', 'center');
     p.rect(62, 69, 30, 18, '#c9b98a').text('소독', 77, 73, F7, '#2a251b', 'center');
     for (const [x, y] of [[30, 6], [79, 4], [112, 8], [30, 53], [77, 68]]) p.rect(x, y, 2, 2, '#b02a1c').rect(x, y, 1, 1, '#f0b0a0');
     p.mask('#2a2010', (u, v) => 0.18 + 0.25 * v);
@@ -810,7 +810,7 @@ export function buildTextures() {
   });
   T.register = once(64, 64, 124, (p) => {
     p.fill('#24384a').grime(0.75, 1.12, 4, 124).frame(0, 0, 64, 64, '#4f6d85', '#0d161f').rect(4, 0, 3, 64, '#13202c');
-    p.rect(13, 12, 42, 22, '#cfc7ab').frame(13, 12, 42, 22, '#e5dec2', '#7d765f').text('입주자명부', 34, 14, F7, '#1c2a38', 'center').text('택배대장', 34, 23, F7, '#1c2a38', 'center');
+    p.rect(13, 12, 42, 22, '#cfc7ab').frame(13, 12, 42, 22, '#e5dec2', '#7d765f').text('입주자명부', 34, 14, F7, '#2a1610', 'center').text('택배대장', 34, 23, F7, '#2a1610', 'center');
   });
   T.paperEdge = once(16, 16, 125, (p) => {
     for (let y = 0; y < 16; y++) p.rect(0, y, 16, 1, y % 2 ? '#a8a088' : '#d3ccb4');

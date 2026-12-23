@@ -335,7 +335,7 @@ export const TALKS = {
       take: {
         do: (g, s) => {
           s.f.salt = true;
-          g.rule(2, false, '송장의 이름이 명부와 다름 (차병오)', 8);
+          g.rule(2, false, '송장 이름이 명부와 다름 (차병오)', 8);
           g.parcel('201 차병오', '굵은소금 네 포대', '수령');
         },
         say: ['살았네. 창문 앞에 쌓아 놓고 갑니다.'],

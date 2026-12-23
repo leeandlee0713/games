@@ -1,15 +1,76 @@
 import * as THREE from 'three';
 import { FONT, INK } from '../engine/UICanvas.js';
 import { shared } from '../engine/PS1Material.js';
+import { rng } from '../engine/ProceduralTextures.js';
 import { Sheet, PEN } from './Documents.js';
 import { rayBox } from './FieldMode.js';
 import { DAYS, PAY, ownerNote } from '../data/ScenarioData.js';
 
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const KEYS = { rulebook: 'Q', register: 'R', cctv: 'C', flashlight: 'G' };
 // 통화하면서 볼 수 있는 것
 const CHECK = ['rulebook', 'register', 'cctv'];
+const won = (n) => `${n.toLocaleString('ko-KR')}원`;
 
-/** 책상에 앉아 있을 때의 모든 것: 물건 고르기, 벨 받기, CCTV, 외근 버튼, 일일 정산 */
+// 야간 근무일지의 크기와, 책상 위에 놓이는 자리
+const LOG = { x: 150, y: 34, w: 416, h: 392 };
+const COL = { a: 14, b: 66, c: 262, d: 312, e: 402 };
+
+let folderArt = null;
+/** 펼쳐 놓은 비닐 결재판. 왼쪽 표지는 화면 밖으로 잘린다 */
+function folder() {
+  if (folderArt) return folderArt;
+  const c = document.createElement('canvas');
+  c.width = 640;
+  c.height = 480;
+  const x = c.getContext('2d');
+  const r = rng(5);
+  const box = (a, b, w, h, col) => {
+    x.fillStyle = col;
+    x.fillRect(a, b, w, h);
+  };
+  const vinyl = (a, w) => {
+    box(a, 12, w, 460, '#1c090a');
+    box(a + 2, 14, w - 4, 456, '#3c1517');
+    box(a + 2, 14, w - 4, 2, '#5c2626');
+    for (let i = 0; i < w * 16; i++) box(a + 2 + Math.floor(r() * (w - 6)), 16 + Math.floor(r() * 452), 2, 1, r() < 0.55 ? 'rgba(0,0,0,0.16)' : 'rgba(255,190,170,0.05)');
+    // 박음질
+    for (let j = 22; j < 460; j += 8) for (const i of [a + 7, a + w - 8]) box(i, j, 1, 4, '#8a6a4c');
+    for (let i = a + 12; i < a + w - 14; i += 8) for (const j of [20, 462]) box(i, j, 4, 1, '#8a6a4c');
+  };
+  vinyl(-70, 196);
+  vinyl(134, 448);
+  box(126, 16, 8, 452, '#120506');
+  // 금박
+  x.textAlign = 'center';
+  x.textBaseline = 'top';
+  const gilt = (t, px, py, font) => {
+    x.font = font;
+    x.fillStyle = '#1c090a';
+    x.fillText(t, px + 1, py + 1);
+    x.fillStyle = '#b8994c';
+    x.fillText(t, px, py);
+  };
+  gilt('결', 60, 62, FONT.h1);
+  gilt('재', 60, 112, FONT.h1);
+  box(34, 164, 52, 1, '#b8994c');
+  gilt('백화빌라', 60, 174, FONT.body);
+  gilt('관리사무소', 60, 190, FONT.body);
+  // 빨간 볼펜
+  box(58, 268, 12, 150, 'rgba(0,0,0,0.35)');
+  box(54, 262, 10, 132, '#d9d5c8');
+  box(54, 262, 3, 132, '#f1eee4');
+  box(62, 262, 2, 132, '#a9a596');
+  box(56, 246, 6, 16, '#a8231a');
+  box(54, 394, 10, 14, '#a8231a');
+  box(56, 408, 6, 8, '#c9c5b8');
+  box(58, 416, 2, 5, '#6c675c');
+  box(64, 268, 3, 40, '#8f8b7e');
+  folderArt = c;
+  return c;
+}
+
+/** 책상에 앉아 있을 때의 모든 것: 물건 고르기, 벨 받기, CCTV, 외근 버튼, 근무일지 */
 export class DeskUI {
   constructor(g) {
     this.g = g;
@@ -17,6 +78,7 @@ export class DeskUI {
     this.yaw = 0;
     this.pitch = 0;
     this.dir = new THREE.Vector3(0, 0, -1);
+    this.aim = { x: 0, y: 0 };
     this.reset();
   }
 
@@ -44,15 +106,18 @@ export class DeskUI {
     g.setMode('desk');
     g.audio.zone('office');
     g.player.teleport(3.0, 0, 5.4, 0, 0);
+    this.aim.x = this.aim.y = 0;
     this.place(0);
   }
 
   place(dt) {
     const d = this.g.map.deskCam;
-    const m = this.g.input.mouse;
-    const k = dt ? 1 - Math.exp(-dt * 5) : 1;
-    const ty = this.g.ui.cursor ? -(m.x / 640 - 0.5) * 0.34 : 0;
-    const tp = this.g.ui.cursor ? -(m.y / 480 - 0.5) * 0.16 : 0;
+    const { mouse: m, touch } = this.g.input;
+    const k = dt ? 1 - Math.exp(-dt * (touch ? 14 : 5)) : 1;
+    // 마우스는 가리키는 쪽으로, 손가락은 밀어 놓은 만큼 고개를 돌린다
+    const a = touch ? this.aim : this.g.ui.cursor ? { x: m.x / 640 - 0.5, y: m.y / 480 - 0.5 } : { x: 0, y: 0 };
+    const ty = -a.x * 0.34;
+    const tp = -a.y * 0.16;
     this.yaw += (ty - this.yaw) * k;
     this.pitch += (tp - this.pitch) * k;
     const t = this.g.time;
@@ -73,6 +138,10 @@ export class DeskUI {
     const g = this.g;
     const inp = g.input;
     g.player.shake = Math.max(0, g.player.shake - dt * 1.6);
+    if (live && inp.touch && !this.cctv) {
+      this.aim.x = clamp(this.aim.x - inp.drag.x / 141, -0.5, 0.5);
+      this.aim.y = clamp(this.aim.y - inp.drag.y / 66, -0.5, 0.5);
+    }
     this.place(dt);
     if (this.exit) this.exit.t += dt;
     if (this.incoming) this.incoming.t += dt;
@@ -125,8 +194,10 @@ export class DeskUI {
   pointer(ui, live) {
     const g = this.g;
     const items = g.map.desk;
+    const { big } = ui;
+    const { mouse: m, touch } = g.input;
     this.hover = null;
-    if (live && !this.cctv && ui.cursor && ui.hot == null && !g.dlg.covers(g.input.mouse)) {
+    if (live && !this.cctv && ui.cursor && m.over && ui.hot == null && !g.dlg.covers(m)) {
       const d = this.pointerDir(new THREE.Vector3());
       let best = 1e9;
       for (const id of g.dlg.active ? CHECK : Object.keys(items)) {
@@ -149,13 +220,15 @@ export class DeskUI {
     ui.hot = `desk-${this.hover}`;
     ui.cursorKind = 'hand';
     const it = items[this.hover];
-    const m = g.input.mouse;
-    const w = Math.max(ui.measure(it.osd, FONT.h2), ui.measure(it.hint, FONT.body)) / 2 + 24;
-    const x = Math.max(w, Math.min(640 - w, m.x));
-    const y = Math.max(92, m.y - 62);
+    const font = big ? FONT.h3 : FONT.body;
+    const key = touch ? null : KEYS[this.hover];
+    const hint = key ? `${it.hint}  (${key})` : it.hint;
+    const w = Math.max(ui.measure(it.osd, FONT.h2), ui.measure(hint, font)) / 2 + 12;
+    const x = clamp(m.x, w, 640 - w);
+    // 손가락에 가리지 않을 만큼 위에 띄운다
+    const y = Math.max(92, m.y - (touch ? 118 : 62));
     ui.osd(it.osd, x, y, { align: 'center' });
-    const key = KEYS[this.hover];
-    ui.osd(key ? `${it.hint}  (${key})` : it.hint, x, y + 28, { font: FONT.body, align: 'center', color: INK.blue });
+    ui.osd(hint, x, y + 28, { font, align: 'center', color: INK.red, back: true });
     if (g.input.eatClick()) this.use(this.hover);
   }
 
@@ -249,20 +322,24 @@ export class DeskUI {
   drawCCTV(ui) {
     const g = this.g;
     const c = g.map.cctv[this.ch];
-    ui.osd(c.name, 26, 44, { font: FONT.h2, color: INK.white });
-    ui.osd(c.sub, 26, 72, { font: FONT.talk, color: INK.white });
-    if (ui.blink(0.9)) ui.rect(594, 50, 10, 10, INK.red);
-    ui.osd('REC', 588, 48, { font: FONT.talk, align: 'right', color: INK.white });
-    ui.osd(`${g.hud.dateText()} ${g.hud.clockText()}`, 26, 444, { font: FONT.body, color: INK.white });
-    for (const [x, y, a, b] of [[22, 98, 1, 1], [618, 98, -1, 1], [22, 428, 1, -1], [618, 428, -1, -1]]) {
+    const { big } = ui;
+    // 작은 화면에서는 통화 메모지 밑으로 내려간다
+    const top = big ? Math.max(48, g.dlg.memoEnd) : 44;
+    ui.osd(c.name, 26, top, { font: FONT.h2, color: INK.white });
+    ui.osd(c.sub, 26, top + 28, { font: big ? FONT.h3 : FONT.talk, color: INK.white });
+    if (ui.blink(0.9)) ui.rect(594, top + 6, 10, 10, INK.red);
+    ui.osd('REC', 588, top + (big ? 1 : 4), { font: big ? FONT.h3 : FONT.talk, align: 'right', color: INK.white });
+    ui.osd(`${g.hud.dateText()} ${g.hud.clockText()}`, 26, big ? 438 : 444, { font: big ? FONT.h3 : FONT.body, color: INK.white });
+    const [u, v] = [top + (big ? 62 : 54), big ? 424 : 428];
+    for (const [x, y, a, b] of [[22, u, 1, 1], [618, u, -1, 1], [22, v, 1, -1], [618, v, -1, -1]]) {
       ui.rect(a > 0 ? x : x - 18, y, 18, 1, '#cfe9d3', 0.6);
       ui.rect(x, b > 0 ? y : y - 18, 1, 18, '#cfe9d3', 0.6);
     }
+    if (g.input.touch) return;
     // 통화 중에는 대사창이 아래를 차지하므로 단추를 위로 올린다
     const talk = g.dlg.active;
     for (let i = 0; i < 3; i++) {
-      const alert = this.motion === i && ui.blink(3);
-      const o = { selected: i === this.ch, font: FONT.bold, color: alert ? INK.red : INK.white, line: alert ? INK.red : undefined };
+      const o = { selected: i === this.ch, font: FONT.bold, alert: this.motion === i };
       if (ui.button(`cam${i}`, `CAM ${i + 1}`, talk ? 330 + i * 66 : 208 + i * 78, talk ? 76 : 438, talk ? 60 : 70, 24, o)) this.channel(i);
     }
     const ey = talk ? 81 : 443;
@@ -275,22 +352,42 @@ export class DeskUI {
   draw(ui, live) {
     const g = this.g;
     if (this.paper) return this.drawSettle(ui);
+    const { touch } = g.input;
     g.hud.drawTop(ui);
     if (this.cctv) this.drawCCTV(ui);
-    g.hud.drawAlarm(ui);
-    if (!this.cctv) g.hud.drawObjective(ui);
-    g.hud.drawHint(ui, this.cctv ? 104 : 74);
-    if (this.incoming && !g.dlg.active && this.incoming.t > 1.2) {
-      const t = this.incoming.kind === 'phone' ? '전화가 울린다' : `인터폰이 울린다  ${this.incoming.lamp}`;
-      const w = ui.measure(t, FONT.bold) + 96;
-      ui.rect(320 - w / 2, 408, w, 24, '#0c1d4d', 0.9);
-      ui.frame(320 - w / 2, 408, w, 24, ui.blink(3) ? INK.yellow : '#50649c');
-      ui.text(t, 320 - w / 2 + 14, 414, { font: FONT.bold });
-      if (ui.button('pickup', '[E] 받기', 320 + w / 2 - 70, 410, 68, 20, { font: FONT.body, color: INK.yellow })) this.pickUp();
-    } else if (this.exit && !g.dlg.active && !this.cctv) {
-      if (ui.button('goout', '[외근 나가기]  G', 244, 404, 152, 28, { font: FONT.bold, color: INK.yellow, line: ui.blink(1.4) ? INK.yellow : '#57616d' })) this.use('flashlight');
+    if (ui.big) {
+      // 알림, 목표, 안내를 위에서부터 차례로 쌓는다
+      let y = Math.max(48, g.dlg.memoEnd) + (this.cctv ? 66 : 0);
+      y += g.hud.drawAlarm(ui, y);
+      if (!this.cctv) y += g.hud.drawObjective(ui, y);
+      g.hud.drawHint(ui, y + 4);
+    } else {
+      g.hud.drawAlarm(ui);
+      if (!this.cctv) g.hud.drawObjective(ui);
+      g.hud.drawHint(ui, this.cctv ? 104 : 74);
     }
-    if (!this.cctv && live) this.drawKeys(ui);
+    if (this.incoming && !g.dlg.active && this.incoming.t > 1.2) this.drawRing(ui);
+    else if (this.exit && !touch && !g.dlg.active && !this.cctv) {
+      if (ui.button('goout', '[외근 나가기]  G', 244, 404, 152, 28, { font: FONT.bold, color: INK.yellow, line: ui.blink(1.4) ? INK.yellow : undefined })) this.use('flashlight');
+    }
+    if (!this.cctv && live && !touch) this.drawKeys(ui);
+  }
+
+  drawRing(ui) {
+    const { kind, lamp } = this.incoming;
+    const t = kind === 'phone' ? '전화가 울린다' : `인터폰이 울린다  ${lamp}`;
+    const line = ui.blink(3) ? INK.yellow : INK.red;
+    if (this.g.input.touch) {
+      const font = ui.big ? FONT.h3 : FONT.talk;
+      const w = ui.measure(t, font) + 64;
+      if (ui.button('pickup', t, 320 - w / 2, 410, w, 44, { font, color: INK.yellow, fill: '#160907', alpha: 0.9, line })) this.pickUp();
+      return;
+    }
+    const w = ui.measure(t, FONT.bold) + 96;
+    ui.rect(320 - w / 2, 408, w, 24, '#160907', 0.9);
+    ui.frame(320 - w / 2, 408, w, 24, line);
+    ui.text(t, 320 - w / 2 + 14, 414, { font: FONT.bold });
+    if (ui.button('pickup', '[E] 받기', 320 + w / 2 - 70, 410, 68, 20, { font: FONT.body, color: INK.yellow })) this.pickUp();
   }
 
   /** 맨 아랫줄의 단축키. 마우스로 눌러도 된다. 통화 중에는 대조할 것만 남는다 */
@@ -314,9 +411,9 @@ export class DeskUI {
     });
   }
 
-  // ───────── 일일 정산 ─────────
+  // ───────── 야간 근무일지 ─────────
 
-  /** 하루치 일당과 위반을 셈한다. 다음 근무로 넘어가겠다고 누르면 풀린다 */
+  /** 하루치 일당과 위반을 근무일지에 적어 결재판에 올린다. 다음 근무로 넘어가겠다고 누르면 풀린다 */
   settle() {
     const g = this.g;
     const s = g.s;
@@ -331,7 +428,7 @@ export class DeskUI {
     let bad = 0;
     for (const n of [...seen.keys()].sort()) {
       const r = seen.get(n);
-      lines.push([`제${n}조`, r.ok ? '준수' : r.note, r.ok ? 0 : PAY.rule]);
+      lines.push([`제${n}조`, r.ok ? '이상 없음' : r.note, r.ok ? 0 : PAY.rule]);
       if (!r.ok) {
         pay += PAY.rule;
         bad++;
@@ -341,12 +438,9 @@ export class DeskUI {
       lines.push(['과실', f, PAY.fault]);
       pay += PAY.fault;
     }
-    s.pay += Math.max(0, pay);
-    const sheet = new Sheet(392, 396, 'slip', 30 + s.day);
-    sheet.t('일일 근무 정산서', 196, 20, { font: FONT.h3, align: 'center' });
-    sheet.t(`${DAYS[s.day].year}  ${DAYS[s.day].title}`, 196, 48, { align: 'center', color: PEN.gray });
-    sheet.line(28, 68, 336, PEN.black, 0.9, 2);
-    this.paper = { sheet: sheet.c, lines, pay: Math.max(0, pay), bad, t: 0, n: 0, done: false, note: ownerNote(s, bad), from: s.susStart, to: s.suspicion, stamped: false };
+    pay = Math.max(0, pay);
+    s.pay += pay;
+    this.paper = { ...this.logbook(s, lines, pay, ownerNote(s, bad)), t: 0, n: 0, hit: 0, scroll: 0, moved: false, ready: false, done: false };
     g.audio.play('paper');
     g.audio.zone('paper');
     const p = this.paper;
@@ -355,69 +449,146 @@ export class DeskUI {
     });
   }
 
+  /** 인쇄된 빈 양식과, 그 위에 한 줄씩 적어 나갈 순서 [소리, 줄의 높이, 그리기, 앞 줄과의 틈] */
+  logbook(s, lines, pay, note) {
+    const d = DAYS[s.day];
+    const p = new Sheet(LOG.w, LOG.h, 'slip', 30 + s.day);
+    const { a, b, c, d: e, e: end } = COL;
+    p.t('야간 근무일지', a + 4, 20, { font: FONT.h3 });
+    p.line(a + 4, 44, 122, PEN.black, 0.8, 2);
+    p.t(`${d.year} (${d.dow})  22:00 ~ 06:00`, a + 4, 53);
+    p.t('근무자   야간 관리원', a + 4, 69);
+    const sign = p.approval(end - 154, 16, ['담당', '반장', '소장'], 46, 62);
+    p.hand('관리원', sign[0].x + 6, sign[0].y + 17, { font: FONT.body, color: PEN.black });
+    p.pen([[sign[1].x + sign[1].w - 5, sign[1].y + 5], [sign[1].x + 5, sign[1].y + sign[1].h - 6]], PEN.black);
+
+    // 표. 남는 줄은 비워 두고 여백 표시를 한다
+    const row = 21;
+    const rows = Math.max(6, lines.length + 1);
+    const top = 88;
+    const at = (i) => top + row * (i + 1);
+    p.line(a, top, end - a, 'rgba(60,40,20,0.16)', 1, row);
+    p.line(a, top, end - a, PEN.black, 0.9, 2);
+    [['구분', a + 8], ['점검 내용', b + 8], ['확인', c + 13], ['금액', e + 34]].forEach(([t, x]) => p.t(t, x, top + 6, { font: FONT.bold }));
+    for (let i = 0; i < rows; i++) p.line(a, at(i), end - a, PEN.black, 0.35);
+    const foot = at(rows);
+    p.line(a, foot, end - a, PEN.black, 0.9, 2);
+    for (const x of [b, c, e]) p.vline(x, top, foot - top, PEN.black, 0.45);
+    if (lines.length + 1 < rows) p.t('― 이하 여백 ―', (b + c) / 2, at(lines.length + 1) + 5, { align: 'center', color: PEN.gray, alpha: 0.7 });
+    p.t('받을 돈', a + 8, foot + 10, { font: FONT.bold });
+    p.line(a, foot + 32, end - a, PEN.black, 0.35);
+    p.t('의심', a + 8, foot + 38, { font: FONT.bold });
+    p.line(a, foot + 55, end - a, PEN.black, 0.9);
+    p.t('소장', a + 14, foot + 68, { font: FONT.bold });
+    p.t('지시', a + 14, foot + 84, { font: FONT.bold });
+    p.vline(b, foot, 114, PEN.black, 0.45);
+    p.line(a, foot + 114, end - a, PEN.black, 0.9, 2);
+    p.vline(a, top, foot + 115 - top, PEN.black, 0.8);
+    p.vline(end - 1, top, foot + 115 - top, PEN.black, 0.8);
+
+    const money = (t, y, font = FONT.body) => {
+      p.x.font = font;
+      p.hand(t, end - 10 - p.x.measureText(t).width, y, { font });
+    };
+    const steps = [['pen', at(0), () => {
+      p.t('일당', a + 8, at(0) + 5);
+      p.t('야간 근무 8시간', b + 8, at(0) + 5);
+      money(won(PAY.base), at(0) + 5);
+    }]];
+    lines.forEach(([head, text, cut], i) => {
+      const y = at(i + 1);
+      steps.push([cut < 0 ? 'stamp' : 'pen', y, () => {
+        p.t(head, a + 8, y + 5);
+        if (cut < 0) {
+          p.t(text, b + 8, y + 5, { color: PEN.ball });
+          p.mark('위반', c + 6, y + 2, 38, 17, { solid: true, tilt: 0.05 });
+          money(`-${won(-cut)}`, y + 5);
+        } else {
+          p.t(text, b + 8, y + 5);
+          p.check(c + 18, y + 4);
+        }
+      }]);
+    });
+    steps.push(['pen', foot, () => money(won(pay), foot + 7, FONT.h3)]);
+    steps.push(['pen', foot + 32, () => {
+      const up = Math.round(s.suspicion - s.susStart);
+      p.t(up > 3 ? '늘었다' : up < -3 ? '줄었다' : '그대로다', b + 8, foot + 38, { color: up > 3 ? PEN.ball : PEN.black });
+      for (let i = 0; i < 5; i++) {
+        const x = end - 92 + i * 17;
+        const full = s.suspicion > i * 20 + 10;
+        p.box(x, foot + 37, 15, 15, PEN.black, 0.6);
+        if (full) p.line(x + 1, foot + 38, 13, i >= 3 ? PEN.ink : PEN.black, 0.9, 13);
+        if (full) p.t('白', x + 2, foot + 39, { color: '#efe7d2' });
+      }
+    }]);
+    steps.push(['pen', foot + 60, () => note.split('\n').forEach((l, i) => p.hand(l, b + 12, foot + 66 + i * 22))]);
+    // 마지막으로 맨 위 소장 칸에 도장이 찍힌다. 작은 화면은 지시를 읽을 틈을 두고 올라간다
+    steps.push(['stamp', 0, () => {
+      const { x, y, w, h } = sign[2];
+      p.round(x + w / 2, y + h / 2, 18);
+    }, this.g.ui.big ? 2.8 : 0.9]);
+    let t = 0.5;
+    for (const step of steps) step.at = t += step[3] ?? 0.42;
+    return { sheet: p, steps, end: t };
+  }
+
   updateSettle(dt) {
     const p = this.paper;
     if (!p) return;
-    const g = this.g;
+    const { input, audio, ui } = this.g;
     p.t += dt;
-    const total = p.lines.length + 4;
-    const n = Math.min(total, Math.floor((p.t - 0.5) / 0.42));
-    if (n > p.n) {
-      p.n = n;
-      g.audio.play(n === total ? 'stamp' : 'dot', { gain: 0.8 });
+    p.hit = Math.max(0, p.hit - dt);
+    const total = p.steps.length;
+    let sound = null;
+    while (p.n < total && p.t >= p.steps[p.n].at) {
+      const [kind, y, write] = p.steps[p.n++];
+      write();
+      sound = kind;
+      p.row = y;
     }
-    if (p.n < total && (g.input.eat('Space', 'Enter', 'KeyE') || g.input.eatClick())) p.t = 0.5 + total * 0.42;
-    else if (p.n >= total && p.t > 0.9 + total * 0.42 && g.input.eat('Space', 'Enter', 'KeyE')) p.done = true;
+    if (sound) {
+      p.sheet.c.ver = p.n;
+      if (sound === 'stamp') p.hit = 0.07;
+      audio.play(sound, { gain: 0.8 });
+    }
+    p.ready = p.n >= total && p.t > p.end + 0.4;
+    if (ui.big) {
+      // 적고 있는 줄을 따라 내려가고, 손가락으로 밀면 그 자리에 선다
+      const max = LOG.h * 1.5 + 20 - 480;
+      if (input.drag.y) p.moved = true;
+      const goal = p.moved ? p.scroll - input.drag.y : p.low ? max : (p.row ?? 0) * 1.5 - 300;
+      p.scroll = clamp(p.moved ? goal : p.scroll + (goal - p.scroll) * Math.min(1, dt * 5), 0, max);
+    }
+    if (p.n < total && (input.eat('Space', 'Enter', 'KeyE') || input.eatClick())) {
+      p.t = p.end;
+      p.low = true;
+    } else if (p.ready && input.eat('Space', 'Enter', 'KeyE')) p.done = true;
   }
 
   drawSettle(ui) {
     const p = this.paper;
-    const x = 124;
     const e = 1 - (1 - Math.min(1, p.t * 3)) ** 3;
-    const y = Math.round(34 + (1 - e) * 80);
-    ui.dim(0.72);
-    ui.rect(x + 6, y + 7, 392, 396, '#000', 0.5 * e);
-    ui.image(p.sheet, x, y, 392, 396, e);
-    const won = (n) => `${n.toLocaleString('ko-KR')}원`;
-    const T = (str, tx, ty, o = {}) => ui.text(str, x + tx, y + ty, { color: PEN.black, shadow: false, ...o });
-    let ty = 80;
-    if (p.n >= 1) {
-      T('일당', 32, ty, { font: FONT.bold });
-      T(won(PAY.base), 360, ty, { align: 'right' });
+    const hit = p.hit > 0 ? 2 : 0;
+    const { w, h } = LOG;
+    ui.dim(0.74);
+    if (ui.big) {
+      ui.at(1.5, 8, 10 + (1 - e) * 80 + hit - p.scroll, () => ui.sheet(p.sheet.c, 0, 0, e));
+      return;
     }
-    ty += 24;
-    p.lines.forEach((l, i) => {
-      if (p.n < i + 2) return;
-      const bad = l[2] < 0;
-      T(l[0], 32, ty + i * 21, { font: FONT.bold, color: bad ? PEN.red : PEN.black });
-      T(l[1], 82, ty + i * 21, { color: bad ? PEN.red : PEN.black });
-      T(bad ? `-${won(-l[2])}` : '○', 360, ty + i * 21, { align: 'right', color: bad ? PEN.red : PEN.blue });
-    });
-    ty += p.lines.length * 21 + 6;
-    const k = p.n - p.lines.length;
-    if (k >= 2) {
-      ui.rect(x + 28, y + ty, 336, 1, PEN.black);
-      T('받을 돈', 32, ty + 9, { font: FONT.bold });
-      T(won(p.pay), 360, ty + 6, { align: 'right', font: FONT.h3 });
-    }
-    if (k >= 3) {
-      const d = Math.round(p.to - p.from);
-      T('의심', 32, ty + 38, { font: FONT.bold });
-      const word = d > 3 ? '늘었다' : d < -3 ? '줄었다' : '그대로다';
-      T(word, 82, ty + 38, { color: d > 3 ? PEN.red : PEN.black });
-      for (let i = 0; i < 5; i++) {
-        const full = p.to > i * 20 + 10;
-        ui.rect(x + 278 + i * 17, y + ty + 37, 14, 14, full ? (i >= 3 ? '#b3301f' : '#2a251b') : '#cfc8b2');
-        if (full) ui.text('白', x + 279 + i * 17, y + ty + 38, { color: '#efe7d2', shadow: false });
-      }
-    }
-    if (k >= 4) {
-      const ny = 330;
-      p.note.split('\n').forEach((l, i) => T(l, 34, ny + i * 22, { font: FONT.talk, color: PEN.blue }));
-      ui.rect(x + 312, y + 322, 50, 50, '#b02a1c', 0.88);
-      ui.frame(x + 315, y + 325, 44, 44, '#e6d8b6', 0.9);
-      ui.text('白', x + 337, y + 335, { font: FONT.h2r, align: 'center', color: '#e6d8b6', shadow: false });
-      if (p.t > 0.9 + (p.lines.length + 4) * 0.42 && ui.button('next', '다음 근무로  ▶', 250, 440, 140, 25, { font: FONT.bold, color: INK.yellow })) p.done = true;
-    }
+    const dy = Math.round((1 - e) * 80) + hit;
+    const y = LOG.y + dy;
+    ui.image(folder(), 0, dy, 640, 480, e);
+    ui.rect(LOG.x + 4, y + 5, w, h, '#000', 0.45 * e);
+    ui.image(p.sheet.c, LOG.x, y, w, h, e);
+    // 서류를 문 집게
+    const cx = LOG.x + w / 2;
+    ui.rect(cx - 50, y - 14, 100, 21, '#0c0c0c', 0.5 * e);
+    ui.rect(cx - 52, y - 17, 100, 20, '#8d8f8e', e);
+    ui.rect(cx - 52, y - 17, 100, 3, '#d2d3cf', e);
+    ui.rect(cx - 52, y, 100, 3, '#4a4b4a', e);
+    ui.rect(cx - 27, y - 24, 50, 11, '#6e706f', e);
+    ui.rect(cx - 27, y - 24, 50, 2, '#b4b5b1', e);
+    ui.rect(cx - 5, y - 11, 6, 6, '#3a3b3a', e);
+    if (p.ready && !ui.input.touch && ui.button('next', '다음 근무로  ▶', cx - 70, 436, 140, 26, { font: FONT.bold, color: INK.yellow })) p.done = true;
   }
 }

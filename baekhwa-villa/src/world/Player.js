@@ -107,9 +107,12 @@ export class Player {
       if (input.held('KeyS')) fz -= 1;
       if (input.held('KeyD')) fx += 1;
       if (input.held('KeyA')) fx -= 1;
+      // 스틱은 민 만큼만 빨라진다
+      fx += input.stick.x;
+      fz += input.stick.y;
     }
-    this.running = this.canMove && (fx || fz) && input.held('ShiftLeft', 'ShiftRight') && fz >= 0;
-    const L = Math.hypot(fx, fz) || 1;
+    this.running = this.canMove && (fx || fz) && input.held('ShiftLeft', 'ShiftRight') && fz > -0.3;
+    const L = Math.max(1, Math.hypot(fx, fz));
     const max = (this.running ? 3.75 : 2.05) * this.runFactor;
     const s = Math.sin(this.yaw);
     const c = Math.cos(this.yaw);

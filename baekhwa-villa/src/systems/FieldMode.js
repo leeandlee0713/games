@@ -1,4 +1,4 @@
-import { FONT, INK } from '../engine/UICanvas.js';
+import { FONT, INK, ALERT } from '../engine/UICanvas.js';
 import { EXAMINE } from '../data/ScenarioData.js';
 
 /** 바라보는 곳의 상자까지 거리. 안 맞으면 null */
@@ -86,7 +86,7 @@ export class FieldMode {
     const free = live && !this.busy;
     p.canMove = free && !this.mini;
     p.canLook = live && !g.docs.active && !this.frozen;
-    if (g.dlg.choices) p.canLook = live && g.input.locked && !g.input.held('ArrowUp', 'ArrowDown');
+    if (g.dlg.choices) p.canLook = live && (g.input.touch || g.input.locked) && !g.input.held('ArrowUp', 'ArrowDown');
     this.tip = Math.max(0, this.tip - dt);
 
     if (free && g.input.eat('KeyF')) {
@@ -146,7 +146,7 @@ export class FieldMode {
     const a = this.actions[s.id];
     if (a?.hold) {
       a.prog ??= 0;
-      if (inp.held('KeyE') || (inp.locked && inp.mouse.down)) {
+      if (inp.held('KeyE') || (inp.locked && inp.mouse.down) || inp.pressing) {
         this.holding = s.id;
         a.prog += dt / (typeof a.hold === 'function' ? a.hold() : a.hold);
         a.tick?.(dt, a.prog);
@@ -158,7 +158,7 @@ export class FieldMode {
       } else if (!a.keep) a.prog = 0;
       return;
     }
-    if (!inp.eat('KeyE') && !(inp.locked && inp.eatClick())) return;
+    if (!inp.eat('KeyE') && !((inp.locked || inp.touch) && inp.eatClick())) return;
     if (a) return a.run();
     const d = this.docFor(s.id);
     if (d) {
@@ -176,8 +176,12 @@ export class FieldMode {
   draw(ui) {
     const g = this.g;
     if (g.docs.active) return;
+    const { big } = ui;
+    const { touch } = g.input;
+    const font = big ? FONT.h3 : FONT.body;
     g.hud.drawTop(ui);
-    g.hud.drawObjective(ui);
+    // 작은 화면에서는 정비판이 목표가 있던 자리까지 차지한다
+    if (!(big && this.mini)) g.hud.drawObjective(ui);
     if (this.mini) {
       this.mini.draw(ui);
       return;
@@ -195,22 +199,35 @@ export class FieldMode {
       }
       ui.osd(a?.osd ?? s.osd, 320, 262, { align: 'center' });
       const hint = a?.hint ?? (s.id === 'mailbox' ? '우편함을 들여다본다' : s.id === 'board' ? '게시물을 읽는다' : '살펴본다');
-      ui.osd(a?.hold ? `[E] 누르고 있기  ${hint}` : `[E] ${hint}`, 320, 291, { font: FONT.body, color: INK.blue, align: 'center' });
+      const how = touch ? (a?.hold ? '길게 눌러 ' : '') : a?.hold ? '[E] 누르고 있기  ' : '[E] ';
+      ui.osd(how + hint, 320, 291, { font, color: INK.red, align: 'center', back: true });
       if (a?.hold && a.prog > 0) {
-        ui.rect(260, 312, 120, 8, '#05070b', 0.85);
-        ui.rect(261, 313, 118 * Math.min(1, a.prog), 6, INK.yellow);
+        const [w, h, y] = big ? [220, 14, 322] : [120, 8, 312];
+        ui.rect(320 - w / 2, y, w, h, '#0b0706', 0.85);
+        ui.rect(321 - w / 2, y + 1, (w - 2) * Math.min(1, a.prog), h - 2, INK.yellow);
       }
     }
-    if (this.noise && this.noise.v > 0.02) {
-      ui.osd('소리', 236, 330, { font: FONT.body, color: this.noise.v > 0.65 ? INK.red : INK.white });
-      ui.rect(270, 332, 130, 9, '#05070b', 0.85);
-      ui.rect(271, 333, 128 * Math.min(1, this.noise.v), 7, this.noise.v > 0.65 ? INK.red : '#cfcabb');
-    }
-    if (!g.input.locked && !g.menu.active) {
+    if (this.noise && this.noise.v > 0.02) this.drawNoise(ui, this.noise.v, big ? 352 : 330);
+    if (touch) {
+      if (this.tip > 0) ui.osd('스틱으로 걷고, 화면을 밀어 둘러본다', 320, 446, { font: big ? FONT.h3 : FONT.talk, align: 'center', color: INK.white, alpha: Math.min(1, this.tip) });
+    } else if (!g.input.locked && !g.menu.active) {
       const t = g.input.lockFailed ? '화면을 클릭해 시점을 고정하거나, 드래그 · 방향키로 돌린다' : '화면을 클릭하면 시점이 고정된다';
       ui.osd(t, 320, 424, { font: FONT.body, align: 'center', color: INK.white });
     } else if (this.tip > 0) {
       ui.osd('WASD 이동   SHIFT 뛰기   E 상호작용   F 손전등   Q 수칙집   ESC 일시정지', 320, 448, { font: FONT.body, align: 'center', color: INK.white, alpha: Math.min(1, this.tip) });
     }
+  }
+
+  /** 내가 낸 소리. 들킬 만큼 커지면 이름표와 막대가 함께 번쩍인다 */
+  drawNoise(ui, v, y) {
+    const { big } = ui;
+    const loud = v > 0.65;
+    const [x, w, h] = big ? [232, 220, 20] : [236, 164, 13];
+    const font = big ? FONT.h3 : FONT.body;
+    const lw = big ? 52 : 30;
+    if (loud) ui.warn('소리', x - 4, y - 3, lw, h + 6, { font, hz: 4 });
+    else ui.osd('소리', x, y, { font, color: INK.white });
+    ui.rect(x + lw + 4, y + 1, w - lw, h - 3, '#0b0706', 0.85);
+    ui.rect(x + lw + 5, y + 2, (w - lw - 2) * Math.min(1, v), h - 5, loud ? (ui.blink(4) ? ALERT.on : ALERT.line) : '#cfcabb');
   }
 }

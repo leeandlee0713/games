@@ -20,13 +20,14 @@ export const FONT = {
 
 export const INK = {
   yellow: '#f4df4e',
-  blue: '#62b4ff',
+  red: '#ff6450',
   white: '#ece8dc',
   dim: '#bcb7a4',
-  red: '#ff5f47',
-  green: '#86e594',
   black: '#07090c',
 };
+
+/** 강조하는 글자도 붉은색이라, 경고는 꽉 찬 칸과 깜빡임으로 따로 알아보게 한다 */
+export const ALERT = { on: '#d42a14', off: '#5c130b', text: '#fff2cf', dim: '#e2a797', line: '#ff8a70' };
 
 /** 문단을 폭에 맞춰 나눈다. 띄어쓰기를 우선하고, 한 덩어리가 길면 글자에서 끊는다. */
 export function wrapText(x, str, width) {
@@ -67,7 +68,11 @@ export class UICanvas {
     this.hot = null;
     this.lastHot = null;
     this.blocked = false;
+    // 휴대폰처럼 화면이 작을 때 글씨와 누르는 자리를 키운다
+    this.big = false;
+    this.tf = { k: 1, x: 0, y: 0 };
     this.cache = new Map();
+    this.sheets = new WeakMap();
   }
 
   begin(dt) {
@@ -81,7 +86,31 @@ export class UICanvas {
   end() {
     if (this.hot !== this.lastHot && this.hot != null) this.audio?.play('tick', { bus: this.audio.ui });
     this.lastHot = this.hot;
-    if (this.cursor) this.drawCursor();
+    if (this.cursor && !this.input.touch) this.drawCursor();
+  }
+
+  /** fn 이 그리는 것을 k 배로 키워 (x, y) 만큼 옮긴다. 누르는 자리도 같이 따라간다 */
+  at(k, x, y, fn) {
+    const c = this.x;
+    const p = this.tf;
+    this.tf = { k: p.k * k, x: p.x + p.k * x, y: p.y + p.k * y };
+    c.save();
+    c.translate(x, y);
+    c.scale(k, k);
+    fn();
+    c.restore();
+    this.tf = p;
+  }
+
+  /** (ox, oy) 를 제자리에 두고 k 배로 키운다 */
+  zoom(k, ox, oy, fn) {
+    if (k === 1) fn();
+    else this.at(k, ox * (1 - k), oy * (1 - k), fn);
+  }
+
+  /** '{Space 로|화면을 눌러} 넘긴다' 처럼 적힌 안내에서 지금 쓰는 조작에 맞는 쪽을 고른다 */
+  say(str) {
+    return str.replace(/\{([^|}]*)\|([^}]*)\}/g, this.input.touch ? '$2' : '$1');
   }
 
   blink(hz = 1.6) {
@@ -107,7 +136,7 @@ export class UICanvas {
     c.globalAlpha = 1;
   }
 
-  /** 비디오 데크의 화면 표시처럼 두꺼운 검은 테두리를 두른 글자 */
+  /** CCTV 녹화기의 화면 표시처럼 두꺼운 검은 테두리를 두른 글자 */
   osd(str, x, y, o = {}) {
     const c = this.x;
     c.font = o.font ?? FONT.h2;
@@ -116,6 +145,13 @@ export class UICanvas {
     c.globalAlpha = o.alpha ?? 1;
     const px = Math.round(x);
     const py = Math.round(y);
+    // 붉은 글씨는 불빛이나 간판에 겹치면 묻힌다. 어두운 띠를 깔아 준다
+    if (o.back) {
+      const w = Math.ceil(c.measureText(str).width);
+      const left = o.align === 'center' ? px - w / 2 : o.align === 'right' ? px - w : px;
+      this.rect(Math.round(left) - 7, py - 4, w + 14, parseInt(o.font ?? FONT.h2, 10) + 8, '#080505', 0.72 * (o.alpha ?? 1));
+      c.globalAlpha = o.alpha ?? 1;
+    }
     c.fillStyle = '#05070b';
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [2, 2], [1, 2], [2, 1]]) c.fillText(str, px + dx, py + dy);
     c.fillStyle = o.color ?? INK.yellow;
@@ -159,8 +195,17 @@ export class UICanvas {
   }
 
   panel(x, y, w, h, o = {}) {
-    this.rect(x, y, w, h, o.fill ?? '#080b10', o.alpha ?? 0.8);
-    this.frame(x, y, w, h, o.line ?? '#6f7a86', o.lineAlpha ?? 0.8);
+    this.rect(x, y, w, h, o.fill ?? '#0b0908', o.alpha ?? 0.8);
+    this.frame(x, y, w, h, o.line ?? '#7d756c', o.lineAlpha ?? 0.8);
+  }
+
+  /** 깜빡이는 경고 칸 */
+  warn(str, x, y, w, h, o = {}) {
+    const on = this.blink(o.hz ?? 1.4);
+    const font = o.font ?? FONT.bold;
+    this.rect(x, y, w, h, on ? ALERT.on : ALERT.off, 0.94);
+    this.frame(x, y, w, h, ALERT.line, 0.85);
+    this.text(str, x + w / 2, y + (h - parseInt(font, 10)) / 2, { font, color: on ? ALERT.text : ALERT.dim, align: 'center' });
   }
 
   dim(a) {
@@ -169,7 +214,9 @@ export class UICanvas {
 
   inside(x, y, w, h) {
     const m = this.input.mouse;
-    return this.cursor && !this.blocked && m.x >= x && m.x < x + w && m.y >= y && m.y < y + h;
+    const mx = (m.x - this.tf.x) / this.tf.k;
+    const my = (m.y - this.tf.y) / this.tf.k;
+    return this.cursor && !this.blocked && m.over && mx >= x && mx < x + w && my >= y && my < y + h;
   }
 
   /** 마우스가 올라가 있으면 hot, 눌렸으면 true */
@@ -183,15 +230,48 @@ export class UICanvas {
   button(id, label, x, y, w, h, o = {}) {
     const clicked = o.disabled ? false : this.area(id, x, y, w, h);
     const hot = !o.disabled && (this.hot === id || o.selected);
-    this.rect(x, y, w, h, hot ? '#1f45a6' : o.fill ?? '#0a0f18', hot ? 0.95 : o.alpha ?? 0.84);
-    this.frame(x, y, w, h, hot ? INK.yellow : o.line ?? '#57616d', 0.9);
+    const lit = o.alert && !hot && this.blink(3);
+    this.rect(x, y, w, h, hot ? '#9c2418' : lit ? ALERT.on : o.fill ?? '#0f0b0a', hot || lit ? 0.95 : o.alpha ?? 0.84);
+    this.frame(x, y, w, h, hot ? INK.yellow : lit ? ALERT.line : o.line ?? '#665f58', 0.9);
     const font = o.font ?? FONT.body;
     const fh = parseInt(font, 10);
-    const color = o.disabled ? '#5d5f5e' : hot ? INK.yellow : o.color ?? INK.white;
+    const color = o.disabled ? '#5f5c57' : hot ? INK.yellow : lit ? ALERT.text : o.color ?? INK.white;
     if (o.align === 'left') this.text(label, x + 9, y + (h - fh) / 2, { font, color });
     else this.text(label, x + w / 2, y + (h - fh) / 2, { font, color, align: 'center' });
-    if (clicked) this.audio?.play('select', { bus: this.audio.ui });
+    if (clicked && !o.quiet) this.audio?.play('select', { bus: this.audio.ui });
     return clicked;
+  }
+
+  /**
+   * 글씨가 든 종이. 정수배가 아니게 키울 때는 세 배로 찍어 둔 것을 줄여 써야 획의 굵기가 고르다.
+   * 그린 뒤에 내용이 바뀌는 종이는 ver 를 올려 다시 찍게 한다
+   */
+  sheet(img, x, y, alpha = 1) {
+    if (Number.isInteger(this.tf.k)) {
+      this.image(img, x, y, img.width, img.height, alpha);
+      return;
+    }
+    let big = this.sheets.get(img);
+    if (!big) {
+      big = document.createElement('canvas');
+      big.width = img.width * 3;
+      big.height = img.height * 3;
+      this.sheets.set(img, big);
+    }
+    if (big.ver !== (img.ver ?? 0)) {
+      const b = big.getContext('2d');
+      b.imageSmoothingEnabled = false;
+      b.clearRect(0, 0, big.width, big.height);
+      b.drawImage(img, 0, 0, big.width, big.height);
+      big.ver = img.ver ?? 0;
+    }
+    const c = this.x;
+    c.globalAlpha = alpha;
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(big, x, y, img.width, img.height);
+    c.imageSmoothingEnabled = false;
+    c.globalAlpha = 1;
   }
 
   image(img, x, y, w = img.width, h = img.height, alpha = 1) {

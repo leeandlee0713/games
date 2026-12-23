@@ -19,12 +19,16 @@ class Panel {
     this.at = at;
     this.w = w;
     this.h = h;
+    this.k = 1;
     this.t = 0;
     this.done = false;
     this.left = false;
   }
 
   place() {
+    // 휴대폰에서는 판을 키우고, 위에 뜨는 날짜와 겹치지 않게 조금 내린다
+    const { big } = this.g.ui;
+    this.k = big ? 1.5 : 1;
     const p = this.g.player;
     const e = p.eye;
     const yaw = Math.atan2(-(this.at.x - e.x), -(this.at.z - e.z));
@@ -32,16 +36,29 @@ class Panel {
     const dx = wrapA(p.yaw - yaw);
     const k = 1 - (1 - clamp(this.t * 4, 0, 1)) ** 3;
     this.x = Math.round(320 + clamp(dx, -2, 2) * 480 - this.w / 2);
-    this.y = Math.round(232 - clamp(pitch - p.pitch, -2, 2) * 430 - this.h / 2 + (1 - k) * 60);
+    this.y = Math.round((big ? 262 : 232) - clamp(pitch - p.pitch, -2, 2) * 430 - this.h / 2 + (1 - k) * 60);
     this.vis = k;
     this.off = Math.abs(dx);
   }
 
   get shown() {
-    return this.x < 640 && this.x + this.w > 0;
+    const c = this.x + this.w / 2;
+    const half = (this.w * this.k) / 2;
+    return c - half < 640 && c + half > 0;
   }
 
-  drawBox(ui, title, exit) {
+  draw(ui) {
+    if (this.shown) ui.zoom(this.k, this.x + this.w / 2, this.y + this.h / 2, () => this.paint(ui, ui.input.touch));
+  }
+
+  /** 화면의 한 점이 키우기 전 판의 어디인지 */
+  local(px, py) {
+    const cx = this.x + this.w / 2;
+    const cy = this.y + this.h / 2;
+    return [cx + (px - cx) / this.k, cy + (py - cy) / this.k];
+  }
+
+  drawBox(ui, title) {
     const { x, y, w, h } = this;
     ui.rect(x + 6, y + 7, w, h, '#000', 0.5);
     ui.rect(x, y, w, h, '#3b4347');
@@ -54,7 +71,7 @@ class Panel {
       ui.rect(x + a + 1, y + b + 1, 2, 2, '#8d979a');
     }
     ui.osd(title, x + 20, y - 25, { font: FONT.h3, color: INK.yellow });
-    ui.osd(exit, x + w, y - 17, { font: FONT.body, color: INK.blue, align: 'right' });
+    if (!ui.input.touch) ui.osd('[S] 물러선다', x + w - 7, y - 18, { font: FONT.body, color: INK.red, align: 'right', back: true });
   }
 }
 
@@ -94,9 +111,12 @@ export class FuseGame extends Panel {
     if (!live || this.done) return;
     const inp = this.g.input;
     this.hover = -1;
-    for (let i = 0; i < 4; i++) {
+    // 마우스는 조준점이, 터치는 손가락이 닿은 자리가 가리킨다
+    const m = inp.mouse;
+    const [px, py] = inp.touch ? this.local(m.x, m.y) : [320, 240];
+    for (let i = 0; i < 4 && m.over; i++) {
       const [sx, sy, sw, sh] = this.slot(i);
-      if (320 >= sx - 6 && 320 < sx + sw + 6 && 240 >= sy - 8 && 240 < sy + sh + 26) this.hover = i;
+      if (px >= sx - 6 && px < sx + sw + 6 && py >= sy - 8 && py < sy + sh + 26) this.hover = i;
     }
     for (let i = 0; i < 4; i++) if (inp.eat(`Digit${i + 1}`, `Numpad${i + 1}`)) return this.flip(i);
     if (this.hover >= 0 && (inp.eat('KeyE') || inp.eatClick())) return this.flip(this.hover);
@@ -126,13 +146,12 @@ export class FuseGame extends Panel {
     }
   }
 
-  draw(ui) {
-    if (!this.shown) return;
+  paint(ui, touch) {
     const { x, y, w, h } = this;
-    this.drawBox(ui, 'FUSE BOX', '[S] 물러선다');
+    this.drawBox(ui, 'FUSE BOX');
     ui.rect(x + 18, y + 18, w - 36, 34, '#c9bd92');
-    ui.text('전기는 아래에서 위로.', x + 28, y + 21, { font: FONT.body, color: '#27407e', shadow: false });
-    ui.text('순서가 틀리면 다 떨어짐.', x + 28, y + 36, { font: FONT.body, color: '#27407e', shadow: false });
+    ui.text('전기는 아래에서 위로.', x + 28, y + 21, { font: FONT.body, color: '#96190f', shadow: false });
+    ui.text('순서가 틀리면 다 떨어짐.', x + 28, y + 36, { font: FONT.body, color: '#96190f', shadow: false });
     for (let i = 0; i < 4; i++) {
       const [sx, sy, sw, sh] = this.slot(i);
       const hot = this.hover === i && !this.done && this.fail <= 0;
@@ -148,10 +167,10 @@ export class FuseGame extends Panel {
       ui.rect(sx + sw / 2 - 3, sy + 3, 6, 5, this.up[i] && this.fail <= 0 ? '#78f08a' : '#48150f');
       ui.rect(sx - 2, sy + sh + 8, sw + 4, 18, '#cfc6a4');
       ui.text(FLOORS[this.slots[i]], sx + sw / 2, sy + sh + 11, { font: FONT.bold, color: '#1b1710', align: 'center', shadow: false });
-      ui.text(String(i + 1), sx + sw / 2, sy + sh + 31, { font: FONT.small, color: hot ? INK.yellow : '#9fa8ab', align: 'center' });
+      if (!touch) ui.text(String(i + 1), sx + sw / 2, sy + sh + 31, { font: FONT.small, color: hot ? INK.yellow : '#9fa8ab', align: 'center' });
     }
     if (this.flashT > 0) ui.rect(x, y, w, h, '#fff3c0', this.flashT * 0.5);
-    this.crosshair(ui);
+    if (!touch) this.crosshair(ui);
   }
 
   crosshair(ui) {
@@ -190,8 +209,9 @@ export class ValveGame extends Panel {
       if (inp.held('KeyD')) turn += 0.3 * dt;
       if (inp.held('KeyA')) turn -= 0.3 * dt;
       turn += inp.mouse.wheel * 0.018;
-      this.grab = inp.mouse.down && this.off < 0.75;
-      if (this.grab) {
+      this.grab = !inp.touch && inp.mouse.down && this.off < 0.75;
+      if (inp.touch) turn += this.crank(inp);
+      else if (this.grab) {
         turn += inp.mouse.dx * 0.0011;
         inp.mouse.dx = 0;
         inp.mouse.dy = 0;
@@ -228,10 +248,28 @@ export class ValveGame extends Panel {
     g.map.props.valve.rotation.z = -this.v * 13;
   }
 
-  draw(ui) {
-    if (!this.shown) return;
+  /** 손잡이를 쥔 손가락이 축을 돌면 밸브도 그만큼 돈다 */
+  crank(inp) {
+    const hx = this.x + 270;
+    const hy = this.y + 96;
+    let turn = 0;
+    for (const f of inp.fingers.values()) {
+      const [x, y] = this.local(f.x, f.y);
+      const r = Math.hypot(x - hx, y - hy);
+      f.grip ??= r < 78;
+      if (!f.grip) continue;
+      this.grab = true;
+      // 축에 바짝 붙으면 각이 튄다
+      const a = r > 12 ? Math.atan2(y - hy, x - hx) : null;
+      if (a != null && f.turn != null) turn += wrapA(a - f.turn) / 13;
+      f.turn = a;
+    }
+    return turn;
+  }
+
+  paint(ui, touch) {
     const { x, y, w, h } = this;
-    this.drawBox(ui, 'VALVE', '[S] 물러선다');
+    this.drawBox(ui, 'VALVE');
     // 압력계
     const cx = x + 112;
     const cy = y + 118;
@@ -243,7 +281,7 @@ export class ValveGame extends Panel {
     const c = ui.x;
     const a0 = this.v * 13;
     const px = (r, a) => [Math.round(vx + Math.cos(a) * r), Math.round(vy + Math.sin(a) * r)];
-    c.fillStyle = '#171b1d';
+    c.fillStyle = touch && this.grab ? '#8a7a2a' : '#171b1d';
     for (let i = 0; i < 40; i++) {
       const [a, b] = px(47, (i / 40) * Math.PI * 2);
       c.fillRect(a - 6, b - 6, 12, 12);
@@ -263,13 +301,16 @@ export class ValveGame extends Panel {
     }
     ui.rect(vx - 8, vy - 8, 16, 16, '#2a2f31');
     ui.rect(vx - 5, vy - 5, 10, 10, '#79868b');
-    ui.text('◀ A    D ▶', vx, y + 158, { font: FONT.body, align: 'center', color: INK.white });
-    ui.text('휠 · 누른 채 좌우로 돌리기', vx, y + 176, { font: FONT.small, align: 'center', color: '#aab3b6' });
+    if (touch) ui.text('손가락으로 쥐고 돌린다', vx, y + 162, { font: FONT.body, align: 'center', color: INK.white });
+    else {
+      ui.text('◀ A    D ▶', vx, y + 158, { font: FONT.body, align: 'center', color: INK.white });
+      ui.text('휠 · 누른 채 좌우로 돌리기', vx, y + 176, { font: FONT.small, align: 'center', color: '#aab3b6' });
+    }
     // 안정 표시
     ui.rect(x + 22, y + h - 24, 182, 10, '#0c0f10');
     const k = this.held / this.need;
     ui.rect(x + 23, y + h - 23, 180 * k, 8, this.inZone ? '#ff6a4a' : '#6e2c20');
-    ui.text(this.done ? '압력 안정' : this.inZone ? '그대로 붙들고 있는다' : '바늘을 붉은 칸에 맞춘다', x + 212, y + h - 26, { font: FONT.small, color: this.inZone ? INK.yellow : '#c6cccd' });
+    ui.text(this.done ? '압력 안정' : this.inZone ? '그대로 붙들고 있는다' : '바늘을 붉은 칸에 맞춘다', x + 212, y + h - (touch ? 27 : 26), { font: touch ? FONT.body : FONT.small, color: this.inZone ? INK.yellow : '#c6cccd' });
   }
 
   dial(ui, cx, cy, R) {

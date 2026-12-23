@@ -18,6 +18,8 @@ import { Pursuit } from './systems/Pursuit.js';
 import { Director, newState } from './systems/Director.js';
 import { Endings } from './systems/Endings.js';
 import { Menu } from './systems/Menu.js';
+import { TouchPad } from './systems/TouchPad.js';
+import { view } from './engine/view.js';
 import f7 from './assets/fonts/Galmuri7.woff2?url';
 import f9 from './assets/fonts/Galmuri9.woff2?url';
 import f11 from './assets/fonts/Galmuri11.woff2?url';
@@ -67,6 +69,27 @@ class Game {
     this.director = new Director(this);
     this.endings = new Endings(this);
 
+    // 손가락이 주된 입력인 기기는 처음부터 터치 조작으로 연다
+    this.input.touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+    this.pad = new TouchPad(this, document.getElementById('pad'));
+    this.input.onTouchChange = () => {
+      this.pad.letGo();
+      this.pad.arrange();
+    };
+    this.input.onGesture = () => {
+      this.audio.wake();
+      if (!this.input.touch) return;
+      view.awake();
+      this.guard();
+    };
+    window.addEventListener('popstate', () => {
+      if (!this.guarded) return;
+      this.guarded = false;
+      const { menu } = this;
+      if (menu.screen === 'title' && !menu.ask) history.back();
+      else this.input.pressed.add('Escape');
+    });
+
     this.fx.fade = 0;
     this.input.onLockLost = () => {
       if (this.mode === 'field' && !this.menu.active && !this.docs.active) this.menu.open('pause');
@@ -79,12 +102,28 @@ class Game {
     this.menu.open('warn');
     this.input.onFirstGesture = () => {
       this.audio.init();
+      // 가로로 든 휴대폰은 주소창만 사라져도 화면이 부쩍 커진다
+      if (this.input.touch && !this.pad.tall && this.ui.big) view.enter();
       this.menu.apply();
-      this.audio.play('tape', { bus: this.audio.ui, gain: 0.8 });
+      this.audio.play('recorder', { bus: this.audio.ui, gain: 0.8 });
       this.input.pressed.clear();
       this.input.mouse.clicked = false;
       this.menu.open('title');
     };
+  }
+
+  /**
+   * 화면 끝을 쓸거나 뒤로 가기를 눌러도 게임이 닫히지 않고 ESC 를 누른 것처럼 한 단계만 물러나게 한다.
+   * 브라우저는 손이 닿은 순간에 만든 자리만 인정하므로, 쓰고 나면 다음 손짓 때 다시 마련한다
+   */
+  guard() {
+    if (this.guarded || this.mode === 'title') return;
+    try {
+      history.pushState('baekhwa', '');
+      this.guarded = true;
+    } catch {
+      // 다른 페이지 안에 끼워 넣은 창에서는 막혀 있다
+    }
   }
 
   get playing() {
@@ -155,6 +194,8 @@ class Game {
     const { menu, docs, dlg, hud, desk, field, input, director, fx, map } = this;
     this.time += dt;
     shared.uTime.value = this.time;
+    input.beginFrame();
+    this.pad.update();
     this.turnover();
     const s = this.s;
     if (s && this.playing && s.suspicion >= 100) director.end('C', 'suspicion');
@@ -209,8 +250,8 @@ class Game {
         else if (mode === 'field') field.draw(ui);
         if (!desk.paper) {
           // 책상에서는 벨 안내와 외근 단추, 복도에서는 조준점 안내를 가리지 않게 자리를 비킨다
-          hud.drawSubs(ui, dlg.active ? 124 : mode === 'desk' ? 372 : 398);
-          hud.drawSlip(ui, dlg.active || mode === 'field' ? 48 : 288);
+          hud.drawSubs(ui, dlg.active ? (ui.big ? 140 : 124) : mode === 'desk' ? (ui.big ? 350 : 372) : ui.big && field.mini ? 440 : 398);
+          hud.drawSlip(ui, this.slipY);
         }
         dlg.draw(ui, live);
         if (mode === 'desk') desk.pointer(ui, live && !desk.paper);
@@ -227,17 +268,26 @@ class Game {
     ui.end();
   }
 
+  /** 시정 지시서가 내려와 멈추는 높이. 통화 메모와 대사창, 책상 위 안내를 피한다 */
+  get slipY() {
+    const { big } = this.ui;
+    if (this.dlg.active) return big ? Math.max(92, this.dlg.memoEnd + 8) : 48;
+    if (this.mode === 'field') return big ? 92 : 48;
+    return big ? 120 : 150;
+  }
+
   get camera() {
     if (this.mode === 'desk') return this.desk.view;
     if (this.mode === 'field') return this.player.cam;
     if (this.mode === 'cut' || this.mode === 'street') return this.cutCam;
     if (this.mode === 'title') {
-      // 손으로 든 캠코더처럼 조금씩 흔들린다
+      // 전봇대에 매단 감시 카메라라 바람이 불 때마다 조금씩 흔들린다
       const { pos, look } = this.map.titleCam;
       const t = this.time;
       const c = this.titleCam;
-      c.position.set(pos.x + Math.sin(t * 0.31) * 0.1, pos.y + Math.sin(t * 0.9) * 0.018, pos.z + Math.sin(t * 0.17) * 0.12);
-      c.lookAt(look.x + Math.sin(t * 0.43) * 0.12, look.y + Math.sin(t * 0.61) * 0.07, look.z);
+      const gust = 0.5 + 0.5 * Math.sin(t * 0.37);
+      c.position.copy(pos);
+      c.lookAt(look.x + Math.sin(t * 0.43) * 0.07 + Math.sin(t * 5.1) * 0.012 * gust, look.y + Math.sin(t * 0.61) * 0.03 + Math.sin(t * 6.3) * 0.01 * gust, look.z);
       c.updateMatrixWorld();
       return c;
     }
@@ -279,23 +329,7 @@ function supported() {
   }
 }
 
-/** 손가락으로만 쓰는 기기에는 안내를 먼저 띄운다. 그래도 보겠다고 하면 연다 */
-async function askTouch() {
-  const touchOnly = matchMedia('(hover: none) and (pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
-  if (!touchOnly) return;
-  const box = document.getElementById('touch');
-  const img = box.querySelector('img');
-  img.onerror = () => img.remove();
-  img.src = './share.jpg';
-  boot.hidden = true;
-  box.hidden = false;
-  await new Promise((r) => box.querySelector('button').addEventListener('click', r, { once: true }));
-  box.hidden = true;
-  boot.hidden = false;
-}
-
 async function main() {
-  await askTouch();
   if (!supported()) {
     boot.textContent = '이 브라우저에서는 WebGL 2를 쓸 수 없습니다. 최신 크롬, 엣지, 파이어폭스, 사파리로 열어 주세요.';
     return;

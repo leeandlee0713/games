@@ -1,5 +1,26 @@
-import { FONT, INK } from '../engine/UICanvas.js';
+import { FONT, INK, ALERT } from '../engine/UICanvas.js';
 import { WHO } from '../data/ScenarioData.js';
+import { Sheet, PEN } from './Documents.js';
+
+/** 집주인이 책상에 던져 놓고 가는 시정 지시서. 도장은 놓인 다음에 찍힌다 */
+function orderSheet(o) {
+  const s = new Sheet(252, 134, 'slip', 60 + o.note.length);
+  s.t('시정 지시서', 14, 13, { font: FONT.h3 });
+  s.t('야간 관리원 앞', 15, 38, { font: FONT.small, color: PEN.gray });
+  const [, head] = s.approval(152, 9, ['담당', '소장'], 38, 45);
+  const rows = [['조항', o.head], ['지적', o.note], ['공제', '']];
+  const top = 60;
+  s.line(12, top, 228, PEN.black, 0.9, 2);
+  rows.forEach(([k, v], i) => {
+    const y = top + i * 22;
+    s.t(k, 18, y + 6, { font: FONT.bold });
+    s.t(v, 56, y + 6);
+    s.line(12, y + 22, 228, PEN.black, i === 2 ? 0.9 : 0.35);
+  });
+  s.vline(48, top, 66, PEN.black, 0.5);
+  s.hand(`- ${o.fine.toLocaleString('ko-KR')}원`, 58, top + 47, { font: FONT.talk });
+  return { s, head };
+}
 
 /** 날짜·시각, 의심도, 목표, 자막, 위반 통보서처럼 모드와 상관없이 뜨는 것들 */
 export class Hud {
@@ -36,11 +57,12 @@ export class Hud {
   }
 
   slip(o) {
-    this.slips.push({ ...o, t: 0 });
-    this.g.audio.play('violation', { gain: 0.7 });
-    this.g.audio.play('dot', { gain: 0.5, delay: 0.25 });
-    this.g.audio.play('dot', { gain: 0.5, delay: 0.42 });
-    this.g.audio.play('stamp', { gain: 0.9, delay: 0.85 });
+    const { audio } = this.g;
+    this.slips.push({ ...o, t: 0, paper: null, stamped: false });
+    audio.play('violation', { gain: 0.7 });
+    audio.play('paper', { gain: 0.8 });
+    audio.play('pen', { gain: 0.6, delay: 0.34 });
+    audio.play('stamp', { gain: 0.9, delay: 0.85 });
   }
 
   update(dt) {
@@ -94,106 +116,124 @@ export class Hud {
   }
 
   drawTop(ui) {
+    const { big } = ui;
     if (!this.g.dlg.memo) {
-      ui.osd(this.dateText(), 26, 20, { font: FONT.body, color: INK.white });
-      ui.osd(this.clockText(), 106, 20, { font: FONT.body, color: INK.white });
+      const o = { font: big ? FONT.h3 : FONT.body, color: INK.white };
+      ui.osd(this.dateText(), big ? 22 : 26, big ? 18 : 20, o);
+      ui.osd(this.clockText(), big ? 140 : 106, big ? 18 : 20, o);
     }
-    this.drawSuspicion(ui, 614, 19);
+    this.drawSuspicion(ui, big ? 618 : 614, big ? 16 : 19);
   }
 
   drawSuspicion(ui, right, y) {
     const v = this.susShown;
     const shake = this.susPulse > 0.3 ? Math.round(Math.sin(this.g.time * 60) * this.susPulse * 1.6) : 0;
-    let x = right - 5 * 16 + shake;
-    ui.osd('의심', x - 30, y + 2, { font: FONT.small, color: this.susPulse > 0.2 ? INK.red : INK.dim });
+    const { big } = ui;
+    const n = big ? 22 : 14;
+    const font = big ? FONT.h3 : FONT.body;
+    let x = right - 5 * (n + 2) + shake;
+    if (this.susPulse > 0.3) ui.warn('의심', x - (big ? 54 : 34), y - 1, big ? 48 : 28, n + 2, { font: big ? FONT.h3 : FONT.small, hz: 4 });
+    else ui.osd('의심', x - (big ? 46 : 30), y + (big ? 1 : 2), { font: big ? FONT.h3 : FONT.small, color: INK.dim });
     for (let i = 0; i < 5; i++) {
       const k = Math.max(0, Math.min(1, (v - i * 20) / 20));
-      ui.rect(x, y, 14, 14, '#0a0c10', 0.8);
-      ui.frame(x, y, 14, 14, '#4b525c', 0.9);
-      if (k > 0) ui.rect(x + 1, y + 13 - Math.round(12 * k), 12, Math.round(12 * k), i >= 3 ? '#b3301f' : '#d9d4c4', 0.92);
-      if (k > 0.5) ui.text('白', x + 1, y + 1, { font: FONT.body, color: i >= 3 ? '#ffe9d9' : '#1b1a16', shadow: false });
-      x += 16;
+      const fill = Math.round((n - 2) * k);
+      ui.rect(x, y, n, n, '#0a0c10', 0.8);
+      ui.frame(x, y, n, n, '#4b525c', 0.9);
+      if (k > 0) ui.rect(x + 1, y + n - 1 - fill, n - 2, fill, i >= 3 ? '#b3301f' : '#d9d4c4', 0.92);
+      if (k > 0.5) ui.text('白', x + 1, y + 1, { font, color: i >= 3 ? '#ffe9d9' : '#1b1a16', shadow: false });
+      x += n + 2;
     }
   }
 
-  drawObjective(ui) {
+  /** 그린 높이를 돌려준다. 작은 화면에서는 목표, 알림, 안내를 차례로 쌓는다 */
+  drawObjective(ui, y = ui.big ? 48 : 44) {
+    const { big } = ui;
+    const font = big ? FONT.h3 : FONT.body;
+    const x = big ? 22 : 26;
     if (this.tasks) {
-      let y = 44;
+      const y0 = y;
       for (const t of this.tasks) {
         if (t.hidden) continue;
-        const color = t.done ? '#7c7a6e' : t.alt ? INK.blue : INK.yellow;
-        ui.osd(`${t.done ? '■' : '□'} ${t.t}`, 26, y, { font: FONT.body, color });
-        if (t.done) ui.rect(40, y + 7, ui.measure(t.t, FONT.body), 1, '#7c7a6e');
-        y += 18;
+        const color = t.done ? '#7c7a6e' : t.alt ? INK.red : INK.yellow;
+        ui.osd(`${t.done ? '■' : '□'} ${t.t}`, x, y, { font, color, back: t.alt && !t.done });
+        if (t.done) ui.rect(x + (big ? 24 : 14), y + (big ? 11 : 7), ui.measure(t.t, font), big ? 2 : 1, '#7c7a6e');
+        y += big ? 28 : 18;
       }
-      return;
+      return y - y0;
     }
-    if (!this.objective) return;
+    if (!this.objective) return 0;
     const a = Math.min(1, this.objAge * 2);
     const n = Math.floor(this.objAge * 30);
-    ui.osd(`▶ ${this.objective.slice(0, n)}`, 26, 44, { font: FONT.body, color: this.objAge < 2 && !ui.blink(4) ? INK.white : INK.yellow, alpha: a });
+    ui.osd(`▶ ${ui.say(this.objective).slice(0, n)}`, x, y, { font, color: this.objAge < 2 && !ui.blink(4) ? INK.white : INK.yellow, alpha: a });
+    return big ? 34 : 18;
   }
 
   /** 시설 이상 알림 */
   drawAlarm(ui, y = 20) {
-    if (!this.alarm) return;
+    if (!this.alarm) return 0;
     const t = `시설 알림   ${this.alarm}`;
-    const w = ui.measure(t, FONT.bold) + 28;
-    const on = ui.blink(1.4);
-    ui.rect(320 - w / 2, y, w, 20, on ? '#8f1d10' : '#3a0f0a', 0.92);
-    ui.frame(320 - w / 2, y, w, 20, '#ff7a55', 0.8);
-    ui.text(t, 320, y + 4, { font: FONT.bold, color: on ? '#fff2cf' : '#d9a893', align: 'center' });
+    const font = ui.big ? FONT.h3 : FONT.bold;
+    const h = ui.big ? 32 : 20;
+    const w = ui.measure(t, font) + 28;
+    ui.warn(t, 320 - w / 2, y, w, h, { font });
+    return h + 10;
   }
 
   drawHint(ui, y = 48) {
     if (!this.hint) return;
-    const w = ui.measure(this.hint, FONT.body) + 30;
-    ui.rect(320 - w / 2, y, w, 22, '#0c1d4d', 0.88);
-    ui.frame(320 - w / 2, y, w, 22, ui.blink(1.2) ? INK.yellow : '#50649c');
-    ui.text(this.hint, 320, y + 5, { font: FONT.body, color: INK.yellow, align: 'center' });
+    const t = ui.say(this.hint);
+    const font = ui.big ? FONT.h3 : FONT.body;
+    const h = ui.big ? 34 : 22;
+    const w = ui.measure(t, font) + 30;
+    ui.rect(320 - w / 2, y, w, h, '#160907', 0.9);
+    ui.frame(320 - w / 2, y, w, h, ui.blink(1.2) ? INK.yellow : INK.red);
+    ui.text(t, 320, y + (ui.big ? 7 : 5), { font, color: INK.yellow, align: 'center' });
   }
 
   drawSubs(ui, y = 398) {
     const u = this.subs[0];
     if (!u) return;
+    const { big } = ui;
     const name = u.who ? WHO[u.who]?.name : null;
-    const lines = ui.wrap(u.text, FONT.talk, 520);
+    const font = big ? FONT.h3 : FONT.talk;
+    const lh = big ? 28 : 22;
+    const lines = ui.wrap(u.text, font, big ? 570 : 520);
     const fade = Math.min(1, u.left * 3);
     let left = u.n;
-    let yy = y - (lines.length - 1) * 11;
-    const w = Math.max(...lines.map((l) => ui.measure(l, FONT.talk))) + 28;
-    ui.rect(320 - w / 2, yy - 7, w, lines.length * 22 + 9, '#000', 0.6 * fade);
-    if (name) ui.osd(name, 320, yy - 23, { font: FONT.body, color: INK.blue, align: 'center', alpha: fade });
+    let yy = y - ((lines.length - 1) * lh) / 2;
+    const w = Math.max(...lines.map((l) => ui.measure(l, font))) + 28;
+    ui.rect(320 - w / 2, yy - 7, w, lines.length * lh + 9, '#000', 0.6 * fade);
+    if (name) ui.osd(name, 320, yy - (big ? 32 : 23), { font: big ? FONT.h3 : FONT.body, color: INK.red, align: 'center', alpha: fade, back: true });
     for (const l of lines) {
       const s = l.slice(0, Math.max(0, left));
-      if (s) ui.text(s, 320 - ui.measure(l, FONT.talk) / 2, yy, { font: FONT.talk, alpha: fade });
+      if (s) ui.text(s, 320 - ui.measure(l, font) / 2, yy, { font, alpha: fade });
       left -= l.length + 1;
-      yy += 22;
+      yy += lh;
     }
   }
 
-  drawSlip(ui, y = 288) {
-    const s = this.slips[0];
-    if (!s) return;
-    const e = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
-    const k = e(s.t / 0.35) * (1 - e((s.t - 4.1) / 0.4));
-    const w = 214;
-    const h = 112;
-    const x = 640 - (w + 18) * k;
-    ui.rect(x + 3, y + 3, w, h, '#000', 0.5);
-    ui.rect(x, y, w, h, '#dfa49c');
-    for (let i = 0; i < 12; i++) ui.rect(x, y + 4 + i * 9, 4, 4, '#1a0d0c', 0.75);
-    ui.rect(x + 12, y + 24, w - 22, 1, '#7a2a22');
-    ui.text('위반 통보서', x + 14, y + 8, { font: FONT.bold, color: '#5c130d', shadow: false });
-    ui.text(s.head, x + w - 14, y + 8, { font: FONT.body, color: '#5c130d', shadow: false, align: 'right' });
-    ui.wrap(s.note, FONT.body, w - 34).forEach((l, i) => ui.text(l, x + 14, y + 32 + i * 16, { color: '#2c0e0a', shadow: false }));
-    ui.text(`일당에서 ${s.fine.toLocaleString('ko-KR')}원 공제`, x + 14, y + h - 22, { font: FONT.body, color: '#2c0e0a', shadow: false });
-    if (s.t > 0.85) {
-      const j = s.t < 0.95 ? 2 : 0;
-      ui.frame(x + w - 48 - j, y + 58 - j, 34 + j * 2, 34 + j * 2, '#b5261a');
-      ui.frame(x + w - 46 - j, y + 60 - j, 30 + j * 2, 30 + j * 2, '#b5261a');
-      ui.text('위반', x + w - 31, y + 69, { font: FONT.body, color: '#b5261a', shadow: false, align: 'center' });
+  /** 위에서 내려놓은 지시서. 잠시 뒤 소장 칸과 공제 칸에 도장이 찍힌다 */
+  drawSlip(ui, y = 48) {
+    const o = this.slips[0];
+    if (!o) return;
+    const { s, head } = (o.paper ??= orderSheet(o));
+    if (o.t > 0.85 && !o.stamped) {
+      o.stamped = true;
+      s.round(head.x + head.w / 2, head.y + head.h / 2, 13);
+      s.mark('위반', 178, 105, 50, 19, { solid: true });
+      s.c.ver = 1;
     }
+    const e = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+    const k = ui.big ? 1.5 : 1;
+    const a = e(o.t / 0.22) * (1 - e((o.t - 4.2) / 0.3));
+    const hit = o.stamped && o.t < 0.93 ? 2 : 0;
+    const x = 640 - s.w * k - (ui.big ? 12 : 20);
+    ui.at(k, x, y - (1 - e(o.t / 0.26)) * 34 + hit, () => {
+      ui.rect(4, 5, s.w, s.h, '#000', 0.5 * a);
+      // 먹지에 눌린 부본이 한 장 비어져 나와 있다
+      ui.rect(-3, 3, s.w, s.h, '#a99f86', 0.9 * a);
+      ui.sheet(s.c, 0, 0, a);
+    });
   }
 
   /** 검은 화면 위의 글: 도입부와 날짜 카드 */
@@ -201,16 +241,18 @@ export class Hud {
     if (this.cover > 0.001) ui.dim(this.cover);
     const b = this.black;
     if (!b) return;
-    const lines = b.text.split('\n').flatMap((l) => ui.wrap(l, FONT.talk, 480));
+    const font = ui.big ? FONT.h3 : FONT.talk;
+    const lh = ui.big ? 38 : 28;
+    const lines = b.text.split('\n').flatMap((l) => ui.wrap(l, font, ui.big ? 570 : 480));
     let left = b.n;
-    let y = Math.round(232 - lines.length * 14);
+    let y = Math.round(232 - (lines.length * lh) / 2);
     for (const l of lines) {
       const s = l.slice(0, Math.max(0, left));
-      if (s) ui.text(s, 320 - ui.measure(l, FONT.talk) / 2, y, { font: FONT.talk, alpha: b.a, color: b.color ?? INK.white });
+      if (s) ui.text(s, 320 - ui.measure(l, font) / 2, y, { font, alpha: b.a, color: b.color ?? INK.white });
       left -= l.length;
-      y += 28;
+      y += lh;
     }
-    if (b.skip && ui.blink(1)) ui.text(b.skip, 610, 446, { font: FONT.small, color: INK.dim, align: 'right' });
+    if (b.skip && !ui.input.touch && ui.blink(1)) ui.text(b.skip, 610, 446, { font: FONT.small, color: INK.dim, align: 'right' });
   }
 
   drawCard(ui) {
@@ -219,6 +261,6 @@ export class Hud {
     const a = Math.min(1, c.t * 1.4) * (c.out != null ? Math.max(0, 1 - (c.t - c.out) * 1.6) : 1);
     ui.osd(c.title, 320, 194, { font: FONT.h1, color: INK.white, align: 'center', alpha: a });
     ui.rect(320 - 60, 244, 120, 1, INK.red, a);
-    ui.osd(c.sub, 320, 254, { font: FONT.body, color: INK.yellow, align: 'center', alpha: a });
+    ui.osd(c.sub, 320, 254, { font: ui.big ? FONT.h3 : FONT.body, color: INK.yellow, align: 'center', alpha: a });
   }
 }

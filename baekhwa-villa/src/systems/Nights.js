@@ -19,7 +19,7 @@ async function welcome(d) {
   g.hud.hint = '울리는 전화기를 누르면 받는다';
   d.bg(async () => {
     await d.until(() => g.dlg.active);
-    g.hud.hint = '마우스를 누르거나 Space 로 대사를 넘긴다';
+    g.hud.hint = '{마우스를 누르거나 Space 로|화면을 눌러} 대사를 넘긴다';
     await d.until(() => g.dlg.choices || !g.dlg.active);
     g.hud.hint = null;
   });
@@ -27,10 +27,10 @@ async function welcome(d) {
     g.hud.hint = null;
   });
   await d.wait(0.5);
-  d.goal('책상 위 관리수칙집을 펼쳐 본다 (Q)');
+  d.goal('책상 위 관리수칙집을 펼쳐 본다{ (Q)|}');
   desk.guide = 'rulebook';
   await d.until(() => s.f.rulesRead && !docs.active);
-  d.goal('입주자 명부를 펼쳐 본다 (R)');
+  d.goal('입주자 명부를 펼쳐 본다{ (R)|}');
   desk.guide = 'register';
   await d.until(() => s.f.registerRead && !docs.active);
   desk.guide = null;
@@ -246,8 +246,8 @@ async function crowd(d) {
   map.setDoor('d201', 0.95, true);
   map.rig.get('room201').on = true;
   desk.pin = desk.motion = 1;
-  audio.play('dot');
-  hud.hint = '감시 화면에 움직임이 잡혔다 (C)';
+  audio.play('motion');
+  hud.hint = '감시 화면에 움직임이 잡혔다{ (C)|}';
   audio.loop('mumble', 0.2, { pos: D201, muffle: 500 });
   await d.watch(1, 0.5);
   hud.hint = null;
@@ -422,7 +422,7 @@ async function plea(d) {
   back();
   shut202(d);
   audio.loop('mumble', 0, { fade: 0.3 });
-  d.goal('손전등을 끄고 움직이지 않는다 (F)');
+  d.goal('손전등을 끄고 움직이지 않는다{ (F)|}');
   let r = null;
   field.watch = new Patrol(g, {
     onCaught: (p) => {
@@ -776,7 +776,7 @@ async function finale(d) {
     const door = player.zone !== 'lobby' ? [3.6, 3.2] : near ? [3.85, 4.9] : [4.2, 3.5];
     owner.show(door[0], 0, door[1], 0).faceTo(player.zone === 'lobby' ? player.pos.x : 6.8, player.zone === 'lobby' ? player.pos.z : 2.2);
     sayT = 0.6;
-    d.goal('현관 사슬을 풀고 나간다  (SHIFT 뛰기)');
+    d.goal('현관 사슬을 풀고 나간다{  (SHIFT 뛰기)|}');
     for (const id of ['mailbox', 'furnace', 'iron', 'phoneB1', 'd202']) field.off(id);
     if (!friends() && !F.yunTaken && !F.freed) field.on('d202', { hint: '사슬을 푼다', run: () => hud.sub('계단에서 발소리가 올라온다. 지금 멈추면 둘 다 갇힌다.') });
     pursuit.start(nodes, {
@@ -913,7 +913,7 @@ async function finale(d) {
       report();
       below();
       if (!F.yunTaken) rescue();
-      hud.sub('노란 줄은 집주인이 시킨 일이다. 파란 줄은 아무도 시키지 않았다.', 4.5);
+      hud.sub('노란 줄은 집주인이 시킨 일이다. 붉은 줄은 아무도 시키지 않았다.', 4.5);
       // 너무 오래 걸리면 저쪽에서 먼저 묻는다
       await d.until(() => reported || phase !== 'normal' || (F.burned && F.locked), 200);
       if (reported || phase !== 'normal') return;

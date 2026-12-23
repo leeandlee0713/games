@@ -4,7 +4,8 @@ import {
   RULES, RULE_PAGES, RESIDENTS, PARCELS, MEMO_TEXT, MAIL_TEXT, BOARD_TEXT, BOARD_OH, PHOTO_BACK, DOCTRINE, RULE_TRUTH, RULE_TRUTH_END, ledgerRows,
 } from '../data/ScenarioData.js';
 
-export const PEN = { black: '#241d14', red: '#8c2417', blue: '#27407e', gray: '#6b6150' };
+/** 인쇄한 검정과 빨강, 빨간 볼펜, 고무인 잉크, 흐린 회색 */
+export const PEN = { black: '#241d14', red: '#8c2417', ball: '#b3261b', ink: '#b5261a', gray: '#6b6150' };
 
 // ───────── 종이 ─────────
 
@@ -111,7 +112,7 @@ export class Sheet {
     const c = this.x;
     c.font = o.font ?? FONT.talk;
     c.textAlign = 'left';
-    c.fillStyle = o.color ?? PEN.blue;
+    c.fillStyle = o.color ?? PEN.ball;
     let cx = x;
     for (const ch of str) {
       c.fillText(ch, Math.round(cx), Math.round(y + (this.r() - 0.5) * 3));
@@ -131,6 +132,110 @@ export class Sheet {
     this.x.fillStyle = color;
     this.x.fillRect(Math.round(x), Math.round(y), 1, Math.round(h));
     this.x.globalAlpha = 1;
+  }
+
+  box(x, y, w, h, color = PEN.black, a = 0.8) {
+    this.line(x, y, w, color, a);
+    this.line(x, y + h - 1, w, color, a);
+    this.vline(x, y, h, color, a);
+    this.vline(x + w - 1, y, h, color, a);
+  }
+
+  /** 볼펜으로 그은 선. 힘이 들어간 데만 두껍다 */
+  pen(points, color = PEN.ball) {
+    const c = this.x;
+    c.fillStyle = color;
+    for (let i = 1; i < points.length; i++) {
+      const [x0, y0] = points[i - 1];
+      const [x1, y1] = points[i];
+      const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+      for (let k = 0; k <= n; k++) {
+        c.fillRect(Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n), this.r() < 0.75 ? 2 : 1, this.r() < 0.35 ? 2 : 1);
+      }
+    }
+  }
+
+  /** 볼펜 체크 */
+  check(x, y) {
+    const j = () => (this.r() - 0.5) * 2;
+    this.pen([[x + j(), y + 5], [x + 4, y + 10 + j()], [x + 13 + j(), y - 2]]);
+  }
+
+  /**
+   * 고무인. paint 가 그린 모양을 잉크가 고르지 않게 묻히고, 손으로 찍은 만큼 기울인다.
+   * 도트가 뭉개지지 않도록 돌리는 대신 한 줄씩 밀어 옮긴다
+   */
+  stamp(x, y, w, h, paint, tilt = 0.07) {
+    const make = (cw, ch) => {
+      const m = document.createElement('canvas');
+      m.width = cw;
+      m.height = ch;
+      return [m, m.getContext('2d')];
+    };
+    const [a, c] = make(w, h);
+    c.textBaseline = 'top';
+    c.textAlign = 'center';
+    c.fillStyle = PEN.ink;
+    paint(c);
+    c.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < w * h * 0.07; i++) c.fillRect(Math.floor(this.r() * w), Math.floor(this.r() * h), 1, 1);
+    for (let i = 0; i < 3; i++) {
+      c.globalAlpha = 0.3;
+      c.fillRect(Math.floor(this.r() * w), Math.floor(this.r() * h), Math.floor(w * 0.3), Math.floor(h * 0.22));
+    }
+    const pad = Math.ceil(Math.abs(tilt) * h) + 1;
+    const [b, d] = make(w + pad * 2, h);
+    for (let j = 0; j < h; j++) d.drawImage(a, 0, j, w, 1, pad + Math.round((j - h / 2) * tilt), j, w, 1);
+    this.x.globalAlpha = 0.88;
+    for (let i = 0; i < b.width; i++) this.x.drawImage(b, i, 0, 1, h, Math.round(x) - pad + i, Math.round(y) - Math.round((i - b.width / 2) * tilt), 1, h);
+    this.x.globalAlpha = 1;
+  }
+
+  /** 둥근 도장 */
+  round(cx, cy, r, ch = '白') {
+    const n = r * 2 + 1;
+    this.stamp(cx - r, cy - r, n, n, (c) => {
+      for (let j = 0; j < n; j++) {
+        for (let i = 0; i < n; i++) {
+          const d = Math.hypot(i - r, j - r);
+          if (d <= r && d > r - 2.2) c.fillRect(i, j, 1, 1);
+        }
+      }
+      c.font = r > 14 ? FONT.h2r : FONT.body;
+      c.fillText(ch, r + 1, r - (r > 14 ? 12 : 6));
+    }, 0.12);
+  }
+
+  /** 네모난 고무인. solid 면 바탕을 다 칠하고 글자를 파낸다 */
+  mark(str, x, y, w, h, o = {}) {
+    this.stamp(x, y, w, h, (c) => {
+      c.fillRect(0, 0, w, h);
+      if (!o.solid) c.clearRect(2, 2, w - 4, h - 4);
+      const lines = str.split('\n');
+      const font = o.font ?? FONT.bold;
+      const fh = parseInt(font, 10);
+      const lh = fh + 3;
+      c.font = font;
+      if (o.solid) c.globalCompositeOperation = 'destination-out';
+      lines.forEach((l, i) => c.fillText(l, Math.round(w / 2), Math.round((h - lines.length * lh + 3) / 2) + i * lh));
+      c.globalCompositeOperation = 'source-over';
+    }, o.tilt ?? 0.06);
+  }
+
+  /** 결재란. 서명할 칸들의 자리를 돌려준다 */
+  approval(x, y, names, w, h) {
+    const W = 16 + w * names.length;
+    this.box(x, y, W, h, PEN.black, 0.9);
+    this.vline(x + 15, y, h, PEN.black, 0.8);
+    this.t('결', x + 8, y + h / 2 - 12, { font: FONT.small, align: 'center' });
+    this.t('재', x + 8, y + h / 2 + 2, { font: FONT.small, align: 'center' });
+    this.line(x + 15, y + 14, W - 15, PEN.black, 0.7);
+    return names.map((n, i) => {
+      const cx = x + 15 + i * w;
+      if (i) this.vline(cx, y, h, PEN.black, 0.7);
+      this.t(n, cx + w / 2, y + 3, { font: FONT.small, align: 'center' });
+      return { x: cx + 1, y: y + 15, w: w - 1, h: h - 16 };
+    });
   }
 
   /** 붉은 직인 */
@@ -224,7 +329,7 @@ function registerPage(st) {
       const ls = wrapText(s.x, r.note, 224);
       ls.forEach((l, i) => s.t(l, cols[3] + 6, y + (ls.length > 1 ? 5 : 11) + i * 14, { color: vac ? PEN.gray : PEN.black }));
     }
-    if (r.room === '404') s.hand('4층은 없음', 334, y + 12, { font: FONT.body, color: PEN.blue });
+    if (r.room === '404') s.hand('4층은 없음', 334, y + 12, { font: FONT.body });
     y += 35;
     s.line(30, y, 394, PEN.black, 0.35);
   }
@@ -255,7 +360,7 @@ function parcelPage(st) {
   const rows = [...PARCELS, ...st.parcels];
   for (const r of rows.slice(-10)) {
     const mine = r.mine;
-    const color = mine ? PEN.blue : PEN.black;
+    const color = mine ? PEN.ball : PEN.black;
     s.t(r.d, cols[0] + 5, y + 9, { color });
     s.t(r.to, cols[1] + 5, y + 9, { color });
     s.t(r.item, cols[2] + 5, y + 9, { color });
@@ -271,7 +376,7 @@ function parcelPage(st) {
 function memoPage() {
   const s = new Sheet(316, 268, 'note', 12);
   let y = 26;
-  for (const l of MEMO_TEXT) y = s.p(l, 26, y, 264, { font: FONT.talk, lh: 24, hand: true, color: PEN.blue }) + (l ? 2 : -10);
+  for (const l of MEMO_TEXT) y = s.p(l, 26, y, 264, { font: FONT.talk, lh: 24, hand: true }) + (l ? 2 : -10);
   return s.c;
 }
 
@@ -394,8 +499,9 @@ function ledgerPages(st) {
       const ok = st.rules[k];
       s.t(n, 32, y, { font: FONT.bold, color: PEN.red });
       s.t(t, 68, y);
-      if (ok === true) s.t('○ 지킴', 420, y, { color: PEN.blue, align: 'right', font: FONT.small });
-      else if (ok === false) s.t('× 어김', 420, y, { color: PEN.red, align: 'right', font: FONT.small });
+      // 지킨 것은 볼펜 체크, 어긴 것은 꽉 찬 고무인
+      if (ok === true) s.check(402, y + 2);
+      else if (ok === false) s.mark('어김', 388, y - 2, 36, 16, { solid: true, tilt: 0.04 });
       y += 27;
     }
     s.line(30, y + 2, 392);
@@ -468,12 +574,76 @@ export class Documents {
   }
 
   turn(d) {
+    this.show((this.active?.page ?? 0) + d);
+  }
+
+  /** n 번째 장을 편다 */
+  show(n) {
     const a = this.active;
-    const n = a.page + d;
-    if (n < 0 || n >= a.pages.length) return;
+    if (!a || n === a.page || n < 0 || n >= a.pages.length) return;
     a.page = n;
     a.seen?.add(n);
     this.g.audio.play('paper');
+  }
+
+  // ───────── 손가락으로 보기 ─────────
+
+  /**
+   * 종이의 배율과 왼쪽 위 자리. 장을 넘기면 처음 크기로 돌아간다.
+   * 휴대폰에서는 화면 폭에 맞춰 키우고, 넘치는 아래쪽은 끌어서 본다
+   */
+  sight(a) {
+    const pg = a.pages[a.page];
+    if (a.view?.pg === pg) return a.view;
+    const k = this.g.ui.big ? Math.min(1.6, 616 / pg.width) : 1;
+    a.view = { pg, k, k0: k, x: 320 - (pg.width * k) / 2, y: 8, sx: 0, sy: 0 };
+    this.settleView(a.view);
+    return a.view;
+  }
+
+  settleView(v) {
+    const w = v.pg.width * v.k;
+    const h = v.pg.height * v.k;
+    v.x = w <= 624 ? 320 - w / 2 : Math.max(632 - w, Math.min(8, v.x));
+    v.y = h <= 432 ? 224 - h / 2 : Math.max(440 - h, Math.min(8, v.y));
+  }
+
+  zoomTo(v, k, cx, cy) {
+    const n = Math.max(v.k0, Math.min(3.2, k));
+    v.x = cx - ((cx - v.x) * n) / v.k;
+    v.y = cy - ((cy - v.y) * n) / v.k;
+    v.k = n;
+  }
+
+  handle(a, inp) {
+    const v = this.sight(a);
+    const d = inp.drag;
+    if (d.zoom !== 1) this.zoomTo(v, v.k * d.zoom, d.cx, d.cy);
+    v.x += d.x;
+    v.y += d.y;
+    // 키우지 않은 종이는 옆으로 밀어 넘긴다
+    const flat = v.k < v.k0 * 1.05;
+    if (inp.fingers.size === 1 && flat) {
+      v.sx += d.x;
+      v.sy += d.y;
+    } else {
+      if (!inp.fingers.size && Math.abs(v.sx) > 110 && Math.abs(v.sx) > Math.abs(v.sy) * 2) this.turn(-Math.sign(v.sx));
+      v.sx = v.sy = 0;
+    }
+    this.settleView(v);
+    if (d.x || d.y || d.zoom !== 1) this.taught = true;
+    if (a.opts.erase || !inp.mouse.clicked) return;
+    // 두 번 누르면 그 자리를 키우고, 다시 두 번 누르면 되돌린다
+    const { x, y } = inp.mouse;
+    inp.eatClick();
+    if (a.t - (a.tapAt ?? -9) < 0.36 && Math.hypot(x - a.tapX, y - a.tapY) < 60) {
+      a.tapAt = -9;
+      if (flat) this.zoomTo(v, Math.max(v.k0 * 1.6, 2), x, y);
+      else this.zoomTo(v, v.k0, x, y);
+      this.settleView(v);
+      this.taught = true;
+      this.g.audio.play('paper', { gain: 0.4 });
+    } else Object.assign(a, { tapAt: a.t, tapX: x, tapY: y });
   }
 
   update(dt) {
@@ -491,6 +661,7 @@ export class Documents {
       }
       return;
     }
+    if (inp.touch) this.handle(a, inp);
     if (inp.eat('ArrowLeft', 'KeyA')) this.turn(-1);
     if (inp.eat('ArrowRight', 'KeyD')) this.turn(1);
     if (inp.mouse.wheel) this.turn(Math.sign(inp.mouse.wheel));
@@ -504,6 +675,10 @@ export class Documents {
     const pg = a.pages[a.page];
     const k = Math.min(1, a.t * 5);
     const e = 1 - (1 - k) ** 3;
+    if (ui.input.touch) {
+      this.drawTouch(ui, a, pg, e);
+      return;
+    }
     const x = Math.round(320 - pg.width / 2);
     const y = Math.round(44 + (1 - e) * 60);
     ui.rect(x + 5, y + 6, pg.width, pg.height - 16, '#000', 0.5 * e);
@@ -513,10 +688,7 @@ export class Documents {
     if (a.opts.erase) this.drawErase(ui, a, x, y);
     if (a.tabs) {
       a.tabs.forEach((t, i) => {
-        if (ui.button(`tab${i}`, t, x + pg.width - 2, y + 24 + i * 34, 84, 28, { selected: a.page === i, font: FONT.body }) && a.page !== i) {
-          a.page = i;
-          this.g.audio.play('paper');
-        }
+        if (ui.button(`tab${i}`, t, x + pg.width - 2, y + 24 + i * 34, 84, 28, { selected: a.page === i, font: FONT.body })) this.show(i);
       });
     }
     const by = 450;
@@ -525,12 +697,35 @@ export class Documents {
       if (a.page < a.pages.length - 1 && ui.button('next', '다음 ▶', 344, by, 70, 21)) this.turn(1);
       ui.osd(`${a.page + 1}/${a.pages.length}`, 320, by + 5, { font: FONT.body, align: 'center', color: INK.white });
     }
-    ui.osd(a.osd, 24, by - 2, { font: FONT.h2, color: INK.blue });
-    if (!a.opts.erase) {
+    ui.osd(a.osd, 24, by - 2, { font: FONT.h2, color: INK.red });
+    if (a.erase) return;
+    if (a.opts.erase) ui.osd('202호를 눌러 지운다', 320, 452, { font: FONT.talk, align: 'center', color: INK.yellow });
+    else {
       const w = 128;
       if (ui.area('close', 640 - w - 22, by - 4, w, 26)) this.close();
       else ui.osd('ESC : EXIT', 616, by + 1, { font: FONT.talk, color: ui.hot === 'close' ? INK.white : INK.yellow, align: 'right' });
     }
+  }
+
+  /** 종이를 화면에 맞춰 키우고, 아래 띠에 이름과 쪽수를 적는다. 닫기와 넘기기는 화면 밖 단추가 맡는다 */
+  drawTouch(ui, a, pg, e) {
+    const v = this.sight(a);
+    ui.at(v.k, v.x + v.sx * 0.3, v.y + (1 - e) * 60, () => {
+      ui.rect(4, 5, pg.width, pg.height, '#000', 0.4 * e);
+      ui.sheet(pg, 0, 0, e);
+      if (a.opts.erase && a.t > 0.18) this.drawErase(ui, a, 0, 0);
+    });
+    const { big } = ui;
+    ui.rect(0, 446, 640, 34, '#000', 0.78);
+    const font = big ? FONT.h3 : FONT.talk;
+    const y = big ? 452 : 455;
+    if (a.opts.erase) {
+      if (!a.erase) ui.osd('202호를 눌러 지운다', 320, y, { font, align: 'center', color: INK.yellow });
+      return;
+    }
+    ui.osd(a.osd, 22, y, { font, color: INK.red });
+    if (a.pages.length > 1 && !a.tabs) ui.osd(`${a.page + 1}/${a.pages.length}`, 230, y, { font, align: 'center', color: INK.white });
+    if (!this.taught) ui.osd('끌어서 보고, 두 번 눌러 키운다', 618, y, { font, align: 'right', color: INK.white });
   }
 
   /** 3일차: 명부에서 202호를 제 손으로 지운다 */
@@ -548,7 +743,6 @@ export class Documents {
       return;
     }
     if (ui.blink(1.5)) ui.frame(rx - 2, ry - 2, w + 4, h + 4, '#c03020');
-    ui.osd('202호를 눌러 지운다', 320, 452, { font: FONT.talk, align: 'center', color: INK.yellow });
     if (ui.area('erase', rx, ry, w, h) || this.g.input.eat('KeyE', 'Enter')) {
       a.erase = { t: 0 };
       this.g.audio.play('drag', { dur: 0.9, gain: 0.5 });

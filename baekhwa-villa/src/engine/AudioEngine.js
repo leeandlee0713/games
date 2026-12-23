@@ -1,8 +1,9 @@
 /**
  * 모든 소리를 Web Audio 로 직접 합성한다. 외부 음원은 하나도 쓰지 않는다.
  *
- *  앰비언스 : 60Hz 형광등 험 / 테이프 히스 / 지하 저주파 드론 / 바깥바람 / 물방울
- *  효과음   : 전화벨, 인터폰, 팩스, 철문, 발소리, 차단기, 밸브, 소각로, 스팅어 …
+ *  앰비언스 : 60Hz 형광등 험 / 감시 장비 잡음 / 지하 저주파 드론 / 바깥바람 / 물방울
+ *  효과음   : 전화벨, 인터폰, 팩스, 철문, 발소리, 차단기, 밸브, 소각로 …
+ *  추격     : 인터폰 하울링 / 층계참의 낡은 비상벨 / 낮은 독경과 목탁
  *  목소리   : 포먼트 필터로 만든 웅얼거림과 "백, 백, 백…" 독경
  */
 
@@ -93,7 +94,7 @@ export class AudioEngine {
     comp.ratio.value = 5;
     comp.attack.value = 0.003;
     comp.release.value = 0.22;
-    // 테이프에 눌린 듯한 부드러운 포화
+    // 낡은 스피커에 눌린 듯한 부드러운 포화
     const sat = c.createWaveShaper();
     const curve = new Float32Array(1025);
     for (let i = 0; i < 1025; i++) {
@@ -119,6 +120,8 @@ export class AudioEngine {
     this.white = this.noiseBuffer('white', 2.3);
     this.pink = this.noiseBuffer('pink', 4.1);
     this.brown = this.noiseBuffer('brown', 5.3);
+    this.bell = this.bellBuffer();
+    this.sutra = this.sutraBuffer();
 
     this.revIn = c.createGain();
     this.revRoom = c.createConvolver();
@@ -165,6 +168,76 @@ export class AudioEngine {
       d[n - x + i] = d[n - x + i] * (1 - k) + d[i] * k;
     }
     return buf;
+  }
+
+  /** 망치가 쇠종을 쉬지 않고 때리는 낡은 비상벨. 끝이 처음으로 이어진다 */
+  bellBuffer() {
+    const sr = 24000;
+    const beat = 0.0765;
+    const strikes = 40;
+    const n = Math.round(sr * beat * strikes);
+    const buf = this.ctx.createBuffer(1, n, sr);
+    const d = buf.getChannelData(0);
+    const parts = [[823, 0.3, 0.34], [1247, 0.24, 0.26], [1969, 0.13, 0.16], [2741, 0.08, 0.1], [4110, 0.05, 0.04]];
+    for (let s = 0; s < strikes; s++) {
+      const at = Math.round((s * beat + (s ? rnd(-0.004, 0.004) : 0)) * sr);
+      // 망치가 갈 때와 올 때 세기가 다르다
+      const v = (s % 2 ? 0.78 : 1) * rnd(0.86, 1);
+      for (const [f, a, sec] of parts) {
+        const w = (2 * Math.PI * f) / sr;
+        const r = Math.exp(-1 / (sec * sr));
+        const k = 2 * r * Math.cos(w);
+        let y1 = a * v * Math.sin(w);
+        let y2 = 0;
+        for (let i = 0, len = Math.floor(sec * 5 * sr); i < len; i++) {
+          d[(at + i + n) % n] += y1 * 0.5;
+          const y = k * y1 - r * r * y2;
+          y2 = y1;
+          y1 = y;
+        }
+      }
+    }
+    return buf;
+  }
+
+  /** 낮은 독경 한 마디. 왼쪽 채널은 걸러지기 전의 목소리, 오른쪽은 박자를 짚는 목탁 */
+  sutraBuffer() {
+    const sr = 24000;
+    const gap = 0.4;
+    const count = 16;
+    const n = Math.round(sr * gap * count);
+    const buf = this.ctx.createBuffer(2, n, sr);
+    this.syllables(buf.getChannelData(0), sr, [[58, 0], [66, 0.02], [78, -0.015], [87, 0.035]], count, gap);
+    const d = buf.getChannelData(1);
+    for (let s = 0; s < count; s += 2) {
+      const at = Math.round((s * gap + 0.06) * sr);
+      const f = s % 8 ? 612 : 548;
+      for (let i = 0; i < sr * 0.16; i++) {
+        const t = i / sr;
+        d[(at + i) % n] += (Math.sin(2 * Math.PI * f * t) * Math.exp(-t * 34) + 0.45 * Math.sin(2 * Math.PI * f * 2.31 * t) * Math.exp(-t * 70) + (Math.random() * 2 - 1) * 0.5 * Math.exp(-t * 420)) * 0.6;
+      }
+    }
+    return buf;
+  }
+
+  /** 여러 사람이 한 음절씩 끊어 외는 목소리. voices = [기본 주파수, 박자가 밀린 초] */
+  syllables(d, sr, voices, count, gap) {
+    const n = d.length;
+    const len = Math.floor(gap * 0.675 * sr);
+    for (const [f0, off] of voices) {
+      let ph = Math.random();
+      for (let s = 0; s < count; s++) {
+        const st = Math.floor((s * gap + 0.05 + off + Math.random() * 0.018) * sr);
+        for (let i = 0; i < len; i++) {
+          const k = i / len;
+          const f = f0 * (1 + 0.05 * Math.sin(k * 3) - (s % 8 === 7 ? k * 0.12 : 0));
+          ph += f / sr;
+          const env = Math.min(1, i / (sr * 0.009)) * (k > 0.72 ? Math.max(0, (1 - k) / 0.28) : 1);
+          const p = st + i;
+          if (p >= 0 && p < n) d[p] += ((ph % 1) * 2 - 1) * env * 0.2;
+        }
+      }
+    }
   }
 
   impulse(sec, decay, damp) {
@@ -354,7 +427,7 @@ export class AudioEngine {
     humMix.connect(this.gHum);
     lfo(0.37, 0.006, humMix.gain);
 
-    // 테이프 히스
+    // 감시 장비가 내는 고른 잡음
     this.gHiss = mk();
     const hp = this.filter('highpass', 2600, 0.4);
     const hg = c.createGain();
@@ -395,21 +468,34 @@ export class AudioEngine {
     lfo(0.09, 190, wf.frequency);
     lfo(0.17, 0.05, wg.gain);
 
-    // 긴장이 오르면 깔리는 높은 현 소리
+    // 긴장이 오르면 여럿이 입을 다문 채 웅얼거리고, 인터폰이 울기 직전의 가는 소리가 얹힌다
     this.gTension = mk();
-    const tg = c.createGain();
-    tg.gain.value = 0.02;
-    const tf = this.filter('bandpass', 1500, 0.8);
-    for (const f of [622.3, 659.3, 698.5, 987.8, 1046.5]) {
+    const mouth = c.createGain();
+    mouth.gain.value = 0.2;
+    for (const f of [77.8, 82.4, 116.5, 123.5, 155.6]) {
       const o = c.createOscillator();
       o.type = 'sawtooth';
       o.frequency.value = f;
       o.detune.value = rnd(-14, 14);
-      o.connect(tf);
+      o.connect(mouth);
       o.start();
-      lfo(rnd(4, 7), 7, o.detune);
+      lfo(rnd(0.3, 0.9), 16, o.detune);
     }
-    tf.connect(tg).connect(this.gTension);
+    for (const [f, q, a] of [[270, 4, 0.5], [980, 7, 0.3], [2150, 8, 0.08]]) {
+      const b = this.filter('bandpass', f, q);
+      const g = c.createGain();
+      g.gain.value = a;
+      mouth.connect(b);
+      b.connect(g).connect(this.gTension);
+      lfo(rnd(0.13, 0.3), f * 0.12, b.frequency);
+    }
+    const thin = c.createOscillator();
+    const thinG = c.createGain();
+    thin.frequency.value = 1180;
+    thinG.gain.value = 0.006;
+    thin.connect(thinG).connect(this.gTension);
+    thin.start();
+    lfo(0.23, 0.005, thinG.gain);
   }
 
   ramp(param, v, sec = 0.6) {
@@ -448,6 +534,11 @@ export class AudioEngine {
   setVolume(v) {
     this.volume = clamp(v, 0, 1);
     if (this.ready) this.ramp(this.master.gain, this.volume ** 1.5 * this.duck, 0.08);
+  }
+
+  /** 전화가 오거나 화면이 꺼져 멈춘 소리를 되살린다. 손짓이 있을 때만 허락되므로 그때마다 부른다 */
+  wake() {
+    if (this.ready && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
 
   /** 창이 가려져 있는 동안에는 소리도 멈춘다 */
@@ -639,57 +730,40 @@ export class AudioEngine {
   /** 201호 문 너머에서 새어 나오는 독경. 박자가 맞았다 어긋났다 한다 */
   loop_mumble(l) {
     const c = this.ctx;
-    const sec = 9.6;
-    const n = Math.floor(c.sampleRate * sec);
-    const buf = c.createBuffer(1, n, c.sampleRate);
-    const d = buf.getChannelData(0);
-    const voices = [[84, 0], [92, 0.03], [101, -0.02], [126, 0.05]];
-    for (const [f0, off] of voices) {
-      let ph = Math.random();
-      for (let s = 0; s < 24; s++) {
-        const st = Math.floor((s * 0.4 + 0.05 + off + Math.random() * 0.018) * c.sampleRate);
-        const len = Math.floor(0.27 * c.sampleRate);
-        for (let i = 0; i < len; i++) {
-          const k = i / len;
-          const f = f0 * (1 + 0.05 * Math.sin(k * 3) - (s % 8 === 7 ? k * 0.12 : 0));
-          ph += f / c.sampleRate;
-          const saw = (ph % 1) * 2 - 1;
-          const env = Math.min(1, i / 420) * (k > 0.72 ? Math.max(0, (1 - k) / 0.28) : 1);
-          const p = st + i;
-          if (p >= 0 && p < n) d[p] += saw * env * 0.2;
-        }
-      }
-    }
-    const src = this.srcNoise(l, buf);
-    const sum = c.createGain();
-    sum.gain.value = 1;
-    for (const [f, q, a] of [[520, 6, 1], [1750, 8, 0.45], [2500, 8, 0.15]]) {
-      const b = this.filter('bandpass', f, q);
-      const g = c.createGain();
-      g.gain.value = a * 2.2;
-      src.connect(b);
-      b.connect(g).connect(sum);
-    }
-    sum.connect(l.g);
+    const buf = c.createBuffer(1, Math.floor(c.sampleRate * 9.6), c.sampleRate);
+    this.syllables(buf.getChannelData(0), c.sampleRate, [[84, 0], [92, 0.03], [101, -0.02], [126, 0.05]], 24, 0.4);
+    this.throat(this.srcNoise(l, buf), l.g, [[520, 6, 2.2], [1750, 8, 1], [2500, 8, 0.33]]);
   }
 
-  /** 비상 전원으로 도는 낮은 경보 */
+  /** 목청을 거치지 않은 소리에 입 모양을 준다. shape = [주파수, 날카로움, 세기] */
+  throat(src, dest, shape) {
+    for (const [f, q, a] of shape) {
+      const b = this.filter('bandpass', f, q);
+      const g = this.ctx.createGain();
+      g.gain.value = a;
+      src.connect(b);
+      b.connect(g).connect(dest);
+    }
+  }
+
+  /** 쫓기는 동안 층계참에서 울리는 낡은 비상벨과, 그 밑에서 따라오는 독경 */
   loop_emergency(l) {
     const c = this.ctx;
-    const a = this.srcOsc(l, 'sawtooth', 196);
-    const b = this.srcOsc(l, 'sawtooth', 207.6);
-    const lf = this.srcOsc(l, 'sine', 0.55);
-    const lg = c.createGain();
-    lg.gain.value = 46;
-    lf.connect(lg);
-    lg.connect(a.frequency);
-    lg.connect(b.frequency);
-    const f = this.filter('lowpass', 900, 1.2);
+    // 벨은 벽 너머에서 난다
+    const f = this.filter('lowpass', 1500, 0.5);
     const g = c.createGain();
-    g.gain.value = 0.09;
-    a.connect(f);
-    b.connect(f);
+    g.gain.value = 0.2;
+    this.srcNoise(l, this.bell).connect(f);
     f.connect(g).connect(l.g);
+    const both = c.createChannelSplitter(2);
+    this.srcNoise(l, this.sutra).connect(both);
+    const voice = c.createGain();
+    both.connect(voice, 0);
+    this.throat(voice, l.g, [[430, 5, 1.7], [900, 6, 1], [2300, 8, 0.24]]);
+    const wood = c.createGain();
+    wood.gain.value = 0.26;
+    both.connect(wood, 1);
+    wood.connect(l.g);
   }
 
   // ───────── 한 번 울리는 소리 ─────────
@@ -815,10 +889,11 @@ export class AudioEngine {
     this.hit(g, t + 0.13, 0.05, { f: 2400, q: 1, g: 0.13 });
   }
 
-  fx_dot(g, t) {
-    // 영수증 프린터 한 줄
-    for (let i = 0; i < 9; i++) this.hit(g, t + i * 0.013, 0.012, { f: 3100 + (i % 3) * 500, q: 3, g: 0.45 });
-    this.tone(g, t + 0.13, 170, 0.05, { type: 'square', g: 0.12 });
+  fx_pen(g, t) {
+    // 볼펜으로 짧게 내리고 길게 올려 긋는 체크
+    this.tone(g, t, 210, 0.03, { to: 120, g: 0.26 });
+    this.hit(g, t, 0.075, { f: 2700, to: 1900, q: 1.1, g: 0.58, a: 0.012 });
+    this.hit(g, t + 0.09, 0.14, { f: 2200, to: 4300, q: 1.1, g: 0.66, a: 0.02 });
   }
 
   fx_type(g, t) {
@@ -849,13 +924,28 @@ export class AudioEngine {
     for (const k of [0, 0.11]) this.tone(g, t + k, 150, 0.09, { type: 'square', g: 0.16, hold: 0.06 });
   }
 
-  fx_tape(g, t) {
-    // 테이프가 데크에 물리는 소리
-    this.hit(g, t, 0.05, { f: 900, q: 0.8, g: 0.8 });
-    this.tone(g, t, 150, 0.12, { to: 70, g: 0.6 });
-    this.hit(g, t + 0.21, 0.03, { f: 1900, q: 1.3, g: 0.6 });
-    this.tone(g, t + 0.27, 74, 0.9, { type: 'sawtooth', to: 118, g: 0.09, a: 0.2 });
-    this.hit(g, t + 0.95, 0.04, { f: 1300, q: 1, g: 0.7 });
+  fx_recorder(g, t) {
+    // CCTV 녹화기가 켜진다: 릴레이, 돌기 시작하는 팬, 짧은 삑 소리
+    this.hit(g, t, 0.025, { f: 1700, q: 1, g: 0.8 });
+    this.tone(g, t, 150, 0.1, { to: 70, g: 0.5 });
+    this.hit(g, t + 0.06, 1.7, { buf: this.pink, f: 280, to: 760, q: 0.8, g: 0.3, a: 0.8 });
+    this.tone(g, t + 0.06, 58, 1.5, { type: 'sawtooth', to: 118, g: 0.06, a: 0.5 });
+    this.hit(g, t + 0.44, 0.018, { f: 2100, q: 1.3, g: 0.5 });
+    this.tone(g, t + 0.66, 1480, 0.11, { type: 'square', g: 0.07, hold: 0.09 });
+  }
+
+  fx_motion(g, t) {
+    // 화면에 움직임이 잡혔다고 녹화기가 두 번 운다
+    for (const k of [0, 0.17]) this.tone(g, t + k, 1480, 0.1, { type: 'square', g: 0.08, hold: 0.08 });
+  }
+
+  fx_cut(g, t) {
+    // 화면 신호가 끊긴다: 릴레이가 떨어지고 전원 잡음이 가라앉는다
+    this.hit(g, t, 0.03, { f: 1100, q: 0.9, g: 0.9 });
+    this.tone(g, t, 190, 0.07, { to: 80, g: 0.5 });
+    this.hit(g, t + 0.02, 0.5, { f: 3000, to: 420, q: 0.5, g: 0.3 });
+    this.tone(g, t + 0.02, 120, 1.1, { type: 'sawtooth', to: 46, g: 0.14 });
+    this.tone(g, t + 0.02, 60, 1, { to: 34, g: 0.5 });
   }
 
   fx_channel(g, t) {
@@ -1188,77 +1278,78 @@ export class AudioEngine {
 
   // ───────── 공포 ─────────
 
-  /** 규칙을 어겼거나 들켰을 때 귀를 찌르는 불협화음 */
+  /**
+   * 들켰을 때. 릴레이가 붙고, 수화기를 들지 않은 인터폰이 스스로 울기 시작하고, 그 밑에서 낮은 독경이 들린다.
+   * big 이면 층계참의 비상벨까지 함께 운다
+   */
   fx_stinger(g, t, o) {
+    const big = !!o.big;
+    this.hit(g, t, 0.02, { f: 1500, q: 0.9, g: 0.8 });
+    this.hit(g, t + 0.05, 0.035, { f: 900, q: 1, g: 0.6 });
+    this.tone(g, t, 74, big ? 1.2 : 0.8, { to: 31, g: big ? 1.1 : 0.9 });
+    this.hit(g, t, big ? 0.9 : 0.55, { buf: this.brown, type: 'lowpass', f: 260, g: 1, a: 0.02 });
+    this.howl(g, t + 0.06, big ? 2.3 : 1.4, big ? 0.34 : 0.22);
+    const low = this.filter('lowpass', 1400, 0.4);
+    low.connect(g);
+    [58, 66, 78, 87].forEach((f, v) => {
+      for (let i = 0; i < (big ? 6 : 3); i++) this.baek(low, t + 0.2 + v * 0.013 + i * 0.4, f, false, 0.29, big ? 0.3 : 0.24);
+    });
+    if (!big) return;
     const c = this.ctx;
-    const big = o.big ? 1 : 0;
-    const d = big ? 2.9 : 1.7;
-    const sh = this.shaper(big ? 9 : 5);
-    const f = this.filter('bandpass', 1900, 0.45);
+    const s = c.createBufferSource();
+    s.buffer = this.bell;
     const e = c.createGain();
-    e.gain.setValueAtTime(0.0001, t);
-    e.gain.linearRampToValueAtTime(big ? 0.85 : 0.52, t + 0.012);
-    e.gain.setValueAtTime(big ? 0.85 : 0.52, t + d * 0.4);
+    e.gain.setValueAtTime(0.34, t);
+    e.gain.setValueAtTime(0.34, t + 1.5);
+    e.gain.exponentialRampToValueAtTime(0.0001, t + 2.7);
+    const f = this.filter('lowpass', 2600, 0.5);
+    s.connect(f).connect(e).connect(g);
+    s.start(t + 0.12);
+    s.stop(t + 2.75);
+  }
+
+  /** 인터폰 하울링. 가늘게 시작해 스스로 부풀고, 끝에서 한 번 꺾이며 잦아든다 */
+  howl(dest, t, d, v) {
+    const c = this.ctx;
+    const sh = this.shaper(3);
+    const f = this.filter('bandpass', 1500, 0.9);
+    const e = c.createGain();
+    e.gain.setValueAtTime(v * 0.05, t);
+    e.gain.exponentialRampToValueAtTime(v, t + Math.min(0.3, d * 0.3));
+    e.gain.setValueAtTime(v, t + d * 0.6);
     e.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    sh.connect(f).connect(e).connect(g);
-    for (const m of big ? [73, 74, 79, 80, 85, 86, 91, 92] : [73, 74, 80, 85, 86]) {
+    sh.connect(f).connect(e).connect(dest);
+    const warble = c.createOscillator();
+    warble.frequency.setValueAtTime(17, t);
+    warble.frequency.linearRampToValueAtTime(11, t + d);
+    for (const [hz, a] of [[1190, 0.5], [1201, 0.42], [2391, 0.12]]) {
       const s = c.createOscillator();
-      s.type = 'sawtooth';
-      const hz = 440 * 2 ** ((m - 69) / 12);
-      s.frequency.setValueAtTime(hz * 0.93, t);
-      s.frequency.linearRampToValueAtTime(hz * rnd(1, 1.03), t + 0.07);
-      s.frequency.linearRampToValueAtTime(hz * rnd(0.94, 1.1), t + d);
-      const vib = c.createOscillator();
-      vib.frequency.value = rnd(6, 13);
-      const vg = c.createGain();
-      vg.gain.value = hz * 0.018;
-      vib.connect(vg).connect(s.frequency);
-      const sg = c.createGain();
-      sg.gain.value = 0.13;
-      s.connect(sg).connect(sh);
+      s.frequency.setValueAtTime(hz * 0.975, t);
+      s.frequency.linearRampToValueAtTime(hz, t + 0.3);
+      s.frequency.setValueAtTime(hz, t + d * 0.62);
+      s.frequency.linearRampToValueAtTime(hz * 0.9, t + d);
+      const w = c.createGain();
+      w.gain.value = hz * 0.007;
+      warble.connect(w).connect(s.frequency);
+      const g = c.createGain();
+      g.gain.value = a;
+      s.connect(g).connect(sh);
       s.start(t);
-      vib.start(t);
       s.stop(t + d + 0.05);
-      vib.stop(t + d + 0.05);
     }
-    this.hit(g, t, 0.35, { f: 3800, q: 0.4, g: 0.7 });
-    this.tone(g, t, 92, 0.9, { to: 30, g: 1 });
-    if (big) {
-      // 비명처럼 갈라지는 주파수 변조
-      const car = c.createOscillator();
-      const mod = c.createOscillator();
-      const mg = c.createGain();
-      car.type = 'sawtooth';
-      car.frequency.setValueAtTime(520, t);
-      car.frequency.exponentialRampToValueAtTime(1250, t + 0.22);
-      car.frequency.exponentialRampToValueAtTime(430, t + 1.9);
-      mod.frequency.value = 71;
-      mg.gain.value = 420;
-      mod.connect(mg).connect(car.frequency);
-      const cg = c.createGain();
-      cg.gain.setValueAtTime(0.0001, t);
-      cg.gain.linearRampToValueAtTime(0.3, t + 0.03);
-      cg.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
-      car.connect(this.filter('bandpass', 1700, 1.1)).connect(cg).connect(g);
-      car.start(t);
-      mod.start(t);
-      car.stop(t + 2.2);
-      mod.stop(t + 2.2);
-    }
+    warble.start(t);
+    warble.stop(t + d + 0.05);
   }
 
   fx_violation(g, t) {
-    this.tone(g, t, 98, 0.75, { type: 'sawtooth', g: 0.22, hold: 0.4 });
-    this.tone(g, t, 103.8, 0.75, { type: 'sawtooth', g: 0.22, hold: 0.4 });
-    this.hit(g, t, 0.06, { f: 1500, q: 0.7, g: 0.5 });
+    // 책상을 내리치는 소리와, 짧게 울다 마는 인터폰
+    this.tone(g, t, 112, 0.36, { to: 44, g: 1.2 });
+    this.hit(g, t, 0.05, { f: 1100, q: 0.8, g: 1.5 });
+    this.hit(g, t, 0.16, { type: 'lowpass', f: 700, g: 1.5 });
+    this.howl(g, t + 0.04, 0.6, 0.17);
   }
 
-  fx_tapeStop(g, t) {
-    this.tone(g, t, 330, 1.3, { type: 'sawtooth', to: 22, g: 0.2 });
-    this.hit(g, t, 1.2, { f: 2600, to: 90, q: 0.7, g: 0.3 });
-  }
-
-  // ───────── 음악: 늘어진 테이프에 녹음된 듯한 드문 종소리 ─────────
+  // ───────── 음악: 멀리서 들리는 듯한 드문 종소리 ─────────
 
   music(name) {
     if (name === (this.mus?.name ?? null)) return;
@@ -1302,7 +1393,7 @@ export class AudioEngine {
     mg.gain.setValueAtTime(hz * 1.7, t);
     mg.gain.exponentialRampToValueAtTime(hz * 0.02, t + 0.9);
     mod.connect(mg).connect(car.frequency);
-    // 테이프 와우
+    // 낡은 스피커처럼 음이 천천히 흔들린다
     const wow = c.createOscillator();
     const wg = c.createGain();
     wow.frequency.value = 0.9;

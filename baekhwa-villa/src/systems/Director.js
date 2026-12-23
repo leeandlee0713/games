@@ -200,7 +200,7 @@ export class Director {
     const d = DAYS[s.day];
     g.hud.cover = 1;
     g.audio.zone('paper');
-    g.audio.play('tapeStop', { gain: 0.5 });
+    g.audio.play('cut', { gain: 0.5 });
     g.hud.card = { title: d.title, sub: `${d.year} ${d.dow}요일  밤 10시`, t: 0 };
     await this.wait(2.8);
     g.hud.card.out = g.hud.card.t;
@@ -329,7 +329,7 @@ export class Director {
     f.show(3.05, 3, 2.0, Math.PI);
     desk.pin = 1;
     desk.guide = 'cctv';
-    hud.hint = 'CCTV를 열어 CAM 2를 본다 (C)';
+    hud.hint = 'CCTV를 열어 CAM 2를 본다{ (C)|}';
     const seen = await this.watch(1, 0.9, 40);
     hud.hint = null;
     desk.guide = null;
