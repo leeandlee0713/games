@@ -81,6 +81,7 @@ export class Director {
     g.audio.stopAll();
     g.audio.setPower(true);
     g.map.reset(s.day);
+    g.visit.reset();
     g.player.flash = false;
     g.player.fov = 62;
     g.player.shake = 0;

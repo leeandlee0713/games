@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GeoBuilder } from './Builder.js';
+import { SashWindow } from './SashWindow.js';
 import { ps1, screenMaterial, LightRig, tvMaterial } from '../engine/PS1Material.js';
 
 /**
@@ -291,8 +292,9 @@ export class VillaMap {
     // 창틀과 문틀의 두께
     b.quad(M.metal, [1, 0.95, 4.12], [3, 0.95, 4.12], [3, 0.95, 4], [1, 0.95, 4]);
     b.quad(M.metal, [1, 1.95, 4], [3, 1.95, 4], [3, 1.95, 4.12], [1, 1.95, 4.12]);
-    for (const x of [1.0, 2.0, 3.0]) b.box(M.metal, x, 1.45, 4.06, 0.05, 1.0, 0.1);
+    for (const x of [1.0, 3.0]) b.box(M.metal, x, 1.45, 4.06, 0.05, 1.0, 0.1);
     b.box(M.metal, 2, 0.965, 4.06, 2.04, 0.04, 0.16);
+    this.sash = new SashWindow(this);
     for (const x of [3.38, 4.27]) b.box(M.metalDark, x, 1.03, 4.06, 0.06, 2.06, 0.18);
     b.box(M.metalDark, 3.825, 2.08, 4.06, 0.95, 0.07, 0.18);
     this.hingedDoor('office', { hinge: [4.24, 0.01, 4.05], width: 0.82, height: 2.03, leaf: [-1, 0], mat: M.doorOffice, sign: -1, max: 1.7, collider: [3.4, 4.25, 3.98, 4.12, 0, 2.1] });
@@ -1253,6 +1255,7 @@ export class VillaMap {
     for (const id in this.lamps) this.lamps[id] = false;
     this.drawConsole();
     this.rig.reset();
+    this.sash.reset();
     for (const k of ['faxPaper', 'memo', 'parcel', 'saltBags', 'drag', 'pay', 'whiteCloth', 'keys', 'door401', 'threads', 'lock202', 'tape']) this.props[k].visible = false;
     this.watchers(false);
     this.fourthFloor(false);

@@ -99,6 +99,8 @@ WebGL 2를 지원하는 최신 브라우저가 필요합니다. PC는 크롬이�
 | `src/engine/view.js` | 전체 화면과 가로 고정 |
 | `src/world/VillaMap.js` `Builder.js` | 빌라 전체의 형태, 충돌, 조명, 길찾기 |
 | `src/world/Figures.js` `Sculpt.js` | 인물 열둘의 형태와 자세, 몸을 빚는 도구 |
+| `src/world/Entity04.js` | 전임 관리원 차림을 한 키 큰 사람의 형태, 흑백 복사본 같은 얼굴, 관절 자세 |
+| `src/world/SashWindow.js` | 경비실 유리창. 왼짝은 붙박이고 오른짝만 미닫이로 열립니다 |
 | `src/world/Player.js` | 1인칭 이동과 시점 |
 | `src/systems/DeskUI.js` | 책상, 벨, CCTV, 팩스, 무단 외근 |
 | `src/systems/Dialogue.js` `Documents.js` `Hud.js` `Menu.js` | 대사창, 종이 문서, 화면 표시, 메뉴와 크레딧 |
@@ -107,6 +109,7 @@ WebGL 2를 지원하는 최신 브라우저가 필요합니다. PC는 크롬이�
 | `src/systems/TouchPad.js` | 화면 밖의 단추와 스틱, 손가락 나누기, 세로·가로 배치 |
 | `src/systems/Nights.js` `FinalNight.js` `Director.js` | 닷새 밤의 사건 순서, 마지막 외근, 연출 도구 |
 | `src/systems/Pursuit.js` | 추격과 동행 |
+| `src/systems/SilentVisit.js` `FarSighting.js` | 심야 유리창의 무음 이벤트, 2층 복도 끝의 원거리 목격 |
 | `src/systems/Endings.js` `NewsTV.js` | 엔딩 네 가지, 어둠 속 텔레비전의 뉴스와 크레딧 |
 | `tools/hanja_font.py` | Galmuri에 없는 한자 두 자를 도트로 찍어 글꼴로 만드는 스크립트 |
 
@@ -115,6 +118,9 @@ WebGL 2를 지원하는 최신 브라우저가 필요합니다. PC는 크롬이�
 - 대사, 선택지, 수칙, 뉴스는 `ScenarioData.js` 만 고치면 됩니다. 노드 형식은 파일 첫머리에 적혀 있습니다.
 - 사건의 순서와 연출은 `Nights.js` 의 함수 하나가 사건 하나입니다. 맨 아래 `NIGHTS` 목록에 넣고 빼면 순서가 바뀝니다.
 - 개발 서버에서는 주소로 원하는 사건부터 시작합니다. 예를 들어 `http://localhost:5180/?day=3&seg=4&f=parcel1,page25,salt,meter,ohShelter` 는 셋째 날 정전부터 시작합니다. `seg` 는 `NIGHTS` 목록에서의 순번(0부터), `f` 는 이미 지나온 분기 깃발입니다.
+- 심야 유리창 이벤트는 `SilentVisit.js` 첫머리의 표 두 개로 조절합니다. `NIGHTS` 는 찾아오는 밤과 시각과 확률, `SECONDS` 는 단계마다 걸리는 시간입니다. 복도 목격의 확률과 사라지는 거리는 `FarSighting.js` 의 `ODDS` 와 `NEAR` 입니다.
+- 개발 서버에서는 경비실에서 `F8` 을 누르면 유리창 이벤트가 바로 시작됩니다. `F9` 를 누르면 다음에 2층으로 올라갈 때 복도 끝에 반드시 서 있습니다. 배포본에서는 주소 끝에 `?debug` 를 붙이면 두 단축키가 켜집니다.
+- 이 인물은 전용 레이어(`Entity04.js` 의 `LAYER`)에만 그려집니다. 경비실과 외근 카메라만 그 레이어를 켜 두므로 CCTV 화면에는 나오지 않습니다.
 
 ## 사용한 라이브러리와 글꼴
 

@@ -21,6 +21,7 @@ import { Endings } from './systems/Endings.js';
 import { NewsTV } from './systems/NewsTV.js';
 import { Menu } from './systems/Menu.js';
 import { TouchPad } from './systems/TouchPad.js';
+import { SilentVisit } from './systems/SilentVisit.js';
 import { view } from './engine/view.js';
 import f7 from './assets/fonts/Galmuri7.woff2?url';
 import f9 from './assets/fonts/Galmuri9.woff2?url';
@@ -77,6 +78,7 @@ class Game {
     this.director = new Director(this);
     this.tv = new NewsTV(this);
     this.endings = new Endings(this);
+    this.visit = new SilentVisit(this);
 
     // 손가락이 주된 입력인 기기는 처음부터 터치 조작으로 연다
     this.input.touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -212,7 +214,7 @@ class Game {
     menu.update(dt);
     if (!menu.pausing) {
       const live = !menu.active;
-      this.flow.update(dt);
+      this.flow.update(this.visit.holding ? 0 : dt);
       if (this.s) {
         director.update(dt);
         hud.update(dt);
@@ -227,6 +229,7 @@ class Game {
         field.update(dt, free);
         this.audio.zone(this.player.zone);
       }
+      this.visit.update(dt);
       this.pursuit.update(dt);
       this.tv.update(dt);
       this.endings.update(dt);

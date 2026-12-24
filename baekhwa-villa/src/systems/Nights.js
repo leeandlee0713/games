@@ -77,6 +77,7 @@ async function settle(d) {
   const { hud, desk } = g;
   await d.wait(0.6);
   await d.until(() => !hud.slips.length, 6);
+  await g.visit.lateNight(d);
   s.clock = at(6, 0);
   await d.cover(0.8);
   g.figs.hideAll();
