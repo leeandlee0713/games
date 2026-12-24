@@ -108,7 +108,7 @@ const PEERING = () => ({
 /** 밀다가 한 번 걸리고, 다시 끝까지 민다 */
 const push = (t) => 0.38 * smooth(0.4, 1.45, t) + 0.62 * smooth(1.7, 3.35, t);
 
-/** 오른짝을 옆으로 밀어 열고, 상체를 들이민 다음, 고개를 반대로 천천히 꺾는다 */
+/** 오른짝을 옆으로 밀어 열고, 상체를 들이민 다음, 고개를 반대로 천천히 꺾는다. 꺾는 사이에 다물었던 입이 소리 없이 벌어진다 */
 function open(t) {
   const k = push(t);
   const lean = smooth(3.8, 5.0, t);
@@ -126,6 +126,7 @@ function open(t) {
     },
     glow: 1,
     open: k,
+    mouth: smooth(5.2, 6.8, t),
   };
 }
 
@@ -133,6 +134,7 @@ const LEANING = () => ({
   pose: { ...LEAN, yaw: 0, aim: EYES, feet: feet(PEER.x, PEER.z, 0, 0, 0), L: { at: SILL, pole: DOWN, q: REST, shape: 'rest' } },
   glow: 1,
   open: 1,
+  mouth: 1,
 });
 
 /** 얼굴은 끝까지 이쪽을 보면서 뒤로 물러나, 건물 안쪽 어둠으로 걸어 들어간다 */
@@ -154,9 +156,10 @@ function retreat(t) {
       feet: feet(x, z, yaw, s, Math.max(clamp((t - 0.6) / 0.3) * (1 - clamp((t - 2.6) / 0.3)), clamp((t - 3.1) / 0.3))),
       L: off < 1 ? { at: SILL, pole: DOWN, q: REST, shape: off < 0.5 ? 'rest' : 'half', k: 1 - off } : null,
     },
-    // 몸은 어둠에 묻히고 얼굴만 떠 있다가, 돌아서서 걸어가며 꺼진다
+    // 물러서도 살빛은 어둠 속에 희끄무레하게 남아 있다가, 돌아서서 걸어가며 얼굴과 몸이 함께 꺼진다
     glow: (1 + 0.6 * smooth(0.8, 2.6, t)) * (1 - smooth(3.8, 5.3, t)),
     open: 1,
+    mouth: 1,
   };
 }
 
@@ -278,9 +281,10 @@ export class SilentVisit {
   }
 
   act() {
-    const { pose, glow, open } = POSES[this.state](this.t);
+    const { pose, glow, open, mouth } = POSES[this.state](this.t);
     this.man.pose(pose);
     this.man.glow = glow;
+    this.man.mouth = mouth ?? 0;
     this.g.map.sash.slide(TRAVEL * open);
     if (this.state === 'OPEN_SINGLE_WINDOW_AND_TILT') while (this.scrapes.length && this.t >= this.scrapes[0]) this.scrape(this.scrapes.shift());
   }
@@ -331,8 +335,8 @@ export class SilentVisit {
 
   lens(k) {
     const c = this.g.desk.cam;
-    c.fov = lerp(60, 53, k);
-    c.rotation.x += 0.1 * k;
+    c.fov = lerp(60, 50, k);
+    c.rotation.x += 0.118 * k;
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
     this.lensed = k > 0;

@@ -100,7 +100,8 @@ export class FarSighting {
 
   stand() {
     this.man.show().pose({ ...SPOT, ...BENT, aim: { x: SPOT.x + 12, y: SPOT.y + 1.55, z: SPOT.z } });
-    this.man.glow = 1.2;
+    this.man.glow = 2.6;
+    this.man.mouth = 0;
     this.on = true;
     this.t = 0;
     this.seenT = 0;

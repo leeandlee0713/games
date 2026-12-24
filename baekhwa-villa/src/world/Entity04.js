@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { Sculpt } from './Sculpt.js';
-import { ps1 } from '../engine/PS1Material.js';
-import { Paint, fbm } from '../engine/ProceduralTextures.js';
+import { MAX_LIGHTS, ps1, shared } from '../engine/PS1Material.js';
+import { OUTLINE, faceMaps, skullMap } from './Entity04Face.js';
+import { TRUNK, hideMaps } from './Entity04Hide.js';
+import { clamp, lerp, smooth } from '../engine/Relief.js';
 
 /**
- * 옛 근무복을 입은 키 큰 사람. 머리카락도 눈썹도 없고, 얼굴만 흑백 복사본처럼 떠 보인다.
+ * 아무것도 걸치지 않은 키 큰 사람. 머리카락도 눈썹도 눈도 없고, 뼈에 살가죽만 남아 있다.
+ * 가죽은 뼈마디에 달라붙고, 남은 자리에서는 처져 늘어진다. 성별을 알 수 있는 데는 없다.
  *
  *  - 눈에 보이기만 한다. 충돌도, 소리도, 게임 수치를 건드리는 코드도 없다.
  *  - 모든 면이 LAYER 층에 있다. 이 층은 사람의 눈(책상, 외근)만 켜 두므로 CCTV 에는 그려지지 않는다.
@@ -12,17 +15,10 @@ import { Paint, fbm } from '../engine/ProceduralTextures.js';
  */
 export const LAYER = 2;
 
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const smooth = (a, b, v) => {
-  const t = clamp((v - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-const bell = (x, cx, rx, y, cy, ry) => Math.exp(-(((x - cx) / rx) ** 2) - ((y - cy) / ry) ** 2);
-
 // ───────── 치수 (m) ─────────
 
-const HEAD = 1.36; // 보통 사람의 머리에 대한 배율
-const FACE = 0.256 * HEAD; // 턱에서 정수리까지
+const HEAD = 1.4; // 보통 사람의 머리에 대한 배율
+const FACE = 0.272 * HEAD; // 턱에서 정수리까지
 export const HIP = 1.28; // 곧게 섰을 때 골반의 높이
 const WAIST = 0.1;
 const SHOULDER = [0.2, 0.655];
@@ -31,211 +27,108 @@ const ARM = [0.53, 0.62];
 const LEG = [0.6, 0.575];
 const LEG_X = 0.092;
 const ANKLE = 0.09;
+/** 살가죽인 면들과, 그 가죽이 어둠 속에서 떠오르는 밝기 */
+const SKIN = ['face', 'skull', 'trunk', 'hide', 'neck', 'loose', 'wattle', 'arm', 'palm'];
+const GLOW = 0.2;
+/** 옆에서 본 머리. [높이, 앞뒤 두께, 앞으로 나온 거리] 를 얼굴 길이에 대한 비율로 적는다 */
+const SIDE = [[0, 0.22, 0.215], [0.05, 0.4, 0.165], [0.14, 0.55, 0.115], [0.3, 0.67, 0.075], [0.5, 0.73, 0.045], [0.7, 0.74, 0.025], [0.86, 0.64, 0.005], [0.955, 0.42, -0.01], [1, 0.18, -0.015]];
+const side = (y) => {
+  const i = Math.max(1, SIDE.findIndex((p) => p[0] >= y));
+  const [a, b] = [SIDE[i - 1], SIDE[i]];
+  const k = (y - a[0]) / (b[0] - a[0]);
+  return [1, 2].map((n) => a[n] + (b[n] - a[n]) * k);
+};
 
-// ───────── 그림 ─────────
+// ───────── 살가죽 ─────────
 
-/** 얼굴의 높낮이. 단위는 머리 높이이고, 턱 끝이 y 0, 정수리가 y 1 이다 */
-function relief(x, y) {
-  const both = (cx, rx, cy, ry) => bell(x, -cx, rx, y, cy, ry) + bell(x, cx, rx, y, cy, ry);
-  const half = 0.32 - 0.16 * smooth(0.42, 0, y) - 0.17 * smooth(0.74, 1.02, y);
-  let z = 0.34 * Math.sqrt(Math.max(0, 1 - clamp(Math.abs(x) / half) ** 2.5)) * (1 - 0.3 * smooth(0.72, 1, y) ** 1.5);
-  z += 0.022 * bell(x, 0, 0.24, y, 0.6, 0.035) + 0.018 * bell(x, 0, 0.16, y, 0.76, 0.1);
-  z -= 0.05 * both(0.14, 0.075, 0.5, 0.05);
-  z += 0.028 * both(0.215, 0.06, 0.39, 0.045);
-  z -= 0.034 * both(0.185, 0.055, 0.24, 0.09);
-  // 콧등은 좁고 끝으로 갈수록 솟는다
-  const n = smooth(0.255, 0.285, y) * smooth(0.56, 0.44, y);
-  z += n * (0.03 + 0.055 * smooth(0.5, 0.29, y)) * Math.exp(-((x / (0.026 + 0.028 * smooth(0.42, 0.28, y))) ** 2));
-  z += 0.014 * bell(x, 0, 0.1, y, 0.187, 0.014) + 0.016 * bell(x, 0, 0.08, y, 0.142, 0.018);
-  z -= 0.012 * bell(x, 0, 0.12, y, 0.105, 0.016);
-  z += 0.024 * bell(x, 0, 0.075, y, 0.05, 0.04);
-  return z;
-}
-
-/** 세로로 긁힌 복사기 자국. 두 픽셀 폭의 줄마다 밝기가 다르고, 군데군데 끊긴다 */
-function photocopy(p, amount) {
-  const cols = Array.from({ length: Math.ceil(p.w / 2) }, () => (p.r() - 0.5) * 2);
-  const f = fbm(p.seed + 5, 6, 3);
-  p.map((r, g, b, x, y) => {
-    let l = r * 0.3 + g * 0.59 + b * 0.11;
-    const c = cols[x >> 1];
-    const on = smooth(0.3, 0.6, f((x >> 1) / 24, y / p.h));
-    l *= 1 + amount * c * (0.45 + 0.75 * on);
-    l += (f(x / p.w, y / p.h) - 0.5) * 16;
-    return [l, l, l];
-  });
-  // 토너가 뭉친 줄과 빠진 줄
-  for (let i = 0; i < p.w / 11; i++) {
-    const x = Math.floor(p.r() * p.w);
-    const y = Math.floor(p.r() * p.h * 0.8);
-    p.rect(x, y, 1, 14 + p.r() * p.h * 0.4, p.r() < 0.55 ? '#0b0b0b' : '#f2f2f2', 0.13 + p.r() * 0.13);
+/** 각진 면을 살가죽처럼 이어 준다. 점을 warp 로 옮긴 뒤, 맞닿은 면끼리 빛 받는 방향을 k 만큼 섞는다 */
+function knead(b, k, warp) {
+  const meet = new Map();
+  const key = (p, i) => `${Math.round(p[i] * 3000)},${Math.round(p[i + 1] * 3000)},${Math.round(p[i + 2] * 3000)}`;
+  for (const { pos, nor, idx } of b.buckets.values()) {
+    if (warp) for (let i = 0; i < pos.length; i += 3) pos.splice(i, 3, ...warp(pos[i], pos[i + 1], pos[i + 2]));
+    nor.fill(0);
+    for (let i = 0; i < idx.length; i += 3) {
+      const [p, q, r] = [0, 1, 2].map((n) => idx[i + n] * 3);
+      const [ux, uy, uz, vx, vy, vz] = [0, 1, 2].map((n) => pos[q + n] - pos[p + n]).concat([0, 1, 2].map((n) => pos[r + n] - pos[p + n]));
+      const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+      const L = Math.hypot(...n) || 1;
+      for (const at of [p, q, r]) for (let c = 0; c < 3; c++) nor[at + c] += n[c] / L;
+    }
+    for (let i = 0; i < pos.length; i += 3) {
+      const L = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1;
+      const m = meet.get(key(pos, i)) ?? [0, 0, 0];
+      for (let c = 0; c < 3; c++) m[c] += nor[i + c] /= L;
+      meet.set(key(pos, i), m);
+    }
   }
-  return p;
-}
-
-const posterize = (p, n) => p.map((r, g, b) => [r, g, b].map((v) => (Math.round((v / 255) * n) / n) * 255));
-
-function paintFace() {
-  const N = 128;
-  const p = new Paint(N, N, 404);
-  const at = (x, y) => [(x + 0.5) / N - 0.5, 1 - (y + 0.5) / N];
-  const L = new THREE.Vector3(-0.36, 0.5, 0.79).normalize();
-  const n = new THREE.Vector3();
-  const e = 0.006;
-  p.fill('#808080').map((r, g, b, x, y) => {
-    const [u, v] = at(x, y);
-    n.set(relief(u - e, v) - relief(u + e, v), relief(u, v - e) - relief(u, v + e), 2 * e).normalize();
-    let k = 0.2 + 0.86 * Math.max(0, n.dot(L)) ** 0.9;
-    k *= 1 - 0.34 * smooth(0.16, 0.33, Math.abs(u)) - 0.2 * smooth(0.18, 0, v);
-    return [k * 232, k * 232, k * 232];
-  });
-  // 눈가의 멍 같은 그늘. 눈 안쪽과 눈 밑이 더 짙다
-  p.mask('#0a0a0a', (u, v) => {
-    const X = Math.abs(u - 0.5);
-    const Y = 1 - v;
-    return 0.86 * bell(X, 0.138, 0.112, Y, 0.494, 0.084) + 0.34 * bell(X, 0.128, 0.085, Y, 0.418, 0.04) + 0.22 * bell(X, 0.075, 0.03, Y, 0.52, 0.05);
-  });
-  // 광대 밑으로 꺼진 볼
-  p.mask('#141414', (u, v) => 0.36 * bell(Math.abs(u - 0.5), 0.2, 0.05, 1 - v, 0.25, 0.1));
-  photocopy(p, 0.085);
-  // 콧방울과 콧구멍
-  p.mask('#0c0c0c', (u, v) => {
-    const X = Math.abs(u - 0.5);
-    const Y = 1 - v;
-    return 0.95 * bell(X, 0.034, 0.021, Y, 0.262, 0.013) + 0.42 * bell(u, 0.5, 0.075, Y, 0.248, 0.014) + 0.4 * bell(X, 0.074, 0.012, Y, 0.285, 0.03);
-  });
-  // 다문 입. 입술은 핏기 없이 어둡고, 입꼬리는 아주 조금 처졌다
-  const seam = (X) => 0.166 - 0.011 * (X / 0.12) ** 2;
-  p.mask('#262626', (u, v) => {
-    const X = Math.abs(u - 0.5);
-    const d = 1 - v - seam(X);
-    const up = d > 0 ? 0.03 - 0.008 * smooth(0.02, 0, X) : 0.034;
-    return X < 0.125 ? 0.62 * smooth(up, up * 0.55, Math.abs(d)) * smooth(0.125, 0.085, X) : 0;
-  });
-  p.mask('#d0d0d0', (u, v) => 0.4 * bell(u, 0.5, 0.055, 1 - v, 0.144, 0.009));
-  p.mask('#040404', (u, v) => {
-    const X = Math.abs(u - 0.5);
-    return X < 0.125 ? smooth(0.0135, 0.0065, Math.abs(1 - v - seam(X))) * smooth(0.127, 0.112, X) : 0;
-  });
-  // 사백안. 눈꺼풀이 어디에도 닿지 않는 작은 눈동자
-  for (const d of [-1, 1]) {
-    const cx = 64 + d * 17.8;
-    const cy = N * 0.503;
-    const inside = (x, y, rx, ry) => {
-      // 안쪽 눈구석은 뾰족하고 살짝 낮다
-      const X = ((x + 0.5 - cx) * d) / rx;
-      const Y = (y + 0.5 - cy - Math.max(0, -X) * 1.1) / ry;
-      return Math.hypot(X, Y * (1 + 0.24 * Math.max(0, -X) ** 2));
-    };
-    const lid = (rx, ry, c, a, soft = 0.09) => p.mask(c, (u, v, x, y) => a * smooth(1 + soft, 1 - soft, inside(x, y, rx, ry)));
-    lid(11.6, 9.2, '#050505', 0.86, 0.16);
-    lid(9.7, 7.1, '#fbfbfb', 1);
-    // 윗눈꺼풀이 드리운 그늘과 흰자위의 가장자리
-    p.mask('#5c5c5c', (u, v, x, y) => (inside(x, y, 9.7, 7.1) < 1 ? 0.62 * smooth(cy - 3.2, cy - 6.8, y) + 0.5 * smooth(0.72, 1, inside(x, y, 9.7, 7.1)) : 0));
-    p.mask('#020202', (u, v, x, y) => smooth(3.15, 2.45, Math.hypot(x + 0.5 - cx, y + 0.5 - cy)));
+  for (const { pos, nor } of b.buckets.values()) for (let i = 0; i < pos.length; i += 3) {
+    const m = meet.get(key(pos, i));
+    const L = Math.hypot(...m) || 1;
+    for (let c = 0; c < 3; c++) nor[i + c] += (m[c] / L - nor[i + c]) * k;
   }
-  posterize(p, 18);
-  // 콧등을 가로지르는 붉은 점 넷
-  for (const x of [-7.4, -2.6, 2.2, 7]) p.rect(64 + x - 1, N * 0.592, 3, 3, '#a3151a');
-  return p.tex(false);
 }
 
-function paintSkull() {
-  const p = new Paint(64, 64, 41);
-  p.fill('#8c8c8c').grime(0.7, 1.1, 3, 7);
-  photocopy(p, 0.085);
-  return posterize(p, 17).tex();
-}
+/** 갈비 아래로 배가 꺼진 몸통. 가운데로 갈수록 더 높은 데서부터 꺼진다 */
+const hollow = (x, y, z) => {
+  const edge = 0.385 - 1.05 * Math.min(0.145, Math.abs(x));
+  const k = clamp((edge - y) / 0.05 + 0.4) * clamp((y - 0.02) / 0.12) * clamp(z / 0.05);
+  return [x, y, z - 0.036 * k];
+};
 
-/** 빛바랜 연청회색 셔츠감. 주름은 세로로 흐르고 갈색 얼룩이 번져 있다 */
-function dye(p, o = {}) {
-  p.fill(o.base ?? '#98a7b1');
-  const f = fbm(p.seed + 3, 5, 4);
-  const g = fbm(p.seed + 8, 3, 4);
-  p.map((r, gg, b, x, y) => {
-    const u = x / p.w;
-    const v = y / p.h;
-    const k = 0.72 + 0.5 * f(u * 1.7, v * 0.55) + 0.12 * (g(u, v) - 0.5);
-    return [r * k, gg * k, b * k];
-  });
-  p.mask('#6b5136', (u, v) => smooth(0.57, 0.74, g(u + 0.31, v + 0.12)) * (o.stain ?? 0.62));
-  p.mask('#39342c', (u, v) => smooth(0.62, 0.8, f(v * 0.8, u + 0.4)) * 0.4);
-  for (let i = 0; i < (o.drips ?? 5); i++) p.drip(p.r() * p.w, p.r() * p.h * 0.7, 6 + p.r() * 16, 1 + p.r() * 2, '#5d4630', 0.34);
-  return p;
-}
+/** 이마와 턱 사이가 안으로 꺼진 얼굴. 돌아설 때 옆모습에서도 가운데가 우묵하다. 코와 귀는 없다 */
+const cavein = (x, y, z) => {
+  const [u, w] = [Math.abs(x / FACE), y / FACE + 0.265];
+  const near = (a, b) => Math.exp(-a * a - b * b);
+  const k = 0.105 * near(u / 0.2, (w - 0.47) / 0.15) + 0.05 * near((u - 0.17) / 0.08, (w - 0.27) / 0.1);
+  return [x, y, z - FACE * k * clamp(z / 0.06)];
+};
 
-function paintShirt() {
-  const p = dye(new Paint(64, 96, 77), { drips: 8 });
-  // 옆구리로 돌아가는 그늘
-  p.mask('#1c242b', (u) => smooth(0.3, 0.5, Math.abs(u - 0.5)) * 0.55);
-  p.mask('#1c242b', (u, v) => smooth(0.9, 1, v) * 0.5);
-  // 앞단
-  p.line(28, 6, 28, 95, '#3b454c', 0.4).line(36, 6, 36, 95, '#d5dee2', 0.24);
-  // 덮개 달린 가슴주머니 둘
-  for (const x of [8, 39]) {
-    p.rect(x, 33, 17, 20, '#c6d1d6', 0.12).frame(x, 33, 17, 20, '#4b565d', '#3a444b', 0.75);
-    p.rect(x, 33, 17, 6, '#cdd8dc', 0.22).line(x, 39, x + 8, 41, '#333c42', 0.8).line(x + 8, 41, x + 16, 39, '#333c42', 0.8);
-    p.rect(x + 7, 37, 3, 3, '#5d6366').rect(x + 7, 37, 2, 2, '#c1c3bb');
+/**
+ * 뼈에서 떨어져 처진 살가죽 한 자락. 자세가 바뀔 때마다 점을 다시 놓는다.
+ * 열(i)은 뼈를 따라가고, 행(j)은 붙은 자리에서 늘어진 끝까지 간다
+ */
+class Drape {
+  constructor(mat, cols, rows, [u0, v0, u1, v1]) {
+    Object.assign(this, { cols, rows });
+    const g = new THREE.BufferGeometry();
+    const n = (cols + 1) * (rows + 1);
+    const [uv, idx] = [[], []];
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+      uv.push(u0 + ((u1 - u0) * j) / rows, v0 + ((v1 - v0) * i) / cols);
+      if (i === cols || j === rows) continue;
+      const a = j * (cols + 1) + i;
+      const b = a + cols + 1;
+      idx.push(...((i + j) % 2 ? [a, b, a + 1, a + 1, b, b + 1] : [a, b, b + 1, a, b + 1, a + 1]));
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+    g.setIndex(idx);
+    this.mesh = new THREE.Mesh(g, mat);
+    this.mesh.frustumCulled = false;
   }
-  // 글자를 알아볼 수 없는 명찰
-  p.rect(39, 24, 17, 6, '#7f6a3a').frame(39, 24, 17, 6, '#c2a865', '#40331b', 0.9);
-  for (const x of [42, 47, 52]) p.rect(x, 26, 3, 3, '#3a2f1c', 0.62).rect(x + 1, 26, 1, 2, '#b39a5c', 0.5);
-  p.mask('#6d5c38', (u, v, x, y) => (x > 39 && x < 55 && y > 24 && y < 29 ? 0.3 : 0));
-  return p.quant(26).tex(false);
+
+  /** at(i, j) 가 돌려주는 자리에 점을 놓는다 */
+  set(at) {
+    const g = this.mesh.geometry;
+    const p = g.attributes.position;
+    for (let j = 0, k = 0; j <= this.rows; j++) for (let i = 0; i <= this.cols; i++, k++) p.setXYZ(k, ...at(i, j).toArray());
+    p.needsUpdate = true;
+    g.computeVertexNormals();
+  }
 }
 
-function paintTie() {
-  const p = new Paint(16, 64, 5);
-  p.fill('#2b2723').grime(0.6, 1.25, 5, 3);
-  for (let y = -16; y < 64; y += 7) p.line(0, y + 14, 15, y, '#3d352c', 0.5);
-  p.mask('#5a4a35', (u, v) => 0.4 * smooth(0.6, 0.9, v) * (u > 0.3 ? 1 : 0.4));
-  p.line(0, 0, 0, 63, '#0d0b0a', 0.7).line(15, 0, 15, 63, '#0d0b0a', 0.7);
-  return p.quant(26).tex(false);
-}
-
-function paintTrousers() {
-  const p = new Paint(32, 64, 19);
-  p.fill('#282d3b');
-  const f = fbm(23, 4, 4);
-  p.map((r, g, b, x, y) => {
-    const k = 0.62 + 0.72 * f((x / 32) * 1.5, (y / 64) * 0.6);
-    return [r * k, g * k, b * k];
-  });
-  p.line(8, 0, 8, 63, '#4b5265', 0.5).line(9, 0, 9, 63, '#0e1018', 0.55);
-  p.mask('#5a4a37', (u, v) => smooth(0.56, 0.74, f(u + 0.4, v + 0.2)) * 0.5);
-  p.mask('#6b6252', (u, v) => smooth(0.86, 1, v) * 0.35);
-  return p.quant(26).tex();
-}
-
-/** 창백한 팔. 힘줄이 세로로 서 있고 손끝으로 갈수록 붉은 기가 빠진다 */
-function paintArm() {
-  const p = new Paint(32, 64, 61);
-  p.fill('#bfada6').grime(0.78, 1.06, 4, 9);
-  const f = fbm(71, 7, 3);
-  p.mask('#6f6a78', (u, v) => smooth(0.56, 0.72, f(u * 1.4, v * 0.28)) * 0.5);
-  p.mask('#e6dcd4', (u, v) => smooth(0.6, 0.76, f(u * 1.6 + 0.5, v * 0.22)) * 0.45);
-  p.mask('#8c5f58', (u, v) => smooth(0.12, 0, v) * 0.3 + smooth(0.88, 1, v) * 0.22);
-  return p.quant(28).tex();
-}
-
-/** 유리에 눌린 손바닥. 손금과 눌린 자리의 핏기가 보인다 */
-function paintPalm() {
-  const p = new Paint(32, 32, 13);
-  p.fill('#c6aea6').grime(0.84, 1.05, 5, 4);
-  p.mask('#e2d3ca', (u, v) => 0.7 * bell(u, 0.24, 0.17, v, 0.62, 0.24) + 0.6 * bell(u, 0.76, 0.16, v, 0.62, 0.26) + 0.55 * smooth(0.2, 0.06, v));
-  p.mask('#8f655e', (u, v) => 0.5 * bell(u, 0.5, 0.2, v, 0.5, 0.18));
-  p.line(5, 12, 17, 9, '#5f3f3b', 0.8).line(17, 9, 27, 6, '#5f3f3b', 0.7);
-  p.line(4, 14, 14, 16, '#5f3f3b', 0.75).line(14, 16, 26, 17, '#5f3f3b', 0.6);
-  p.line(9, 11, 13, 19, '#5f3f3b', 0.8).line(13, 19, 13, 30, '#5f3f3b', 0.6);
-  return p.quant(28).tex(false);
-}
-
-function paintPatch() {
-  const p = new Paint(16, 16, 3);
-  p.fill('#232b41').frame(0, 0, 16, 16, '#8f7a43', '#5b4b28', 0.9);
-  p.ellipse(8, 8, 4, 5, '#8d773f', 0.8).ellipse(8, 8, 2, 3, '#2a3147').rect(4, 12, 8, 1, '#a08a4e', 0.6);
-  return p.grime(0.65, 1.1, 5, 2).quant(26).tex(false);
-}
+/** 팔을 따라 늘어진 가죽. [어깨나 팔꿈치에서의 거리, 처진 길이(m)] */
+const SLACK = {
+  arm: [[0, 0], [0.12, 0.07], [0.27, 0.1], [0.43, 0.088], [0.6, 0.094], [0.78, 0.05], [0.96, 0.012]],
+  fore: [[0.02, 0.012], [0.12, 0.05], [0.26, 0.046], [0.42, 0.054], [0.6, 0.03], [0.78, 0.022], [0.95, 0.002]],
+};
+/** 턱 밑에서 목 아래 오목한 데까지 늘어진 두 줄기 가죽. 위 자리는 얼굴 길이에 대한 비율, 아래 자리는 몸통의 자리, 끝 값은 목에 붙은 정도 */
+const WATTLE = [
+  [[-0.13, 0.08, 0.13], [-0.056, 0.69, 0.016], 0.72], [[-0.068, 0.036, 0.225], [-0.034, 0.66, 0.05], 0.04], [[-0.012, 0.02, 0.25], [-0.006, 0.65, 0.044], 0.5],
+  [[0.052, 0.024, 0.25], [0.026, 0.66, 0.052], 0.12], [[0.1, 0.05, 0.19], [0.046, 0.672, 0.036], 0.44], [[0.135, 0.09, 0.12], [0.06, 0.69, 0.014], 0.74],
+];
 
 // ───────── 자세를 푸는 셈 ─────────
 
@@ -294,40 +187,64 @@ export class Entity04 {
     this.group = new THREE.Group();
     this.bones = {};
     this.shapes = { L: {}, R: {} };
-    const cloth = { affine: 0.1, snap: 0.55, fog: 0.55 };
+    const skin = { affine: 0.1, snap: 0.55, fog: 0.55 };
+    this.faces = faceMaps();
+    const hide = hideMaps();
     this.m = {
-      // 얼굴은 옷보다 스스로 밝고 안개를 덜 탄다. 어둠 속에서 먼저 떠오르고 가장 나중에 꺼진다
-      face: ps1({ map: paintFace(), color: 0.62, affine: 0.05, snap: 0.3, fog: 0.5 }),
-      skull: ps1({ map: paintSkull(), color: 0.62, affine: 0.05, snap: 0.3, fog: 0.5 }),
-      shirt: ps1({ map: paintShirt(), ...cloth }),
-      cloth: ps1({ map: dye(new Paint(48, 64, 31)).quant(26).tex(), ...cloth }),
-      collar: ps1({ map: dye(new Paint(32, 32, 57), { base: '#a9b7bf', stain: 0.4, drips: 2 }).quant(26).tex(), side: THREE.DoubleSide, ...cloth }),
-      tie: ps1({ map: paintTie(), ...cloth }),
-      navy: ps1({ map: paintTrousers(), ...cloth }),
-      board: ps1({ color: [0.13, 0.155, 0.25], ...cloth }),
-      belt: ps1({ color: [0.075, 0.07, 0.068], ...cloth }),
-      brass: ps1({ color: [0.62, 0.53, 0.32], ...cloth }),
-      patch: ps1({ map: paintPatch(), ...cloth }),
-      arm: ps1({ map: paintArm(), emit: 0.05, ...cloth }),
-      palm: ps1({ map: paintPalm(), emit: 0.05, ...cloth }),
-      shoe: ps1({ color: [0.085, 0.08, 0.078], ...cloth }),
-      sole: ps1({ color: [0.045, 0.042, 0.04], ...cloth }),
-      inside: ps1({ color: [0.05, 0.055, 0.06], ...cloth }),
+      // 얼굴도 몸과 같은 가죽이다. 이목구비가 떨리지 않도록 격자에만 덜 붙는다
+      face: ps1({ map: this.faces[0], ...skin, affine: 0.05, snap: 0.3 }),
+      skull: ps1({ map: skullMap(), ...skin, affine: 0.05, snap: 0.3 }),
+      trunk: ps1({ map: hide.trunk, ...skin }),
+      hide: ps1({ map: hide.limb, ...skin }),
+      neck: ps1({ map: hide.limb, color: [0.82, 0.77, 0.8], ...skin }),
+      loose: ps1({ map: hide.limb, color: 0.86, side: THREE.DoubleSide, ...skin }),
+      wattle: ps1({ map: hide.limb, color: [0.84, 0.79, 0.82], side: THREE.DoubleSide, ...skin }),
+      arm: ps1({ map: hide.limb, ...skin }),
+      palm: ps1({ map: hide.palm, ...skin }),
+      nail: ps1({ color: [0.2, 0.165, 0.12], ...skin }),
       shadow: ps1({ map: T.shadow, dither: 0.95, affine: 0 }),
     };
     this.sculpt();
+    this.drape();
     this.shade = this.bone('shade', (b) => b.quad(this.m.shadow, [-0.42, 0.012, 0.36], [0.42, 0.012, 0.36], [0.42, 0.012, -0.36], [-0.42, 0.012, -0.36], { nu: 1, nv: 1 }));
+    this.catchLight();
     this.group.traverse((o) => o.layers.set(LAYER));
     this.glow = 1;
     scene.add(this.group);
     this.hide();
   }
 
+  /**
+   * 빛은 방마다 상자에 갇혀 벽에서 딱 끊긴다. 창문에 걸친 몸이 그 자리에서 두 빛깔로 갈려 보이지 않도록,
+   * 이 몸은 골반이 선 자리에 닿는 빛만 온몸으로 고르게 받는다
+   */
+  catchLight() {
+    const [uLMin, uLMax] = [0, 1].map(() => ({ value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector3()) }));
+    for (const n of [...SKIN, 'nail']) Object.assign(this.m[n].uniforms, { uLMin, uLMax });
+    const box = new THREE.Box3();
+    const root = new THREE.Vector3();
+    const sort = () => {
+      this.bones.hips.getWorldPosition(root);
+      for (let i = 0; i < MAX_LIGHTS; i++) {
+        const far = box.set(shared.uLMin.value[i], shared.uLMax.value[i]).containsPoint(root) ? 999 : -999;
+        uLMin.value[i].setScalar(-far);
+        uLMax.value[i].setScalar(far);
+      }
+    };
+    this.group.traverse((o) => { if (o.isMesh) o.onBeforeRender = sort; });
+  }
+
   // ───────── 깎기 ─────────
 
-  bone(name, fn, seed = 1) {
+  /** warp(x, y, z) 는 점을 옮기고, dim(x, y, z) 는 살이 맞닿아 빛이 들지 않는 자리를 어둡게 한다 */
+  bone(name, fn, seed = 1, { warp, dim } = {}) {
     const b = new Sculpt(seed * 53 + 7);
     fn(b);
+    if (name !== 'shade') knead(b, name === 'head' ? 1 : 0.72, warp);
+    if (dim) for (const { pos, col } of b.buckets.values()) for (let i = 0; i < pos.length; i += 3) {
+      const k = dim(pos[i], pos[i + 1], pos[i + 2]);
+      for (let c = 0; c < 3; c++) col[i + c] *= k;
+    }
     const g = b.build();
     this.group.add(g);
     if (name) this.bones[name] = g;
@@ -336,124 +253,136 @@ export class Entity04 {
 
   sculpt() {
     const { m } = this;
+    const vary = 0.06;
+    /** 등을 따라 불거진 등뼈 마디. [높이, 등의 자리] */
+    const spine = (b, at) => at.forEach(([y, z]) => b.loft(m.hide, [[y - 0.028, 0.018, 0.02, 0, z + 0.006], [y - 0.01, 0.036, 0.034, 0, z + 0.002], [y + 0.01, 0.034, 0.032, 0, z + 0.002], [y + 0.026, 0.016, 0.018, 0, z + 0.006]], { n: 5, k: 1, vary }));
+    /** 앞면은 한 장으로 이어진 몸통 가죽, 옆과 등은 두르는 가죽 */
+    const front = (a) => (Math.abs(a) < 91 ? m.trunk : m.hide);
+    const sheet = (y) => ({ n: 12, k: 0.9, jit: 0.003, vary, diag: true, planar: { w: TRUNK.w, h: TRUNK.h, y } });
+
     this.bone('hips', (b) => {
-      b.loft(m.navy, [[-0.15, 0.2, 0.15], [-0.09, 0.318, 0.19], [0.0, 0.322, 0.2], [0.075, 0.302, 0.19]], { n: 8, k: 0.8, jit: 0.003, bottom: true });
-      b.loft(m.belt, [[0.062, 0.314, 0.202], [0.108, 0.31, 0.2]], { n: 8, k: 0.8 });
-      b.box({ side: m.brass }, 0, 0.085, 0.103, 0.056, 0.038, 0.012);
-      b.box({ front: m.belt, side: m.brass }, 0, 0.085, 0.108, 0.036, 0.02, 0.012);
-    }, 2);
+      b.loft(front, [[-0.135, 0.06, 0.06, 0, -0.014], [-0.1, 0.15, 0.092, 0, -0.012], [-0.045, 0.238, 0.128, 0, -0.005], [0.02, 0.266, 0.146], [0.062, 0.238, 0.132], [0.095, 0.194, 0.12]], { ...sheet(TRUNK.y + WAIST), bottom: true, capMat: m.hide, v0: 0.12, v1: 0.3 });
+      spine(b, [[-0.03, -0.066], [0.03, -0.072], [0.085, -0.066]]);
+    }, 2, { dim: (_x, y) => lerp(0.2, 1, smooth(-0.12, 0.045, y)) });
 
     this.bone('torso', (b) => {
-      const rings = [[-0.02, 0.306, 0.19], [0.05, 0.334, 0.214], [0.2, 0.332, 0.204], [0.38, 0.374, 0.22], [0.54, 0.41, 0.224], [0.632, 0.392, 0.196], [0.684, 0.28, 0.158], [0.722, 0.13, 0.12]];
-      b.loft((a) => (Math.abs(a) < 91 ? m.shirt : m.cloth), rings, { n: 10, k: 0.82, jit: 0.004, planar: { w: 0.42, h: 0.742, y: -0.02 }, top: true, capMat: m.cloth, vary: 0.14 });
-      // 목 끝까지 잠근 깃
-      b.loft(m.collar, [[0.692, 0.158, 0.156, 0, 0.002], [0.768, 0.138, 0.142, 0, 0.002]], { n: 8, a0: 14, a1: 346, vary: 0.1 });
-      for (const s of [-1, 1]) {
-        const root = [s * 0.006, 0.742, 0.081];
-        const back = [s * 0.076, 0.752, 0.022];
-        const tip = [s * 0.07, 0.655, 0.112];
-        const out = [s * 0.098, 0.7, 0.05];
-        const uv = [[0, 0], [1, 0.2], [0.6, 1]];
-        if (s < 0) b.tri(m.collar, tip, root, back, ...uv, 1.12).tri(m.collar, tip, back, out, ...uv, 0.98);
-        else b.tri(m.collar, root, tip, back, ...uv, 1.16).tri(m.collar, back, tip, out, ...uv, 0.98);
-        // 짙은 남색 견장과 놋단추
-        const e = [[0.092, 0.709], [0.196, 0.672]];
-        const at = (i, z, up) => [s * e[i][0], e[i][1] + up, z];
-        const top = s > 0 ? [at(0, 0.034, 0.014), at(1, 0.036, 0.012), at(1, -0.036, 0.012), at(0, -0.034, 0.014)] : [at(1, 0.036, 0.012), at(0, 0.034, 0.014), at(0, -0.034, 0.014), at(1, -0.036, 0.012)];
-        const low = s > 0 ? [at(0, 0.037, -0.016), at(1, 0.039, -0.022)] : [at(1, 0.039, -0.022), at(0, 0.037, -0.016)];
-        b.plate(m.board, ...top, { sh: 1.15 }).plate(m.board, low[0], low[1], top[1], top[0], { sh: 0.9 });
-        b.box({ side: m.brass, top: m.brass }, s * 0.112, 0.715, 0.018, 0.014, 0.012, 0.014);
-      }
-      // 넥타이. 매듭, 늘어진 몸통, 뾰족한 끝
-      const t = [[0.694, 0.1, 0.021], [0.64, 0.112, 0.022], [0.54, 0.124, 0.029], [0.38, 0.122, 0.036], [0.2, 0.114, 0.042], [0.12, 0.116, 0.041]];
-      b.taper({ side: m.tie, top: m.tie, bottom: null }, 0, 0.68, 0.73, 0.09, [0.03, 0.03], [0.044, 0.03]);
-      for (let i = 1; i < t.length; i++) {
-        const [y1, z1, w1] = t[i - 1];
-        const [y0, z0, w0] = t[i];
-        const v0 = (y0 - 0.06) / 0.64;
-        const v1 = (y1 - 0.06) / 0.64;
-        b.plate(m.tie, [-w0, y0, z0], [w0, y0, z0], [w1, y1, z1], [-w1, y1, z1], { uv: [[0, v0], [1, v0], [1, v1], [0, v1]], vary: 0.2 });
-      }
-      b.tri(m.tie, [-0.041, 0.12, 0.116], [0, 0.066, 0.118], [0.041, 0.12, 0.116], [0, 0.1], [0.5, 0], [1, 0.1], 0.9);
-      b.box({ side: m.brass, top: m.brass }, 0, 0.352, 0.124, 0.056, 0.01, 0.008);
-    }, 5);
+      b.loft(front, [
+        [-0.03, 0.2, 0.134, 0, -0.005], [0.03, 0.186, 0.122, 0, -0.012], [0.1, 0.19, 0.12, 0, -0.016], [0.17, 0.222, 0.142, 0, -0.01],
+        [0.235, 0.272, 0.176, 0, 0], [0.3, 0.302, 0.196, 0, 0.004], [0.42, 0.332, 0.208, 0, 0.004], [0.53, 0.346, 0.2, 0, 0],
+        [0.6, 0.35, 0.178, 0, -0.004], [0.655, 0.33, 0.142, 0, -0.012], [0.695, 0.21, 0.118, 0, -0.014], [0.722, 0.12, 0.104, 0, -0.012],
+      ], { ...sheet(TRUNK.y), top: true, capMat: m.hide, v0: 0.3, v1: 0.74 });
+      spine(b, [[0.045, -0.072], [0.105, -0.076], [0.165, -0.08], [0.225, -0.087], [0.285, -0.093], [0.345, -0.097], [0.405, -0.1], [0.465, -0.101], [0.525, -0.099], [0.585, -0.094], [0.64, -0.086], [0.69, -0.074]]);
+      // 등에서 들뜬 날개뼈
+      for (const s of [-1, 1]) b.loft(m.hide, [[0.4, 0.02, 0.018, s * 0.07, -0.096], [0.45, 0.066, 0.034, s * 0.078, -0.102], [0.54, 0.096, 0.038, s * 0.098, -0.1], [0.592, 0.112, 0.03, s * 0.108, -0.088], [0.61, 0.06, 0.016, s * 0.11, -0.078]], { n: 6, k: 1, vary, top: true, bottom: true });
+      // 불거진 어깨뼈
+      for (const s of [-1, 1]) b.loft(m.hide, [[0.575, 0.05, 0.07, s * 0.168, -0.006], [0.615, 0.09, 0.098, s * 0.178, -0.006], [0.652, 0.094, 0.1, s * 0.184, -0.006], [0.682, 0.07, 0.076, s * 0.178, -0.007], [0.7, 0.036, 0.044, s * 0.166, -0.008]], { n: 6, k: 1, vary, top: true });
+    }, 5, { warp: hollow });
 
     this.bone('neck', (b) => {
-      b.loft(m.skull, [[-0.05, 0.114, 0.118], [0.04, 0.104, 0.108], [0.12, 0.108, 0.112], [0.2, 0.122, 0.128]], { n: 8, k: 0.88, vary: 0.16 });
+      b.loft(m.neck, [[-0.05, 0.112, 0.112], [0.02, 0.084, 0.09], [0.09, 0.076, 0.086], [0.15, 0.084, 0.098], [0.2, 0.108, 0.122]], { n: 8, k: 0.94, vary });
     }, 3);
 
     this.bone('head', (b) => {
-      const s = HEAD;
-      const y0 = -0.072;
-      const R = (y, w, d, z = 0) => [(y + y0) * s, w * s, d * s, 0, (z + 0.012) * s];
-      const w = FACE;
-      b.loft((a) => (Math.abs(a) < 91 ? m.face : m.skull), [
-        R(0, 0.066, 0.06, 0.046), R(0.028, 0.108, 0.126, 0.024), R(0.078, 0.141, 0.165, 0.007), R(0.128, 0.156, 0.186),
-        R(0.186, 0.158, 0.19, -0.005), R(0.23, 0.12, 0.146, -0.012), R(0.256, 0.048, 0.06, -0.016),
-      ], { n: 10, k: 0.86, planar: { w, h: w, y: y0 * s }, vary: 0.24, top: true, bottom: true, capMat: m.skull, diag: true });
-      const p3 = (x, y, z) => [x * s, (y + y0) * s, (z + 0.012) * s];
-      const q = (x, y) => [0.5 + (x * s) / w, (y * s) / w];
-      // 코
-      const tri = (A, B, C, sh) => b.tri(m.face, p3(...A), p3(...B), p3(...C), q(A[0], A[1]), q(B[0], B[1]), q(C[0], C[1]), sh);
-      const [T, Tip, l, r] = [[0, 0.146, 0.09], [0, 0.077, 0.115], [-0.018, 0.069, 0.084], [0.018, 0.069, 0.084]];
-      tri(l, Tip, T, 0.96);
-      tri(Tip, r, T, 1.04);
-      tri(l, r, Tip, 0.66);
-      // 귀
-      for (const d of [-1, 1]) b.taper({ side: m.skull }, d * 0.083 * s, (0.1 + y0) * s, (0.152 + y0) * s, 0.002 * s, [0.013 * s, 0.024 * s], [0.02 * s, 0.038 * s], { ox: d * 0.007 * s, oz: -0.004 * s });
-    }, 8);
+      // 자리는 얼굴 그림과 같은 자로 잰다: 턱 끝 0, 정수리 1
+      const y0 = -0.265;
+      const s = FACE;
+      const rings = OUTLINE.map(([y, half]) => {
+        const [depth, front] = side(y);
+        return [(y + y0) * s, (half / 0.479) * s, depth * s, 0, front * s];
+      });
+      const o = { n: 10, k: 0.86, planar: { w: s, h: s, y: y0 * s }, diag: true };
+      b.loft((a) => (Math.abs(a) < 91 ? m.face : null), rings, { ...o, vary: 0.05 });
+      b.loft((a) => (Math.abs(a) < 91 ? null : m.skull), rings, { ...o, vary: 0.05, top: true, bottom: true, capMat: m.skull });
+    }, 8, { warp: cavein });
 
     for (const d of [-1, 1]) {
       const K = d < 0 ? 'R' : 'L';
+      const o = { n: 8, k: 0.94, jit: 0.003, uo: d < 0 ? 0.5 : 0, vary };
+      // 뼈마디만 굵고 그 사이는 마른 가지처럼 가늘다
       this.bone(`arm${K}`, (b) => {
-        const uo = d < 0 ? 0.5 : 0;
-        b.loft(m.cloth, [[0.05, 0.062, 0.09, -d * 0.05], [0.0, 0.116, 0.132, -d * 0.008], [-0.2, 0.108, 0.12], [-0.4, 0.1, 0.11], [-0.45, 0.106, 0.114]], { n: 6, k: 0.86, jit: 0.004, uo, vary: 0.16 });
-        // 팔꿈치에서 두 번 접어 올린 소매
-        b.loft(m.collar, [[-ARM[0] - 0.012, 0.118, 0.124], [-0.488, 0.128, 0.134], [-0.446, 0.116, 0.122]], { n: 6, k: 0.86, jit: 0.003, bottom: true, capMat: m.inside, vary: 0.2 });
-        const [x, y] = [d * 0.062, -0.13];
-        const c = [[x, y - 0.042, d * 0.03], [x, y - 0.042, -d * 0.03], [x, y + 0.036, -d * 0.03], [x, y + 0.036, d * 0.03]];
-        b.plate(m.patch, ...c);
+        b.loft(m.arm, [[0.036, 0.036, 0.044, -d * 0.014], [0.018, 0.068, 0.076, -d * 0.006], [-0.028, 0.078, 0.086], [-0.09, 0.066, 0.074], [-0.2, 0.054, 0.062], [-0.35, 0.05, 0.056], [-0.46, 0.058, 0.066], [-ARM[0] - 0.006, 0.076, 0.084]], o);
       }, 11 + d);
       this.bone(`fore${K}`, (b) => {
-        b.loft(m.arm, [[0.03, 0.064, 0.068], [-0.1, 0.071, 0.068], [-0.3, 0.054, 0.053], [-0.5, 0.043, 0.039], [-ARM[1] - 0.006, 0.034, 0.05]], { n: 6, k: 0.9, jit: 0.003, vary: 0.14 });
+        b.loft(m.arm, [[0.036, 0.058, 0.064], [0, 0.082, 0.09, 0, -0.006], [-0.05, 0.068, 0.074, 0, -0.002], [-0.13, 0.07, 0.066], [-0.3, 0.05, 0.048], [-0.5, 0.038, 0.036], [-ARM[1] + 0.03, 0.044, 0.05], [-ARM[1] - 0.006, 0.034, 0.05]], o);
       }, 14 + d);
-      for (const [name, o] of Object.entries(HANDS)) {
-        const g = this.bone(null, (b) => this.hand(b, d, o), 21);
-        this.shapes[K][name] = g;
-      }
+      for (const [name, h] of Object.entries(HANDS)) this.shapes[K][name] = this.bone(null, (b) => this.hand(b, d, h), 21);
       this.bone(`leg${K}`, (b) => {
-        b.loft(m.navy, [[0.05, 0.158, 0.17], [-0.26, 0.142, 0.152], [-LEG[0] - 0.012, 0.114, 0.126]], { n: 6, k: 0.84, jit: 0.004, uo: d < 0 ? 0.5 : 0, v0: 0.46, vary: 0.16 });
-      }, 31 + d);
+        b.loft(m.hide, [[0.072, 0.046, 0.05, d * 0.008, 0.008], [0.03, 0.086, 0.106, d * 0.004, 0.009], [-0.03, 0.12, 0.134, -d * 0.003, 0.006], [-0.1, 0.112, 0.122, -d * 0.003, 0.002], [-0.2, 0.09, 0.1], [-0.32, 0.076, 0.086], [-0.5, 0.068, 0.078], [-LEG[0], 0.09, 0.102, 0, 0.004]], o);
+      }, 31 + d, { dim: (x, y) => 1 - 0.66 * smooth(-0.26, -0.05, y) * smooth(-0.008, 0.044, -d * x) });
       this.bone(`shin${K}`, (b) => {
-        b.loft(m.navy, [[0.02, 0.113, 0.125], [-0.26, 0.108, 0.118], [-0.46, 0.112, 0.124], [-LEG[1] + 0.012, 0.12, 0.134]], { n: 6, k: 0.84, jit: 0.005, uo: d < 0 ? 0.5 : 0, v1: 0.5, vary: 0.18, bottom: true, capMat: m.inside });
+        b.loft(m.hide, [[0.036, 0.074, 0.084, 0, 0.004], [-0.004, 0.092, 0.104, 0, 0.008], [-0.06, 0.07, 0.082], [-0.16, 0.064, 0.076, 0, -0.008], [-0.32, 0.052, 0.058, 0, -0.004], [-0.5, 0.042, 0.048], [-LEG[1], 0.054, 0.064]], o);
       }, 34 + d);
-      this.bone(`foot${K}`, (b) => b.shoe(m.shoe, m.sole, { w: 0.094, len: 0.29, z: 0.055 }), 40);
+      this.bone(`foot${K}`, (b) => this.foot(b, d), 40);
     }
+  }
+
+  /** 처져 늘어진 가죽 자락들: 두 팔의 위아래와 턱 밑 */
+  drape() {
+    const { m } = this;
+    const sheet = (...a) => {
+      const d = new Drape(...a);
+      this.group.add(d.mesh);
+      return d;
+    };
+    const cut = (n) => SLACK[n].length - 1;
+    this.loose = { L: { arm: sheet(m.loose, cut('arm'), 2, [0.2, 0.86, 0.42, 0.2]), fore: sheet(m.loose, cut('fore'), 2, [0.6, 0.84, 0.76, 0.2]) }, R: { arm: sheet(m.loose, cut('arm'), 2, [0.7, 0.86, 0.92, 0.2]), fore: sheet(m.loose, cut('fore'), 2, [0.1, 0.84, 0.26, 0.2]) } };
+    this.wattle = sheet(m.wattle, WATTLE.length - 1, 3, [0.24, 0.05, 0.76, 0.95]);
+  }
+
+  /** 뼈 a→b 를 따라 가죽을 늘어뜨린다. 뼈가 곧게 설수록 처질 데가 없어져 살 속으로 숨는다. rib 은 겨드랑이가 붙은 갈비의 자리 */
+  hang(sheet, slack, a, b, r, rib) {
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    dir.normalize();
+    const g = V(0, -1, 0).addScaledVector(dir, dir.y);
+    const out = dir.clone().cross(g);
+    sheet.set((i, j) => {
+      const [s, drop] = slack[i];
+      const top = a.clone().addScaledVector(dir, s * len).addScaledVector(g, r * 0.55);
+      if (!j) return i || !rib ? top : rib.clone().lerp(a, 0.7);
+      const low = top.clone().addScaledVector(g, drop);
+      if (rib) low.lerp(rib, [1, 0.5, 0.16][i] ?? 0);
+      return j === 2 ? low : top.lerp(low, 0.5).addScaledVector(out, i % 2 ? 0.011 : -0.007);
+    });
+  }
+
+  /** 맨발. 발목이 (0, 0.09, 0) 이고 발가락은 앞(+z) */
+  foot(b, d) {
+    const { m } = this;
+    b.taper(m.hide, 0, 0, 0.056, -0.034, [0.052, 0.074], [0.046, 0.062]);
+    b.taper({ side: m.hide, top: m.hide, bottom: null }, 0, 0.004, 0.05, 0.05, [0.082, 0.16], [0.046, 0.08], { oz: -0.034 });
+    b.taper({ side: m.hide, top: null, bottom: null }, 0, 0.034, 0.1, 0, [0.05, 0.09], [0.048, 0.054], { oz: -0.006 });
+    [[-0.03, 0.062, 0.0125], [-0.01, 0.058, 0.0095], [0.007, 0.052, 0.009], [0.022, 0.044, 0.0085], [0.035, 0.034, 0.008]].forEach(([x, L, r]) => {
+      const [p, q] = [[d * x, 0.017, 0.118], [d * x * 1.25, 0.009, 0.118 + L]];
+      b.tube(m.hide, q, p, r * 0.8, 4, { r1: r, capStart: true, twist: Math.PI / 4 });
+    });
   }
 
   /** 가늘고 긴 손. 손목이 원점, 손가락은 아래로, 손바닥은 안쪽(-d x), 엄지는 앞(+z) */
   hand(b, d, o) {
     const { m } = this;
     const N = -d;
-    b.taper({ side: m.arm, left: d > 0 ? m.palm : m.arm, right: d > 0 ? m.arm : m.palm }, 0, -0.134, 0.012, 0, [0.026, 0.1], [0.034, 0.054]);
+    b.taper({ side: m.arm, left: d > 0 ? m.palm : m.arm, right: d > 0 ? m.arm : m.palm }, 0, -0.134, 0.012, 0, [0.026, 0.1], [0.034, 0.05]);
     const seg = (base, dir, len, r0, r1, curl) => {
       let p = base;
       let a = 0;
-      const R = [r0, (r0 + r1) * 0.58, r1];
+      const R = [r0, (r0 + r1) * 0.62, r1];
       for (let i = 0; i < 2; i++) {
         a += curl[i];
         const c = Math.cos(a);
         const q = [p[0] + N * Math.sin(a) * len[i], p[1] + dir[0] * c * len[i], p[2] + dir[1] * c * len[i]];
-        b.tube(m.arm, q, p, R[i + 1], 4, { r1: R[i], capStart: i === 1, twist: Math.PI / 4 });
+        b.tube(m.arm, q, p, R[i + 1], 4, { r1: R[i], capStart: i === 1, twist: Math.PI / 4, vs: 0.3 });
+        // 길게 자란 검누런 손톱
+        if (i) b.tube(m.nail, [q[0] - N * 0.002 + N * Math.sin(a) * 0.017, q[1] + dir[0] * c * 0.017, q[2] + dir[1] * c * 0.017], q, 0.0016, 4, { r1: r1 * 0.72, twist: Math.PI / 4 });
         p = q;
       }
     };
     [[0.0375, 0.198], [0.0125, 0.224], [-0.0125, 0.21], [-0.0365, 0.166]].forEach(([z, L], i) => {
       const a = o.spread[i];
-      seg([0, -0.127 + Math.abs(z) * 0.12, z], [-Math.cos(a), Math.sin(a)], [L * 0.54, L * 0.46], 0.0132, 0.0074, o.curl);
+      seg([0, -0.127 + Math.abs(z) * 0.12, z], [-Math.cos(a), Math.sin(a)], [L * 0.54, L * 0.46], 0.0124, 0.0066, o.curl);
     });
     const a = o.thumb[0];
-    seg([N * 0.004, -0.03, 0.034], [-Math.cos(a), Math.sin(a)], [0.088, 0.072], 0.0155, 0.0084, o.thumb.slice(1));
+    seg([N * 0.004, -0.03, 0.034], [-Math.cos(a), Math.sin(a)], [0.088, 0.072], 0.0145, 0.0078, o.thumb.slice(1));
   }
 
   get tris() {
@@ -480,17 +409,19 @@ export class Entity04 {
     return this;
   }
 
-  /** 어둠 속에서 스스로 밝은 정도. 1 이면 또렷하고 0 이면 얼굴도 어둠에 묻힌다 */
+  /** 어둠 속에서 살가죽이 희끄무레하게 떠오른 정도. 얼굴과 몸이 똑같이 밝다. 0 이면 어둠에 묻힌다 */
   set glow(v) {
     this._glow = v;
-    this.m.face.uniforms.uEmit.value.setScalar(0.74 * v);
-    this.m.skull.uniforms.uEmit.value.setScalar(0.52 * v);
-    this.m.palm.uniforms.uEmit.value.setScalar(0.16 * v);
-    this.m.arm.uniforms.uEmit.value.setScalar(0.13 * v);
+    for (const n of SKIN) this.m[n].uniforms.uEmit.value.setScalar(GLOW * v);
   }
 
   get glow() {
     return this._glow;
+  }
+
+  /** 입이 벌어진 정도. 0 다문 입, 1 검게 벌어진 입 */
+  set mouth(k) {
+    this.m.face.uniforms.map.value = this.faces[Math.round(clamp(k) * (this.faces.length - 1))];
   }
 
   /**
@@ -500,7 +431,7 @@ export class Entity04 {
    *  lean, roll, twist   상체를 앞으로 / 보는 사람의 왼쪽으로 기울이고 비튼 각도
    *  nLean, nRoll    목을 앞으로 / 보는 사람의 왼쪽으로 꺾은 각도
    *  tilt            얼굴을 꺾은 각도. + 면 정수리가 보는 사람의 왼쪽으로 간다
-   *  aim             눈이 향하는 자리(세계 좌표)
+   *  aim             얼굴이 향하는 자리(세계 좌표)
    *  L, R            손. {at: 손목 자리, pole: 팔꿈치 쪽, q: 손의 방향, shape} 를 비우면 늘어뜨린다
    *  feet            {L: [x, y, z], R: [x, y, z]} 발목 자리(세계 좌표). 비우면 제자리에 선다
    */
@@ -532,6 +463,16 @@ export class Entity04 {
     const right = Y.clone().cross(f).normalize();
     put(B.head, skull, frame(right, f.clone().cross(right), f).multiply(spin(Z, o.tilt)));
 
+    const chin = ([x, y, z]) => V(x * FACE, (y - 0.265) * FACE, z * FACE).applyQuaternion(B.head.quaternion).add(skull);
+    this.wattle.set((i, j) => {
+      const [top, low, stuck] = WATTLE[i];
+      const t = j / 3;
+      const belly = Math.sin(Math.PI * t);
+      const p = chin(top).lerp(on(...low), t).lerp(skull.clone().lerp(throat, t), stuck * belly);
+      p.y -= 0.034 * (1 - stuck) * belly;
+      return p;
+    });
+
     for (const d of [-1, 1]) {
       const K = d < 0 ? 'R' : 'L';
       const h = o[K];
@@ -544,6 +485,8 @@ export class Entity04 {
       put(B[`arm${K}`], a, along(mid.clone().sub(a).normalize(), pole.clone().negate()));
       const fd = end.clone().sub(mid).normalize();
       put(B[`fore${K}`], mid, along(fd, pole.clone().negate()));
+      this.hang(this.loose[K].arm, SLACK.arm, a, mid, 0.032, on(d * 0.165, 0.45, -0.012));
+      this.hang(this.loose[K].fore, SLACK.fore, mid, end, 0.03);
       const q = along(V(0, -1, 0.05).normalize(), Z);
       if (h?.q) q.slerp(h.q, h.k ?? 1);
       const shape = h?.shape ?? 'hang';

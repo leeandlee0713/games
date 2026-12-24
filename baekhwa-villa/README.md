@@ -94,12 +94,15 @@ WebGL 2를 지원하는 최신 브라우저가 필요합니다. PC는 크롬이�
 | `src/engine/Renderer.js` | 320x240 렌더 타깃과, CCTV 모니터처럼 보이게 하는 후처리 |
 | `src/engine/PS1Material.js` | 정점 스냅, 아핀 텍스처, 안개, 손전등, 텔레비전 화면 셰이더 |
 | `src/engine/ProceduralTextures.js` `PeopleTextures.js` | 캔버스로 그리는 픽셀 텍스처. 뒤의 것은 얼굴과 옷 |
+| `src/engine/Relief.js` | 높낮이를 깎고 비스듬한 위에서 빛 하나를 비춰 사진처럼 찍는 도구. 키 큰 사람의 얼굴과 몸가죽이 여기서 나옵니다 |
 | `src/engine/AudioEngine.js` | Web Audio로 합성하는 앰비언스, 효과음, 기계음 주문, 목소리 |
 | `src/engine/Flow.js` `Input.js` `UICanvas.js` `store.js` | 장면 흐름, 입력, 640x480 화면 표시, 저장 |
 | `src/engine/view.js` | 전체 화면과 가로 고정 |
 | `src/world/VillaMap.js` `Builder.js` | 빌라 전체의 형태, 충돌, 조명, 길찾기 |
 | `src/world/Figures.js` `Sculpt.js` | 인물 열둘의 형태와 자세, 몸을 빚는 도구 |
-| `src/world/Entity04.js` | 전임 관리원 차림을 한 키 큰 사람의 형태, 흑백 복사본 같은 얼굴, 관절 자세 |
+| `src/world/Entity04.js` | 옷도 눈도 없이 뼈에 살가죽만 남은 키 큰 사람의 형태와 관절 자세 |
+| `src/world/Entity04Face.js` | 그 사람의 얼굴. 눈 없이 이마부터 광대까지 한 장의 살가죽으로 이어져 움푹 꺼져 있습니다. 다문 입과 벌어진 입이 따로 있습니다 |
+| `src/world/Entity04Hide.js` | 그 사람의 몸을 덮은 살가죽과, 얼굴과 몸이 함께 쓰는 살빛 |
 | `src/world/SashWindow.js` | 경비실 유리창. 왼짝은 붙박이고 오른짝만 미닫이로 열립니다 |
 | `src/world/Player.js` | 1인칭 이동과 시점 |
 | `src/systems/DeskUI.js` | 책상, 벨, CCTV, 팩스, 무단 외근 |

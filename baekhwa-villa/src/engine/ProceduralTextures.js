@@ -27,19 +27,23 @@ const hex = (c) => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
+/** t % 1 과 똑같은 값. 나머지 연산은 느려서, 수십만 칸을 채우는 무늬에는 이렇게 셈한다 */
+const part = (t) => t - Math.trunc(t);
+
 function valueNoise(seed, n) {
   const r = rng(seed);
   const g = new Float32Array(n * n);
   for (let i = 0; i < g.length; i++) g[i] = r();
   return (u, v) => {
-    const x = (((u % 1) + 1) % 1) * n;
-    const y = (((v % 1) + 1) % 1) * n;
-    const x0 = Math.floor(x) % n;
-    const y0 = Math.floor(y) % n;
-    const x1 = (x0 + 1) % n;
-    const y1 = (y0 + 1) % n;
-    let fx = x - Math.floor(x);
-    let fy = y - Math.floor(y);
+    const x = part(part(u) + 1) * n;
+    const y = part(part(v) + 1) * n;
+    const [p, q] = [Math.floor(x), Math.floor(y)];
+    const x0 = p < n ? p : 0;
+    const y0 = q < n ? q : 0;
+    const x1 = x0 + 1 < n ? x0 + 1 : 0;
+    const y1 = y0 + 1 < n ? y0 + 1 : 0;
+    let fx = x - p;
+    let fy = y - q;
     fx = fx * fx * (3 - 2 * fx);
     fy = fy * fy * (3 - 2 * fy);
     const a = g[y0 * n + x0] * (1 - fx) + g[y0 * n + x1] * fx;
