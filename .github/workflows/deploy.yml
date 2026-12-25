@@ -26,6 +26,7 @@ jobs:
           cache-dependency-path: |
             jopok-joseon/package-lock.json
             baekhwa-villa/package-lock.json
+            nunui-norae/package-lock.json
       - name: Build 조폭
         working-directory: jopok-joseon
         run: |
@@ -34,6 +35,11 @@ jobs:
           npm run build:webgpu
       - name: Build 백화빌라
         working-directory: baekhwa-villa
+        run: |
+          npm ci
+          npm run build
+      - name: Build 눈의노래
+        working-directory: nunui-norae
         run: |
           npm ci
           npm run build
@@ -46,6 +52,8 @@ jobs:
           cp -r jopok-joseon/dist-webgpu/. _site/jopok-joseon/webgpu/
           mkdir -p _site/baekhwa-villa
           cp -r baekhwa-villa/dist/. _site/baekhwa-villa/
+          mkdir -p _site/nunui-norae
+          cp -r nunui-norae/dist/. _site/nunui-norae/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

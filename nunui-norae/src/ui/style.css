@@ -1,0 +1,117 @@
+:root { --u: 2px; --dial: 93; --paper: #efeadd; --ash: #aab4c4; --ink: #0a0d17; --red: #c8412f; --gold: #e0b063; }
+#ui { position: fixed; inset: 0; overflow: hidden; color: var(--paper); font-family: Galmuri11, monospace; font-size: calc(12 * var(--u)); line-height: 1.5; user-select: none; -webkit-user-select: none; pointer-events: none; word-break: keep-all; -webkit-font-smoothing: none; font-smooth: never; }
+#ui * { box-sizing: border-box; }
+#ui canvas { image-rendering: pixelated; display: block; }
+#ui button { all: unset; box-sizing: border-box; cursor: pointer; pointer-events: auto; }
+.f7 { font-family: Galmuri7, Galmuri11, monospace; font-size: calc(8 * var(--u)); line-height: 1.5; }
+.f9 { font-family: Galmuri9, Galmuri11, monospace; font-size: calc(10 * var(--u)); line-height: 1.6; }
+.f14 { font-family: Galmuri14, Galmuri11, monospace; font-size: calc(15 * var(--u)); line-height: 1.4; }
+/* 눈밭 위에서도 읽히도록 글자마다 도트 한 칸짜리 먹선을 두른다 */
+.line { text-shadow: var(--u) 0 var(--ink), calc(-1 * var(--u)) 0 var(--ink), 0 var(--u) var(--ink), 0 calc(-1 * var(--u)) var(--ink), var(--u) var(--u) var(--ink), calc(-1 * var(--u)) var(--u) var(--ink), var(--u) calc(-1 * var(--u)) var(--ink), calc(-1 * var(--u)) calc(-1 * var(--u)) var(--ink); }
+.gone { opacity: 0; }
+.fade { transition: opacity 0.45s steps(6); }
+kbd { font: inherit; display: inline-block; min-width: calc(15 * var(--u)); padding: 0 calc(4 * var(--u)); margin: 0 calc(2 * var(--u)) 0 0; text-align: center; color: var(--ink); background: var(--paper); box-shadow: 0 calc(2 * var(--u)) 0 #8d8676; text-shadow: none; }
+
+/* 달리는 동안의 눈금 */
+#hud { position: absolute; inset: 0; }
+#speed { position: absolute; right: calc(34 * var(--u)); bottom: calc(26 * var(--u)); text-align: right; }
+#speed b { display: block; font: normal calc(30 * var(--u)) / 1 Galmuri14, monospace; letter-spacing: calc(-1 * var(--u)); }
+#speed span { color: var(--ash); }
+#alt { position: absolute; right: calc(14 * var(--u)); top: 50%; height: calc(180 * var(--u)); margin-top: calc(-90 * var(--u)); width: calc(5 * var(--u)); border-right: var(--u) solid var(--paper); outline: 0; filter: drop-shadow(var(--u) 0 0 var(--ink)) drop-shadow(calc(-1 * var(--u)) 0 0 var(--ink)); }
+#alt i { position: absolute; right: 0; height: var(--u); width: calc(4 * var(--u)); background: var(--paper); }
+#alt i.long { width: calc(8 * var(--u)); }
+#alt .sea { position: absolute; right: var(--u); width: calc(5 * var(--u)); background: repeating-linear-gradient(0deg, var(--ash) 0 var(--u), transparent var(--u) calc(2 * var(--u))); }
+#alt .me { position: absolute; right: calc(3 * var(--u)); top: 0; display: flex; align-items: center; gap: calc(4 * var(--u)); margin-top: calc(-6 * var(--u)); white-space: nowrap; will-change: transform; }
+#alt .me::after { content: ''; width: calc(5 * var(--u)); height: calc(5 * var(--u)); background: var(--red); }
+#run { position: absolute; top: calc(36 * var(--u)); left: 50%; transform: translateX(-50%); display: flex; gap: calc(10 * var(--u)); align-items: baseline; white-space: nowrap; }
+#run .t { font-variant-numeric: tabular-nums; }
+#pop { position: absolute; left: 0; right: 0; top: 62%; text-align: center; }
+#pop span { display: inline-block; animation: pop 0.9s steps(9) forwards; }
+#pop span b { color: var(--gold); font-weight: normal; }
+@keyframes pop { 0% { opacity: 0; transform: translateY(calc(6 * var(--u))); } 14% { opacity: 1; transform: none; } 62% { opacity: 1; } 100% { opacity: 0; transform: translateY(calc(-8 * var(--u))); } }
+#foot { position: absolute; left: 50%; bottom: calc(26 * var(--u)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--u)); width: max-content; }
+#ask { white-space: nowrap; }
+#hint { max-width: calc(440 * var(--u)); min-height: calc(36 * var(--u)); display: flex; flex-direction: column; justify-content: flex-end; text-align: center; }
+/* 작은 지도가 떠 있으면 그 옆 글씨와 겹치지 않게 줄을 나눈다 */
+#mini:not(.gone) ~ #foot #hint { max-width: min(calc(440 * var(--u)), calc(100vw - 2 * (var(--dial) + 92) * var(--u))); }
+/* 작은 지도 */
+#mini { position: absolute; left: calc(22 * var(--u)); bottom: calc(30 * var(--u)); display: flex; gap: calc(7 * var(--u)); align-items: flex-end; will-change: opacity; }
+#mini .disc { position: relative; }
+#mini canvas { width: calc(var(--dial) * var(--u)); height: calc(var(--dial) * var(--u)); }
+#mini .disc span { position: absolute; left: 50%; top: calc(-6 * var(--u)); transform: translateX(-50%); }
+#mini .side div + div { margin-top: calc(6 * var(--u)); }
+#mini .side { padding-bottom: calc(3 * var(--u)); white-space: nowrap; }
+#mini kbd { margin-right: calc(5 * var(--u)); }
+#hint div + div { margin-top: calc(5 * var(--u)); }
+
+/* 자리에 이르렀을 때 */
+#card { position: absolute; left: calc(24 * var(--u)); bottom: calc((max(var(--dial), 24) + 48) * var(--u)); display: flex; gap: calc(9 * var(--u)); align-items: flex-start; transition: opacity 0.7s steps(8); }
+#card canvas { width: calc(14 * var(--u)); margin-top: calc(6 * var(--u)); }
+#card h2 { margin: 0; font: normal calc(30 * var(--u)) / 1.2 Galmuri14, monospace; }
+#card p { margin: calc(3 * var(--u)) 0 0; }
+
+/* 영화 자막 */
+#cap { position: absolute; left: 8%; right: 8%; bottom: calc(34 * var(--u)); text-align: center; transition: opacity 0.7s steps(8); }
+#skip { position: absolute; right: calc(18 * var(--u)); bottom: calc(12 * var(--u)); color: var(--ash); }
+
+/* 이야기 */
+#talk { position: absolute; left: 50%; bottom: calc(24 * var(--u)); width: min(calc(430 * var(--u)), 92vw); transform: translateX(-50%); padding: calc(10 * var(--u)) calc(14 * var(--u)) calc(12 * var(--u)); background: rgb(10 13 23 / 0.88); border: var(--u) solid #3c4457; }
+#talk h3 { margin: 0 0 calc(3 * var(--u)); font: normal calc(12 * var(--u)) / 1.5 Galmuri11, monospace; color: var(--gold); }
+#talk h3 small { font-size: inherit; color: var(--ash); margin-left: calc(7 * var(--u)); }
+#talk p { margin: 0; min-height: calc(36 * var(--u)); }
+#talk .next { position: absolute; right: calc(10 * var(--u)); bottom: calc(5 * var(--u)); color: var(--ash); }
+
+/* 표지와 차림표 */
+#veil { position: absolute; inset: 0; background: rgb(7 9 17 / 0.72); }
+#title { position: absolute; left: calc(40 * var(--u)); top: calc(36 * var(--u)); color: #16182a; }
+#title .name { width: calc(256 * var(--u)); }
+#title .seal { position: absolute; left: calc(262 * var(--u)); top: calc(58 * var(--u)); width: calc(14 * var(--u)); }
+#title p { margin: calc(6 * var(--u)) 0 0 calc(6 * var(--u)); }
+.menu { position: absolute; left: calc(50 * var(--u)); bottom: calc(44 * var(--u)); display: flex; flex-direction: column; gap: calc(3 * var(--u)); min-width: calc(180 * var(--u)); }
+.menu.mid { bottom: auto; top: 50%; transform: translateY(-50%); }
+.menu h2 { margin: 0 0 calc(8 * var(--u)); font: normal calc(30 * var(--u)) / 1.2 Galmuri14, monospace; }
+#ui .menu button { position: relative; display: flex; gap: calc(12 * var(--u)); justify-content: space-between; padding: calc(2 * var(--u)) calc(8 * var(--u)) calc(2 * var(--u)) calc(14 * var(--u)); color: var(--paper); }
+.menu button small { font-size: inherit; color: var(--ash); }
+#ui .menu button.on { color: var(--ink); background: var(--paper); text-shadow: none; }
+.menu button.on small { color: #5b5648; }
+.menu button.on::before { content: ''; position: absolute; left: calc(5 * var(--u)); top: 50%; width: calc(4 * var(--u)); height: calc(4 * var(--u)); margin-top: calc(-2 * var(--u)); background: var(--red); }
+/* 표지의 차림표는 밝은 하늘과 구름 위에 먹으로 쓴다 */
+#ui .menu.ink button { color: #16182a; text-shadow: none; }
+#ui .menu.ink button.on { color: var(--paper); background: #16182a; }
+#ui .menu.ink button small { color: #3b405c; }
+#ui .menu.ink button.on small { color: var(--ash); }
+#ui .menu.ink .note { color: #16182a; text-shadow: none; }
+.menu .note { max-width: calc(330 * var(--u)); color: var(--ash); margin: calc(6 * var(--u)) 0 0 calc(14 * var(--u)); min-height: calc(32 * var(--u)); }
+.how { max-width: calc(330 * var(--u)); margin: 0 0 calc(10 * var(--u)) calc(14 * var(--u)); user-select: text; -webkit-user-select: text; pointer-events: auto; }
+.how p { margin: 0 0 calc(8 * var(--u)); color: var(--ash); }
+.how ol { margin: 0; padding-left: calc(18 * var(--u)); }
+.how li { margin: 0 0 calc(3 * var(--u)); }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: calc(4 * var(--u)) calc(12 * var(--u)); margin: 0 0 calc(10 * var(--u)) calc(14 * var(--u)); align-items: baseline; }
+.keys dt { white-space: nowrap; }
+.keys dd { margin: 0; }
+
+/* 낮은 창에서는 줄 사이를 좁히고 작은 글씨를 쓴다 */
+.low .menu { gap: var(--u); }
+.low .menu h2 { margin-bottom: calc(4 * var(--u)); font-size: calc(15 * var(--u)); }
+#ui.low .menu button { padding-top: 0; padding-bottom: 0; }
+.low .menu .note { margin-top: calc(3 * var(--u)); }
+.low .keys { font-family: Galmuri9, Galmuri11, monospace; font-size: calc(10 * var(--u)); line-height: 1.4; gap: calc(3 * var(--u)) calc(12 * var(--u)); margin-bottom: calc(6 * var(--u)); }
+
+/* 내려온 뒤의 기록 */
+#sum { position: absolute; left: calc(50 * var(--u)); top: min(41%, calc(100% - (var(--dial) + 158) * var(--u))); transform: translateY(-50%); padding: calc(16 * var(--u)) calc(20 * var(--u)); background: rgb(10 13 23 / 0.86); min-width: calc(240 * var(--u)); }
+#sum h2 { margin: 0 0 calc(8 * var(--u)); font: normal calc(30 * var(--u)) / 1.2 Galmuri14, monospace; }
+#sum dl { display: grid; grid-template-columns: auto auto auto; gap: calc(3 * var(--u)) calc(14 * var(--u)); margin: 0 0 calc(12 * var(--u)); }
+#sum dt { color: var(--ash); }
+#sum dd { margin: 0; text-align: right; }
+#sum em { font-style: normal; color: var(--gold); }
+
+/* 산길 지도 */
+#map { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: calc(22 * var(--u)); }
+#map .sheet { position: relative; width: calc(300 * var(--u)); height: calc(300 * var(--u)); }
+#map .sheet canvas { width: 100%; height: 100%; }
+#map .dot { position: absolute; width: calc(7 * var(--u)); height: calc(7 * var(--u)); margin: calc(-3.5 * var(--u)); background: var(--ink); border: var(--u) solid var(--paper); }
+#map .dot.on { background: var(--red); }
+#map .here { position: absolute; width: calc(5 * var(--u)); height: calc(5 * var(--u)); margin: calc(-2.5 * var(--u)); background: var(--red); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.15; } }
+#map .menu { position: static; transform: none; min-width: calc(200 * var(--u)); }
+@media (prefers-reduced-motion: reduce) { #pop span, #map .here { animation-duration: 0.01s; } }

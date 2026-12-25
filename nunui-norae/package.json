@@ -1,0 +1,22 @@
+{
+  "name": "janseol",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "눈의노래 - 설산 마교의 전령이 되어 절벽을 뛰어내리는 무협 게임",
+  "scripts": {
+    "dev": "vite",
+    "bake": "node tools/bake.mjs",
+    "cast": "node tools/cast.mjs",
+    "models": "node tools/cast.mjs models",
+    "build": "vite build",
+    "build:single": "vite build --mode single",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  }
+}
